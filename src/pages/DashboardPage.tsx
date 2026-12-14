@@ -1,10 +1,11 @@
 /**
- * Dashboard: "Leads insight" (sales owners, dormant leads, stages, sources, goals)
- * and "Design studio" (quick actions for every module, key numbers and recent projects).
+ * Dashboard: one tab per area, each showing only its own cards and table:
+ * Sales (leads insight), Payments, Site projects, Procurement, Attendance,
+ * Communication and Design studio (quick actions, key numbers, recent projects).
  */
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Card, CardActionArea, Grid, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Card, CardActionArea, Grid, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import FolderIcon from '@mui/icons-material/FolderOutlined';
 import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
@@ -24,6 +25,14 @@ import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { NewDesignDialog } from '../components/dashboard/NewDesignDialog';
 import { ProjectCard } from '../components/dashboard/ProjectCard';
 import { LeadsInsight } from '../components/dashboard/LeadsInsight';
+import { AttendanceOverview, CommunicationOverview, PaymentsOverview, ProcurementOverview, ProjectsOverview } from '../components/dashboard/ModuleOverviews';
+import SalesIcon from '@mui/icons-material/TrendingUpRounded';
+import PayIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
+import SiteIcon from '@mui/icons-material/ConstructionOutlined';
+import CartIcon from '@mui/icons-material/ShoppingCartOutlined';
+import BadgeIcon from '@mui/icons-material/BadgeOutlined';
+import ChatIcon from '@mui/icons-material/ForumOutlined';
+import StudioIcon from '@mui/icons-material/DesignServicesOutlined';
 import { designerActions } from '../features/wardrobe/designerSlice';
 import { kitchenActions } from '../features/kitchen/kitchenSlice';
 import { formatINR } from '../utils/format';
@@ -46,8 +55,11 @@ export default function DashboardPage() {
   const customers = useAppSelector((s) => s.customers.items);
   const materials = useAppSelector((s) => s.materials.items);
   const [newOpen, setNewOpen] = useState(false);
-  const [section, setSection] = useState<'insight' | 'studio'>(() => (localStorage.getItem('tcs.dashboard.section') === 'studio' ? 'studio' : 'insight'));
-  const pickSection = (v: 'insight' | 'studio') => {
+  const [section, setSection] = useState<Area>(() => {
+    const saved = localStorage.getItem('tcs.dashboard.section');
+    return AREAS.some((a) => a.id === saved) ? (saved as Area) : 'insight';
+  });
+  const pickSection = (v: Area) => {
     setSection(v);
     try { localStorage.setItem('tcs.dashboard.section', v); } catch { /* private mode */ }
   };
@@ -183,23 +195,57 @@ export default function DashboardPage() {
     </Stack>
   );
 
+  const area = AREAS.find((a) => a.id === section) ?? AREAS[0];
   return (
     <Stack spacing={3}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-end' }} spacing={1} sx={{ borderBottom: `1px solid ${brand.line}` }}>
-        <Box sx={{ pb: 1 }}>
-          <Typography variant="overline" color="text.secondary">{greeting}, {user?.name?.split(' ')[0]}</Typography>
-          <Typography variant="h4" sx={{ fontSize: { xs: 26, md: 32 } }}>{section === 'insight' ? 'Leads insight' : 'Studio and projects'}</Typography>
-        </Box>
-        <Tabs value={section} onChange={(_, v) => pickSection(v)} textColor="secondary" indicatorColor="secondary" sx={{ '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: 15 } }}>
-          <Tab value="insight" label="Leads insight" />
-          <Tab value="studio" label="Design studio" />
-        </Tabs>
-      </Stack>
-      {section === 'insight' ? <LeadsInsight /> : studio}
+      <Box>
+        <Typography variant="overline" color="text.secondary">{greeting}, {user?.name?.split(' ')[0]}</Typography>
+        <Typography variant="h4" sx={{ fontSize: { xs: 26, md: 32 } }}>{area.title}</Typography>
+        <Typography color="text.secondary">{area.sub}</Typography>
+      </Box>
+      {/* One tab per area, so each part of the business has its own screen. */}
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', pb: 2, borderBottom: `1px solid ${brand.line}` }}>
+        {AREAS.map((a) => {
+          const on = a.id === section;
+          return (
+            <ButtonBase
+              key={a.id}
+              onClick={() => pickSection(a.id)}
+              sx={{
+                display: 'flex', alignItems: 'center', gap: 0.8, px: 1.8, py: 1, borderRadius: 2.5, fontSize: 14, fontWeight: 600,
+                color: on ? '#fff' : brand.ink, bgcolor: on ? brand.charcoal : '#fff', border: `1px solid ${on ? brand.charcoal : brand.line}`,
+                transition: 'background-color .15s', '&:hover': { bgcolor: on ? brand.charcoal : brand.ivory }, '& svg': { fontSize: 19, color: on ? brand.beige : brand.gold },
+              }}
+            >
+              {a.icon}{a.label}
+            </ButtonBase>
+          );
+        })}
+      </Box>
+      <Box key={section} className="page-fade">
+        {section === 'insight' && <LeadsInsight />}
+        {section === 'payments' && <PaymentsOverview />}
+        {section === 'projects' && <ProjectsOverview />}
+        {section === 'procurement' && <ProcurementOverview />}
+        {section === 'attendance' && <AttendanceOverview />}
+        {section === 'communication' && <CommunicationOverview />}
+        {section === 'studio' && studio}
+      </Box>
       <NewDesignDialog open={newOpen} onClose={() => setNewOpen(false)} />
     </Stack>
   );
 }
+
+type Area = 'insight' | 'payments' | 'projects' | 'procurement' | 'attendance' | 'communication' | 'studio';
+const AREAS: { id: Area; label: string; title: string; sub: string; icon: ReactNode }[] = [
+  { id: 'insight', label: 'Sales', title: 'Sales and leads', sub: 'Leads, sales owners and monthly goals.', icon: <SalesIcon /> },
+  { id: 'payments', label: 'Payments', title: 'Payments', sub: 'Money in from clients and money out to vendors.', icon: <PayIcon /> },
+  { id: 'projects', label: 'Site projects', title: 'Site projects', sub: 'Progress of every confirmed order.', icon: <SiteIcon /> },
+  { id: 'procurement', label: 'Procurement', title: 'Procurement', sub: 'Purchase requests, orders and deliveries.', icon: <CartIcon /> },
+  { id: 'attendance', label: 'Attendance', title: 'Attendance', sub: "Today's team at a glance.", icon: <BadgeIcon /> },
+  { id: 'communication', label: 'Communication', title: 'Communication', sub: 'Team chat and WhatsApp from leads.', icon: <ChatIcon /> },
+  { id: 'studio', label: 'Design studio', title: 'Design studio', sub: 'Start a design, quotations and recent projects.', icon: <StudioIcon /> },
+];
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

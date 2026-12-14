@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.12.0',
+    date: '14 Dec 2026',
+    title: 'Dashboard in separate tabs',
+    items: [
+      'The Dashboard has one tab for each area: Sales, Payments, Site projects, Procurement, Attendance, Communication and Design studio. Each tab shows only its own cards and table.',
+      'What\'s new moved off the side menu to this small icon at the top right. A red dot shows after an update.',
+    ],
+  },
+  {
     version: '1.11.0',
     date: '14 Dec 2026',
     title: 'Team chat with WhatsApp inbox, live attendance',

@@ -1,3 +1,24 @@
+# What's new: Dashboard in separate tabs (14 Dec 2026)
+
+## How to update
+
+Close the desktop app, then in the project folder:
+
+1. `git pull`
+2. `npm run build`, then open the app. The What's new icon at the top right shows **1.12.0**.
+
+No database step. If you skipped 1.10.0, also run `npm --prefix server install` and
+`npm --prefix server run db:deploy` before step 2.
+
+## What changed
+
+1. **Dashboard tabs**: Sales, Payments, Site projects, Procurement, Attendance, Communication
+   and Design studio. Each tab shows only that area's summary cards and one table, with a
+   button that opens the full page. The Dashboard remembers the last tab you used.
+2. **What's new** is no longer in the side menu and no longer pops up by itself. It is a small
+   icon at the top right of every page; a red dot means there is an update to read, and a
+   click opens a small list of the changes.
+
 # What's new: Team chat with WhatsApp inbox, live attendance (14 Dec 2026)
 
 ## How to update
