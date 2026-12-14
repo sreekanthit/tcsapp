@@ -16,6 +16,7 @@ export const RELEASES: Release[] = [
     date: '14 Dec 2026',
     title: 'Billing & invoices, easier lights and wardrobe moving',
     items: [
+      'AI calling: a consent history for every lead, one-tap opt-out, a limit on calls at the same time, and the AI only quotes prices once you switch on "price approved".',
       'Billing & Invoices (Sales menu): payment schedule per order, an invoice with amount received, date and pending balance sent on WhatsApp or email, payment reminders, and a client agreement draft.',
       'Lights: tap a light once to add it, tap it again to take it out. Each light in the room is one short line; tap it to change how many, colour, power or wall.',
       'Wardrobe: after you place it, a Move bar sits under the 3D view with arrows (1" or 6"), Left, Middle and Right, and how far it is from each wall. The keyboard arrow keys move it too.',

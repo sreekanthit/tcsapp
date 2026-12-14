@@ -22,7 +22,7 @@
    stopped by checks, and visit requests (wanted a visit, no time booked yet).
 6. `server/.env` also accepts the variable names from the guide.
 
-# What's new: Billing & Invoices – payment reminders, invoices, client agreement (14 Dec 2026)
+# Earlier: Billing & Invoices – payment reminders, invoices, client agreement (14 Dec 2026)
 
 ## How to update
 
