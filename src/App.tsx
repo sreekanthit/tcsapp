@@ -28,6 +28,10 @@ const ModulePage = lazy(() => import('./pages/ModulePage'));
 const FloorPlanPage = lazy(() => import('./pages/FloorPlanPage'));
 const PlansPage = lazy(() => import('./pages/PlansPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+const LeadsPage = lazy(() => import('./pages/LeadsPage'));
+const CallsDashboardPage = lazy(() => import('./pages/CallsDashboardPage'));
+const CallingSettingsPage = lazy(() => import('./pages/CallingSettingsPage'));
+const OffersPage = lazy(() => import('./pages/OffersPage'));
 
 export function PageLoader() {
   return (
@@ -88,6 +92,10 @@ export default function App() {
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/modules/:module" element={<ModulePage />} />
           <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />
+          <Route path="/leads" element={<LeadsPage />} />
+          <Route path="/calls" element={<CallsDashboardPage />} />
+          <Route path="/offers" element={<OffersPage />} />
+          <Route path="/calling-settings" element={<RequireAuth admin><CallingSettingsPage /></RequireAuth>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

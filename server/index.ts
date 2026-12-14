@@ -14,6 +14,10 @@ import helmet from 'helmet';
 import { config } from './services/config.js';
 import { storageMode } from './services/storage.js';
 import { api } from './routes/index.js';
+import { hooks } from './calling/hooks.js';
+import { attachExotelStream } from './calling/exotelStream.js';
+import { startFollowUpEngine } from './calling/followUp.js';
+import { startLiveCall } from './calling/dialer.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +45,8 @@ app.use(
   }),
 );
 if (config.corsOrigins.length) app.use(cors({ origin: config.corsOrigins }));
+// Webhooks from Exotel / Meta / your website (own body parsers, secret-protected).
+app.use('/api/hooks', hooks);
 // Screenshots are sent as data-URLs, so allow fairly large JSON bodies.
 app.use(express.json({ limit: '16mb' }));
 
@@ -59,7 +65,11 @@ if (existsSync(path.join(dist, 'index.html'))) {
 
 app.use(errorHandler);
 
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`\n  Cubik Spaces API running on http://localhost:${config.port}`);
   console.log(`  File storage: ${storageMode === 's3' ? `AWS S3 (${config.s3.bucket})` : `local folder "${config.uploadDir}"`}\n`);
 });
+
+// AI calling: live call audio from Exotel, and automatic follow-ups (only act when test mode is off).
+attachExotelStream(server);
+startFollowUpEngine((lead, by) => startLiveCall(lead, by));

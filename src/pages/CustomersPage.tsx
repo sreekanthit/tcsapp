@@ -11,6 +11,7 @@ import DesignIcon from '@mui/icons-material/DoorSlidingOutlined';
 import SearchIcon from '@mui/icons-material/SearchRounded';
 import HouseIcon from '@mui/icons-material/HomeWorkOutlined';
 import PlanIcon from '@mui/icons-material/SpaceDashboardOutlined';
+import FollowIcon from '@mui/icons-material/PhoneInTalkOutlined';
 import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { deleteCustomer, saveCustomer } from '../features/customers/customersSlice';
 import { designerActions } from '../features/wardrobe/designerSlice';
@@ -21,6 +22,9 @@ import { validateCustomer } from '../utils/validation';
 import { formatDate } from '../utils/format';
 import { uid } from '../utils/id';
 import type { Customer } from '../types';
+import { FollowUpDialog } from '../features/calling/FollowUpDialog';
+import { callingApi, CallingError } from '../features/calling/api';
+import type { Lead } from '../features/calling/types';
 
 const EMPTY = { name: '', phone: '', email: '', city: '', address: '' };
 
@@ -36,6 +40,16 @@ export default function CustomersPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toDelete, setToDelete] = useState<Customer | null>(null);
   const [query, setQuery] = useState('');
+  const [followLead, setFollowLead] = useState<Lead | null>(null);
+
+  // Follow up: find or create this customer's lead, then open the AI call / message window.
+  const followUp = async (c: Customer) => {
+    try {
+      setFollowLead(await callingApi.leadForCustomer(c.id));
+    } catch (e) {
+      notify((e as CallingError).message, 'warning');
+    }
+  };
 
   const open = (c: Customer | null) => {
     setIsNew(!c);
@@ -86,6 +100,9 @@ export default function CustomersPage() {
                   <TableCell align="center">{projects.filter((p) => p.customerId === c.id).length}</TableCell>
                   <TableCell>{formatDate(c.createdAt)}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <Tooltip title="Follow up: AI call or WhatsApp message">
+                      <IconButton size="small" color="secondary" onClick={() => void followUp(c)}><FollowIcon fontSize="small" /></IconButton>
+                    </Tooltip>
                     <Tooltip title="Floor plan: mark the rooms and design each one">
                       <IconButton size="small" onClick={() => navigate(`/plan/${c.id}`)}><PlanIcon fontSize="small" /></IconButton>
                     </Tooltip>
@@ -131,6 +148,8 @@ export default function CustomersPage() {
           <Button variant="contained" onClick={submit}>Save</Button>
         </DialogActions>
       </Dialog>
+
+      <FollowUpDialog lead={followLead} open={!!followLead} onClose={() => setFollowLead(null)} />
 
       <ConfirmDialog
         open={!!toDelete}

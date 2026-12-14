@@ -24,6 +24,10 @@ import PlanIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import HomeIcon from '@mui/icons-material/GridViewRounded';
 import CrockeryIcon from '@mui/icons-material/TableRestaurantOutlined';
 import UtilityIcon from '@mui/icons-material/LocalLaundryServiceOutlined';
+import LeadsIcon from '@mui/icons-material/PhoneInTalkOutlined';
+import CallsIcon from '@mui/icons-material/InsightsOutlined';
+import OffersIcon from '@mui/icons-material/LocalOfferOutlined';
+import CallSetupIcon from '@mui/icons-material/SupportAgentOutlined';
 import { Logo } from './Logo';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { authActions } from '../../features/app/authSlice';
@@ -58,6 +62,9 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
     title: 'Sales',
     items: [
       { to: '/customers', label: 'Customers', icon: <PeopleIcon /> },
+      { to: '/leads', label: 'Leads & Follow-ups', icon: <LeadsIcon />, badge: 'AI' },
+      { to: '/calls', label: 'Calls Dashboard', icon: <CallsIcon /> },
+      { to: '/offers', label: 'Offers', icon: <OffersIcon /> },
       { to: '/projects', label: 'My Projects', icon: <FolderIcon /> },
       { to: '/house', label: 'Full House Quote', icon: <HouseIcon /> },
       { to: '/quotations', label: 'Quotations', icon: <QuoteIcon /> },
@@ -68,6 +75,7 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
     items: [
       { to: '/materials', label: 'Material Catalogue', icon: <PaletteIcon /> },
       { to: '/pricing', label: 'Price Management', icon: <PriceIcon />, admin: true },
+      { to: '/calling-settings', label: 'AI Calling Setup', icon: <CallSetupIcon />, admin: true },
       { to: '/admin', label: 'Administration', icon: <AdminIcon />, admin: true },
     ],
   },

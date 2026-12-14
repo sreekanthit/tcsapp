@@ -139,6 +139,12 @@ older quotations keep the rates they were created with.
 
 ---
 
+### AI follow-up calls and messages
+
+Customers → phone icon opens the Follow-up window (AI call, WhatsApp or email message, site
+update). Leads & Follow-ups, Calls Dashboard, Offers and AI Calling Setup are in the sidebar. It runs in test mode
+until you add the accounts listed in [docs/AI-CALLING.md](docs/AI-CALLING.md).
+
 ## 6. 3D models: parametric now, Blender GLB later
 
 There are no Blender files yet, so the wardrobe is **built in code from your sizes**

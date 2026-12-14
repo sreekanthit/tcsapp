@@ -1,3 +1,55 @@
+# What's new: AI follow-up calls and messages for customers (14 Dec 2026)
+
+## How to update
+
+Same steps as round 7 below. `npm --prefix server install` adds one package (`ws`) and
+`npm --prefix server run db:deploy` adds four tables (leads, call logs, appointments, AI
+calling settings, offers, site updates). Nothing existing changes. Full guide:
+`docs/AI-CALLING.md`.
+
+## What changed
+
+1. **Follow up button on every customer** (phone icon on the Customers page). It opens the
+   Follow-up window with three tabs: **AI call**, **Send message** (WhatsApp or email) and
+   **Site update**.
+2. **AI call in English, Telugu or Hindi.** The AI says it is The Cubik Spaces' AI assistant,
+   asks before recording, then asks about the home (BHK, area, new or renovation, location),
+   when they want to start, budget range (below 5 L, 5–10, 10–15, 15–20, above 20, not
+   decided), services, explains the starting price of ₹1,450 per sq.ft and BWP 303 plywood,
+   and books a design consultation in a free slot. It never promises a final quotation.
+   Anything not in the knowledge base goes to "Let me connect you with our interior consultant".
+3. **Customer details are saved automatically after every call:** requirement, budget,
+   timeline, services, consent, appointment, a summary, the HOT / WARM / COLD score and the
+   next follow-up. A customer who says stop is marked Do not call.
+4. **Leads & Follow-ups page:** all leads with filters, history of every call and message,
+   add or edit a lead with consent.
+5. **Calls Dashboard:** total leads, calls attempted, connected, missed, qualified, hot,
+   consultations booked, follow-ups pending, converted and conversion rate, with filters for
+   date, language, source, status, budget and sales executive; recent calls with summary
+   and transcript; upcoming consultations.
+6. **AI Calling Setup (admin):** test mode, calling hours and days, retries, consultation
+   slots, sales team for transfers, and the knowledge base the AI is allowed to use.
+7. **Call summary to the customer:** after each call the customer gets a short summary of
+   what was discussed (home, start time, budget, work, consultation time, starting price) on
+   WhatsApp, or by email if they chose email. On the call the AI also asks, separately,
+   whether they want offers and new designs.
+8. **Site updates:** in the Follow-up window, write what happened on site today and save.
+   The client gets it on WhatsApp or email at once (if they agreed to updates), and every
+   update stays listed with whether its message went.
+9. **Offers page (Sales menu):** write an offer in English, Telugu and Hindi, choose who
+   gets it (for example only customers added since a date), see how many get it and who is
+   left out and why, then send. Only customers who said yes to offers get one; never anyone
+   who opted out or said not interested, and not more often than the gap set in AI Calling
+   Setup. Every WhatsApp says "Reply STOP" and every email has an unsubscribe line.
+10. **Email:** consent boxes for email updates and offers on every lead, and email sending
+    through Resend or SendGrid once you add a key.
+11. **Test mode is on by default.** Calls are practised in the browser (type or use the mic)
+    and messages, site updates and offers are only saved, not sent. Real calls and messages
+    need Exotel, Sarvam AI, WhatsApp templates, an email account and the others listed in
+    `docs/AI-CALLING.md`.
+
+---
+
 # What's new: move the wardrobe and boxes by dragging, fixed 9' 6" ceiling, empty room, round 7 (14 Dec 2026)
 
 ## How to update

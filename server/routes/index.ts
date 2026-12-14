@@ -14,12 +14,28 @@
  *  POST /quotations/:id/pdf           store the quotation PDF
  *  GET /floor-plans                   every customer's floor plan
  *  PUT/DELETE /floor-plans/:customerId  save / remove a customer's plan
+ *
+ *  AI calling (see docs/AI-CALLING.md):
+ *  GET/POST/PUT/DELETE /leads         leads (delete: admin); POST /leads/from-customer/:customerId
+ *  GET /leads/:id/check               consent / DND / calling-hours checks
+ *  POST /leads/:id/call               start a test call (browser) or a live call
+ *  POST /leads/:id/message            WhatsApp follow-up or appointment message
+ *  POST /calls/:id/turn, /calls/:id/end   test-call turns
+ *  GET /calls, /calls/:id             call and message logs
+ *  GET /appointments, GET /calling/slots, POST /leads/:id/appointments, PUT /appointments/:id
+ *  GET /calling/stats                 dashboard numbers
+ *  GET/PUT /calling/settings          AI calling setup (changes: admin)
+ *  GET/POST /leads/:id/site-updates   site updates; saving one messages the client (WhatsApp / email)
+ *  /offers, /offers/:id/preview, /offers/:id/send (send: admin)   offers to leads who agreed to them
+ *  Webhooks without sign-in live under /api/hooks (calling/hooks.ts).
  */
 import { Router } from 'express';
 import multer from 'multer';
 import { asyncHandler as h } from '../middleware/errors.js';
 import { loginRateLimit, requireAdmin, requireAuth } from '../middleware/auth.js';
 import * as auth from '../controllers/authController.js';
+import * as calling from '../controllers/callingController.js';
+import * as offers from '../controllers/offersController.js';
 import * as customers from '../controllers/customersController.js';
 import * as floorPlans from '../controllers/floorPlansController.js';
 import * as materials from '../controllers/materialsController.js';
@@ -78,3 +94,36 @@ api.post('/quotations/:id/pdf', upload.single('file'), h(quotations.uploadPdf));
 api.get('/floor-plans', h(floorPlans.list));
 api.put('/floor-plans/:customerId', h(floorPlans.put));
 api.delete('/floor-plans/:customerId', h(floorPlans.remove));
+
+// AI calling and follow-up
+api.get('/leads', h(calling.listLeads));
+api.post('/leads', h(calling.createLead));
+api.post('/leads/from-customer/:customerId', h(calling.leadForCustomer));
+api.get('/leads/:id', h(calling.getLead));
+api.put('/leads/:id', h(calling.updateLead));
+api.delete('/leads/:id', requireAdmin, h(calling.removeLead));
+api.get('/leads/:id/check', h(calling.checkLead));
+api.post('/leads/:id/call', h(calling.startCall));
+api.post('/leads/:id/message', h(calling.sendMessage));
+api.post('/leads/:id/appointments', h(calling.createAppointment));
+api.get('/calls', h(calling.listCalls));
+api.get('/calls/:id', h(calling.getCall));
+api.post('/calls/:id/turn', h(calling.callTurn));
+api.post('/calls/:id/end', h(calling.endCall));
+api.get('/appointments', h(calling.listAppointments));
+api.put('/appointments/:id', h(calling.updateAppointment));
+api.get('/calling/slots', h(calling.slots));
+api.get('/calling/stats', h(calling.stats));
+api.get('/calling/labels', h(calling.labels));
+api.get('/calling/settings', h(calling.getCallingSettings));
+api.put('/calling/settings', requireAdmin, h(calling.updateCallingSettings));
+// Site updates (saving one messages the client) and offers to leads who agreed to them
+api.get('/leads/:id/site-updates', h(offers.listSiteUpdates));
+api.post('/leads/:id/site-updates', h(offers.createSiteUpdate));
+api.delete('/leads/:id/site-updates/:updateId', h(offers.removeSiteUpdate));
+api.get('/offers', h(offers.listOffers));
+api.post('/offers', h(offers.createOffer));
+api.put('/offers/:id', h(offers.updateOffer));
+api.delete('/offers/:id', requireAdmin, h(offers.removeOffer));
+api.post('/offers/:id/preview', h(offers.previewOffer));
+api.post('/offers/:id/send', requireAdmin, h(offers.sendOffer));

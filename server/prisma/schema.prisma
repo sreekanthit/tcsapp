@@ -366,3 +366,230 @@ model FloorPlan {
 
   @@map("floor_plans")
 }
+
+// =====================================================================
+//  AI calling and follow-ups (leads, calls, appointments, settings)
+//  Added Dec 14, 2026. Kept apart from the designer tables on purpose:
+//  a lead links to a customer by customerId but has no database relation,
+//  so deleting a customer never deletes the call history.
+// =====================================================================
+
+/// A sales lead: from ads, the website, WhatsApp, an incoming call or a customer.
+/// Phone numbers are stored as +91XXXXXXXXXX.
+model Lead {
+  id               String    @id @default(cuid())
+  name             String
+  phone            String    @unique
+  email            String?
+  /// facebook | instagram | website | whatsapp | manual | customer | inbound_call | import
+  source           String    @default("manual")
+  sourceRef        String?
+  customerId       String?   @unique
+  /// New | Contacted | Qualified | Appointment | Converted | NotInterested | DoNotCall
+  status           String    @default("New")
+  /// HOT | WARM | COLD
+  score            String    @default("COLD")
+  scoreValue       Int       @default(0)
+  /// en | te | hi (null until known)
+  language         String?
+  /// new_apartment | existing_house | villa | independent_house | other
+  propertyType     String?
+  isNewPurchase    Boolean?
+  sizeSqft         Int?
+  bhk              String?
+  location         String?
+  community        String?
+  siteAvailable    Boolean?
+  /// immediate | 1_3_months | 3_6_months | later | unknown
+  startTimeline    String?
+  /// below_5L | 5_10L | 10_15L | 15_20L | above_20L | not_decided
+  budgetRange      String?
+  services         String[]  @default([])
+  comparing        Boolean?
+  wantsConsultation Boolean?
+  assignedTo       String?
+  // ----- consent and contact preferences -----
+  consentCall      Boolean   @default(false)
+  consentWhatsapp  Boolean   @default(false)
+  consentNote      String?
+  consentAt        DateTime?
+  /// Agreed to updates by email (call summaries, appointment details)
+  consentEmail     Boolean   @default(false)
+  /// Agreed to receive offers and promotions (marketing). Separate from call / update consent.
+  consentOffers    Boolean   @default(false)
+  offersConsentAt  DateTime?
+  lastOfferAt      DateTime?
+  /// Number is on the national Do Not Disturb list (NCPR)
+  dnd              Boolean   @default(false)
+  optedOut         Boolean   @default(false)
+  optedOutAt       DateTime?
+  preferredCallTime String?
+  // ----- follow-up -----
+  nextFollowUpAt   DateTime?
+  followUpReason   String?
+  unansweredCalls  Int       @default(0)
+  totalCalls       Int       @default(0)
+  lastContactedAt  DateTime?
+  summary          String    @default("")
+  nextAction       String?
+  notes            String    @default("")
+  convertedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  calls        CallLog[]
+  appointments Appointment[]
+
+  @@index([status])
+  @@index([nextFollowUpAt])
+  @@map("leads")
+}
+
+/// One call or message with a lead (AI voice call, WhatsApp or SMS).
+model CallLog {
+  id              String    @id @default(cuid())
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  /// outbound | inbound
+  direction       String    @default("outbound")
+  /// voice | whatsapp | sms | email
+  channel         String    @default("voice")
+  /// What a message was: follow_up | appointment | call_summary | offer (null for calls)
+  kind            String?
+  /// The offer this message belongs to
+  offerId         String?
+  /// test | live
+  mode            String    @default("test")
+  provider        String    @default("simulator")
+  providerCallId  String?
+  /// queued | blocked | ringing | in_progress | completed | no_answer | busy | failed | sent
+  status          String    @default("queued")
+  /// qualified | callback | appointment | not_interested | opted_out | handover | no_answer | incomplete | message_sent | blocked
+  outcome         String?
+  language        String?
+  startedAt       DateTime?
+  endedAt         DateTime?
+  durationSec     Int?
+  recordingUrl    String?
+  recordingConsent Boolean?
+  /// [{ role: 'ai' | 'customer' | 'system', text, at, lang }]
+  transcript      Json      @default("[]")
+  summary         String?
+  /// positive | neutral | negative
+  sentiment       String?
+  nextAction      String?
+  extracted       Json?
+  handoverReason  String?
+  blockedReason   String?
+  messageText     String?
+  /// user id, or "auto" for the follow-up engine, or "inbound"
+  triggeredBy     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([providerCallId])
+  @@index([createdAt])
+  @@index([offerId])
+  @@map("call_logs")
+}
+
+/// Design consultation booked by the AI or by the team.
+model Appointment {
+  id               String   @id @default(cuid())
+  leadId           String
+  lead             Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  startsAt         DateTime
+  durationMin      Int      @default(60)
+  location         String?
+  /// confirmed | cancelled | completed
+  status           String   @default("confirmed")
+  assignedTo       String?
+  notes            String   @default("")
+  /// ai_call | manual
+  createdVia       String   @default("manual")
+  confirmationSent Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([startsAt])
+  @@map("appointments")
+}
+
+/// One row (id "default") with the AI calling rules and the knowledge base.
+model CallingSettings {
+  id                    String   @id @default("default")
+  testMode              Boolean  @default(true)
+  autoCallNewLeads      Boolean  @default(false)
+  autoFollowUps         Boolean  @default(false)
+  /// Calls are placed only between these hours, India time (24h clock, end hour not included)
+  callStartHour         Int      @default(10)
+  callEndHour           Int      @default(19)
+  /// 0 = Sunday … 6 = Saturday
+  callDays              Int[]    @default([1, 2, 3, 4, 5, 6])
+  maxUnansweredCalls    Int      @default(3)
+  retryAfterHours       Int      @default(4)
+  warmFollowUpDays      Int      @default(7)
+  coldFollowUpDays      Int      @default(30)
+  afterConsultationDays Int      @default(2)
+  maxCallsPerLeadPerDay Int      @default(2)
+  recordCalls           Boolean  @default(true)
+  retentionDays         Int      @default(180)
+  appointmentDays       Int[]    @default([1, 2, 3, 4, 5, 6])
+  appointmentStartHour  Int      @default(10)
+  appointmentEndHour    Int      @default(19)
+  appointmentSlotMin    Int      @default(60)
+  appointmentsPerSlot   Int      @default(1)
+  /// [{ name, phone }] people a call can be handed over to
+  salesTeam             Json     @default("[]")
+  knowledgeBase         Json     @default("{}")
+  /// After a call, send the customer a short summary (WhatsApp, or email if no WhatsApp consent)
+  sendCallSummary       Boolean  @default(true)
+  /// At most one offer per lead in this many days
+  offerMinGapDays       Int      @default(7)
+  updatedAt             DateTime @updatedAt
+
+  @@map("calling_settings")
+}
+
+/// An offer or promotion sent by WhatsApp or email to leads who agreed to receive offers.
+model Offer {
+  id          String    @id @default(cuid())
+  title       String
+  /// Offer text per language: { en, te?, hi? }. Missing languages use English.
+  text        Json      @default("{}")
+  /// whatsapp | email | both
+  channel     String    @default("whatsapp")
+  /// Who gets it: { statuses?: string[], sources?: string[], languages?: string[], scores?: string[], createdFrom?: 'YYYY-MM-DD', createdTo?: 'YYYY-MM-DD' }
+  audience    Json      @default("{}")
+  /// draft | sent
+  status      String    @default("draft")
+  /// { sent, test, blocked, byReason: { reason: count } }
+  result      Json?
+  createdBy   String?
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("offers")
+}
+
+/// What happened at the client's site on a day. Saving it can message the client (WhatsApp or email).
+model SiteUpdate {
+  id         String   @id @default(cuid())
+  leadId     String
+  /// The day of the work at site (India date, YYYY-MM-DD)
+  day        String
+  text       String
+  /// Ready, in progress, delayed… free text the team picks
+  stage      String?
+  createdBy  String?
+  /// The message log (CallLog) of the WhatsApp / email that went to the client
+  messageId  String?
+  /// sent | test | blocked | not_sent
+  messageStatus String?
+  createdAt  DateTime @default(now())
+
+  @@index([leadId])
+  @@map("site_updates")
+}
