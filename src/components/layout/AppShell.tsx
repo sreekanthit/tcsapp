@@ -29,6 +29,9 @@ import CallsIcon from '@mui/icons-material/InsightsOutlined';
 import OffersIcon from '@mui/icons-material/LocalOfferOutlined';
 import CallSetupIcon from '@mui/icons-material/SupportAgentOutlined';
 import { Logo } from './Logo';
+import NewIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import { openWhatsNew } from '../common/WhatsNewDialog';
+import { APP_VERSION } from '../../features/app/whatsNew';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { authActions } from '../../features/app/authSlice';
 import { brand } from '../../theme';
@@ -172,6 +175,13 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
           </Box>
         ))}
       </List>
+      <ListItemButton
+        onClick={() => { openWhatsNew(); onNavigate(); }}
+        sx={{ borderRadius: '10px', mx: 1.5, mb: 1, py: 0.6, color: 'rgba(255,255,255,0.66)', '& .MuiListItemIcon-root': { color: brand.beige, minWidth: 34, '& svg': { fontSize: 19 } }, '&:hover': { bgcolor: 'rgba(255,255,255,0.06)', color: '#fff' } }}
+      >
+        <ListItemIcon><NewIcon /></ListItemIcon>
+        <ListItemText primary="What's new" secondary={`Version ${APP_VERSION}`} primaryTypographyProps={{ fontSize: 13, fontWeight: 500 }} secondaryTypographyProps={{ fontSize: 10.5, color: 'rgba(255,255,255,0.4)' }} />
+      </ListItemButton>
       <Divider sx={{ borderColor: 'rgba(255,255,255,0.08)' }} />
       <Stack direction="row" alignItems="center" spacing={1.2} sx={{ p: 2 }}>
         <Avatar sx={{ bgcolor: brand.gold, width: 34, height: 34, fontSize: 14 }}>{user?.name?.[0] ?? '?'}</Avatar>

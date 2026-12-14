@@ -180,7 +180,12 @@ export function WardrobeScene({ clean = false, interactive = true }: Props) {
             <GlbWardrobe url={glbUrl} mats={mats} doorsOpen={d.doorsOpen} targetHeight={config.height} />
           </Suspense>
         ) : (
-          <group position={[placeX * MM, 0, 0]} onPointerDown={onPointerDown}>
+          <group
+            position={[placeX * MM, 0, 0]}
+            onPointerDown={onPointerDown}
+            onPointerOver={interactive && !clean ? () => { document.body.style.cursor = 'grab'; } : undefined}
+            onPointerOut={interactive && !clean ? () => { document.body.style.cursor = ''; } : undefined}
+          >
           <ParametricWardrobe
             config={config}
             mats={mats}

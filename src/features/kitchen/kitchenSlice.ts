@@ -487,6 +487,11 @@ const slice = createSlice({
       snapshot(s);
       s.config.lights = (s.config.lights ?? []).filter((l) => l.id !== a.payload);
     },
+    /** Second tap on a light tile: take every light of that kind out. */
+    removeLightKind(s, a: PayloadAction<LightKind>) {
+      snapshot(s);
+      s.config.lights = (s.config.lights ?? []).filter((l) => l.kind !== a.payload);
+    },
     setView(s, a: PayloadAction<CameraView>) {
       s.view = a.payload;
       s.viewNonce += 1;

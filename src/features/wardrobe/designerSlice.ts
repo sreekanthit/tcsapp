@@ -143,12 +143,12 @@ const designerSlice = createSlice({
       if (falseCeiling !== undefined) room.falseCeiling = falseCeiling;
     },
     /** Slides the wardrobe along the back wall (centre from the middle of the wall, inches). */
-    moveWardrobe(state, action: PayloadAction<{ x: number; snapshot?: boolean }>) {
+    moveWardrobe(state, action: PayloadAction<{ x: number; snapshot?: boolean; exact?: boolean }>) {
       if (action.payload.snapshot) snapshot(state);
       const room = (state.config.room ??= {});
       // Fix the room width while moving, so later size changes don't move the walls.
       room.width ??= roomWidthOf(state.config);
-      room.x = snapWardrobeX(state.config, action.payload.x);
+      room.x = snapWardrobeX(state.config, action.payload.x, action.payload.exact);
       state.dirty = true;
     },
 
@@ -325,6 +325,11 @@ const designerSlice = createSlice({
     removeLight(state, action: PayloadAction<string>) {
       snapshot(state);
       state.config.lights = (state.config.lights ?? []).filter((l) => l.id !== action.payload);
+    },
+    /** Second tap on a light tile: take every light of that kind out. */
+    removeLightKind(state, action: PayloadAction<LightKind>) {
+      snapshot(state);
+      state.config.lights = (state.config.lights ?? []).filter((l) => l.kind !== action.payload);
     },
 
     /* ---------------- Undo / redo ---------------- */

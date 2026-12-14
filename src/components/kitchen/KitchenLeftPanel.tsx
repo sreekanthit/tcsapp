@@ -548,6 +548,7 @@ function LightsStep() {
       onAdd={(kind) => dispatch(kitchenActions.addLight(kind))}
       onUpdate={(id, patch) => dispatch(kitchenActions.updateLight({ id, patch }))}
       onRemove={(id) => dispatch(kitchenActions.removeLight(id))}
+      onRemoveKind={(kind) => dispatch(kitchenActions.removeLightKind(kind))}
       onSuggest={() => dispatch(kitchenActions.addSuggestedLights())}
       onLightAllWalls={() => dispatch(kitchenActions.lightAllWalls())}
     />

@@ -37,11 +37,12 @@ export function wardrobePlacement(cfg: Pick<WardrobeConfig, 'width' | 'room'>) {
   return { room, x, left: room / 2 + x - w / 2, right: room / 2 - x - w / 2 };
 }
 
-/** Clamp and snap a wanted centre position (inches): 1" steps, snaps to a side wall or the middle within 3". */
-export function snapWardrobeX(cfg: Pick<WardrobeConfig, 'width' | 'room'>, wanted: number): number {
+/** Clamp and snap a wanted centre position (inches): 1" steps, snaps to a side wall or the middle within 3" (exact: no snapping, for arrow nudges). */
+export function snapWardrobeX(cfg: Pick<WardrobeConfig, 'width' | 'room'>, wanted: number, exact = false): number {
   const room = roomWidthOf(cfg);
   const free = Math.max(0, (room - cfg.width / MM) / 2);
   let x = Math.max(-free, Math.min(free, wanted));
+  if (exact) return Math.round(x * 2) / 2;
   if (Math.abs(x) < 3) x = 0;
   else if (free - Math.abs(x) < 3) x = Math.sign(x) * free;
   else x = Math.round(x);

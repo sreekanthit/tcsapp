@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Box, ButtonBase, IconButton, InputBase, Stack, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import RemoveIcon from '@mui/icons-material/RemoveRounded';
+import CheckIcon from '@mui/icons-material/CheckCircleRounded';
 import { inchesText, parseFeetInches } from '../../utils/format';
 import { boxName, iconForBox, STRIP_TINT } from '../../features/kitchen/modules';
 import { ModuleGlyph } from './KitchenIcons';
@@ -29,13 +30,14 @@ export function Block({ children, sx }: { children: ReactNode; sx?: object }) {
 }
 
 /** A selectable card with an icon on top and a short label under it. */
-export function Tile({ icon, label, sub, selected, disabled, onClick, title, dense }: { icon: ReactNode; label: string; sub?: string; selected?: boolean; disabled?: boolean; onClick?: () => void; title?: string; dense?: boolean }) {
+export function Tile({ icon, label, sub, selected, disabled, onClick, title, dense, check }: { icon: ReactNode; label: string; sub?: string; selected?: boolean; disabled?: boolean; onClick?: () => void; title?: string; dense?: boolean; /** Show a tick when selected (tiles that switch on and off). */ check?: boolean }) {
   const body = (
     <ButtonBase
       onClick={onClick}
       disabled={disabled}
       sx={{
         width: '100%',
+        position: 'relative',
         flexDirection: 'column',
         gap: 0.3,
         py: dense ? 0.8 : 1.1,
@@ -49,6 +51,7 @@ export function Tile({ icon, label, sub, selected, disabled, onClick, title, den
         '&:hover': { borderColor: disabled ? 'divider' : ACCENT, boxShadow: disabled ? 'none' : '0 2px 8px rgba(0,0,0,.06)' },
       }}
     >
+      {selected && check && <CheckIcon sx={{ position: 'absolute', top: 4, right: 4, fontSize: 15, color: ACCENT }} />}
       {icon}
       <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2, textAlign: 'center' }}>{label}</Typography>
       {sub && <Typography sx={{ fontSize: 10.5, color: 'text.secondary', lineHeight: 1.2, textAlign: 'center' }}>{sub}</Typography>}

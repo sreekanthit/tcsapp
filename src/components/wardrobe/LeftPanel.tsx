@@ -8,7 +8,7 @@
  *   5 Lights    ceiling, wall and inside-wardrobe lights, with an evening view in 3D
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Button, ButtonBase, Card, CardActionArea, Checkbox, Chip, FormControlLabel, IconButton, Stack, Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography, TextField, InputAdornment, Alert } from '@mui/material';
+import { Box, Button, ButtonBase, Card, CardActionArea, Checkbox, Chip, Collapse, FormControlLabel, IconButton, Stack, Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography, TextField, InputAdornment, Alert } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import RemoveIcon from '@mui/icons-material/RemoveRounded';
 import SplitIcon from '@mui/icons-material/VerticalSplitOutlined';
@@ -21,6 +21,7 @@ import AccIcon from '@mui/icons-material/AutoAwesomeMosaicOutlined';
 import LightIcon from '@mui/icons-material/LightbulbOutlined';
 import LeftIcon from '@mui/icons-material/ChevronLeftRounded';
 import RightIcon from '@mui/icons-material/ChevronRightRounded';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMoreRounded';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { designerActions } from '../../features/wardrobe/designerSlice';
 import { WARDROBE_MODELS, LIMITS } from '../../features/wardrobe/models';
@@ -104,6 +105,7 @@ function LightsTab() {
       onAdd={(kind) => dispatch(designerActions.addLight(kind))}
       onUpdate={(id, patch) => dispatch(designerActions.updateLight({ id, patch }))}
       onRemove={(id) => dispatch(designerActions.removeLight(id))}
+      onRemoveKind={(kind) => dispatch(designerActions.removeLightKind(kind))}
       onSuggest={() => dispatch(designerActions.addSuggestedLights())}
       onLightAllWalls={() => dispatch(designerActions.lightAllWalls())}
     />
@@ -238,11 +240,21 @@ function RoomCard() {
   const w = config.width / 25.4;
   const room = roomWidthOf(config);
   const setLeft = (inches: number) => dispatch(designerActions.moveWardrobe({ x: inches + w / 2 - room / 2, snapshot: true }));
+  const [open, setOpen] = useState(false);
   const at = Math.abs(place.left) < 0.5 ? 'left' : Math.abs(place.right) < 0.5 ? 'right' : Math.abs(place.x) < 0.5 ? 'middle' : null;
   return (
     <Card sx={{ p: 1.5 }}>
-      <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>Room and position</Typography>
-      <Stack spacing={1.2}>
+      <ButtonBase onClick={() => setOpen((o) => !o)} sx={{ width: '100%', justifyContent: 'space-between', textAlign: 'left', borderRadius: 1 }} aria-expanded={open}>
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Room and ceiling</Typography>
+          <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>
+            Wall {ftIn(Math.round(room * 25.4))} · {ftIn(Math.round(place.left * 25.4))} from the left · {config.room?.falseCeiling ? 'false ceiling' : 'no false ceiling'}
+          </Typography>
+        </Box>
+        <ExpandMoreIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: '0.2s', color: 'text.secondary' }} />
+      </ButtonBase>
+      <Collapse in={open}>
+      <Stack spacing={1.2} sx={{ mt: 1.2 }}>
         <DimensionInput label="Back wall width" value={Math.round(room * 25.4)} min={Math.max(Math.round(ROOM_WIDTH.min * 25.4), config.width)} max={Math.round(ROOM_WIDTH.max * 25.4)} onCommit={(v) => dispatch(designerActions.setRoom({ width: v / 25.4 }))} />
         <DimensionInput label="From the left wall" value={Math.round(place.left * 25.4)} min={0} max={Math.max(0, Math.round((room - w) * 25.4))} onCommit={(v) => setLeft(v / 25.4)} helper={`${ftIn(Math.round(place.right * 25.4))} to the right wall`} />
         <ToggleButtonGroup size="small" exclusive fullWidth value={at} onChange={(_, v: string | null) => v && setLeft(v === 'left' ? 0 : v === 'right' ? room - w : (room - w) / 2)}>
@@ -250,9 +262,10 @@ function RoomCard() {
           <ToggleButton value="middle">Middle</ToggleButton>
           <ToggleButton value="right">Right corner</ToggleButton>
         </ToggleButtonGroup>
-        <Typography variant="caption" color="text.secondary">Or drag the wardrobe in the 3D view to slide it along the wall.</Typography>
+        <Typography variant="caption" color="text.secondary">Or drag the wardrobe in the 3D view, or use the Move bar under it.</Typography>
         <CeilingControl falseCeiling={config.room?.falseCeiling} lights={config.lights} onChange={(v) => dispatch(designerActions.setRoom({ falseCeiling: v }))} />
       </Stack>
+      </Collapse>
     </Card>
   );
 }
@@ -267,94 +280,98 @@ function ConfigureTab() {
   const boxOk = boxMm !== null && boxMm >= LIMITS.sectionWidth.min && boxMm <= LIMITS.sectionWidth.max;
   const canAdd = config.sections.length < LIMITS.sections.max && boxOk && config.width + (boxMm ?? 0) + 18 <= LIMITS.width.max;
 
+  // The box being changed: the one selected in 3D or the strip, else the first.
+  const idx = Math.max(0, config.sections.findIndex((x) => x.id === selectedSectionId));
+  const sec = config.sections[idx];
+  const patch = (p: Partial<WardrobeSection>) => sec && dispatch(designerActions.updateSection({ id: sec.id, patch: p }));
+  const inside = sec ? insideKind(sec) : null;
+  const addBox = () => boxMm && dispatch(designerActions.addSection(boxMm));
+
   return (
     <Stack spacing={1.5}>
       <BoxStrip />
-      <RoomCard />
-      <Typography variant="overline" color="text.secondary">Boxes ({config.sections.length})</Typography>
-      <Card sx={{ p: 1.5, bgcolor: 'action.hover' }}>
-        <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>Add a box on the right</Typography>
-        <Stack direction="row" spacing={1} alignItems="flex-start">
-          <TextField
-            size="small"
-            label="Box width"
-            value={boxText}
-            onChange={(e) => setBoxText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && canAdd && boxMm && dispatch(designerActions.addSection(boxMm))}
-            error={!boxOk}
-            helperText={boxOk ? 'Like 2\' or 1\' 6"' : `${ftIn(LIMITS.sectionWidth.min)} to ${ftIn(LIMITS.sectionWidth.max)}`}
-            sx={{ flex: 1, minWidth: 0 }}
-          />
-          <Button variant="contained" color="secondary" startIcon={<AddIcon />} disabled={!canAdd} onClick={() => boxMm && dispatch(designerActions.addSection(boxMm))} sx={{ height: 40, whiteSpace: 'nowrap', flexShrink: 0 }}>Add box</Button>
-        </Stack>
-        <Typography variant="caption" color="text.secondary">The wardrobe gets wider by the box width. Each box gets its own shelves and drawers below.</Typography>
-      </Card>
-
       {warnings.map((w) => (
         <Alert key={w} severity="warning" sx={{ py: 0, fontSize: 12.5 }}>{w}</Alert>
       ))}
 
-      {config.sections.map((sec, i) => {
-        const selected = sec.id === selectedSectionId;
-        return (
-          <Card key={sec.id} sx={{ borderColor: selected ? 'secondary.main' : 'divider', borderWidth: selected ? 2 : 1 }}>
-            <CardActionArea onClick={() => dispatch(designerActions.selectSection(selected ? null : sec.id))} sx={{ px: 1.5, py: 1 }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center">
-                <Typography sx={{ fontWeight: 600, fontSize: 14 }}>Box {i + 1}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {ftIn(sec.width)} · {[sec.hanging && 'hanging', sec.shelves && `${sec.shelves} shelves`, sec.drawers && `${sec.drawers} drawers`].filter(Boolean).join(' · ') || 'empty'}
-                </Typography>
-              </Stack>
-            </CardActionArea>
-            <Box sx={{ px: 1.5, pb: 1 }}>
-              <Counter label="Internal shelves" value={sec.shelves} min={LIMITS.shelves.min} max={LIMITS.shelves.max} onChange={(v) => dispatch(designerActions.updateSection({ id: sec.id, patch: { shelves: v } }))} />
-              <Counter label="Drawers" value={sec.drawers} min={LIMITS.drawers.min} max={LIMITS.drawers.max} onChange={(v) => dispatch(designerActions.updateSection({ id: sec.id, patch: { drawers: v } }))} />
-            </Box>
-            {selected && (
-              <Box sx={{ px: 1.5, pb: 1.5 }}>
-                <DimensionInput label="Box width" value={sec.width} min={LIMITS.sectionWidth.min} max={LIMITS.sectionWidth.max} onCommit={(v) => dispatch(designerActions.setSectionWidth({ id: sec.id, width: v }))} helper="Changing a box width changes the overall width" />
-                <FormControlLabel sx={{ mt: 0.5 }} control={<Switch color="secondary" checked={sec.hanging} onChange={(e) => dispatch(designerActions.updateSection({ id: sec.id, patch: { hanging: e.target.checked } }))} />} label={<Typography variant="body2">Hanging space (rod)</Typography>} />
-                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                  <Tooltip title="Add a partition: split this box into two (overall width stays the same)">
-                    <span>
-                      <Button size="small" variant="outlined" startIcon={<SplitIcon />} disabled={config.sections.length >= LIMITS.sections.max || (sec.width - 18) / 2 < LIMITS.sectionWidth.min} onClick={() => dispatch(designerActions.splitSection(sec.id))}>
-                        Add partition
-                      </Button>
-                    </span>
-                  </Tooltip>
-                  <Tooltip title="Move this box left">
-                    <span>
-                      <IconButton size="small" disabled={i === 0} onClick={() => dispatch(designerActions.moveSectionTo({ id: sec.id, index: i - 1 }))} aria-label="Move box left">
-                        <LeftIcon fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                  <Tooltip title="Move this box right">
-                    <span>
-                      <IconButton size="small" disabled={i === config.sections.length - 1} onClick={() => dispatch(designerActions.moveSectionTo({ id: sec.id, index: i + 1 }))} aria-label="Move box right">
-                        <RightIcon fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                  <Tooltip title="Remove this box">
-                    <span>
-                      <IconButton size="small" color="error" disabled={config.sections.length <= 1} onClick={() => dispatch(designerActions.removeSection({ id: sec.id, keepWidth: false }))} aria-label="Remove box">
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                </Stack>
-              </Box>
-            )}
-            {!selected && (
-              <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pb: 1, display: 'block' }}>Tap the box name for width, hanging rod and partition.</Typography>
-            )}
-          </Card>
-        );
-      })}
-      <Typography variant="caption" color="text.secondary">Tip: click a box in 3D to select it, then drag it sideways to move it. Drag the front view above to move boxes too.</Typography>
+      {sec && (
+        <Card sx={{ border: 2, borderColor: 'secondary.main', p: 1.5 }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography sx={{ fontWeight: 700, fontSize: 15 }}>Box {idx + 1} of {config.sections.length}</Typography>
+            <Stack direction="row" spacing={0.3}>
+              <Tooltip title="Previous box"><span><IconButton size="small" disabled={idx === 0} onClick={() => dispatch(designerActions.selectSection(config.sections[idx - 1].id))} aria-label="Previous box"><LeftIcon fontSize="small" /></IconButton></span></Tooltip>
+              <Tooltip title="Next box"><span><IconButton size="small" disabled={idx === config.sections.length - 1} onClick={() => dispatch(designerActions.selectSection(config.sections[idx + 1].id))} aria-label="Next box"><RightIcon fontSize="small" /></IconButton></span></Tooltip>
+            <Tooltip title="Remove this box"><span><IconButton size="small" color="error" disabled={config.sections.length <= 1} onClick={() => dispatch(designerActions.removeSection({ id: sec.id, keepWidth: false }))} aria-label="Remove box"><DeleteIcon fontSize="small" /></IconButton></span></Tooltip>
+            </Stack>
+          </Stack>
+
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 1, mb: 0.6 }}>What goes inside? One tap sets it up.</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0.8 }}>
+            {INSIDE_PRESETS.map((pr) => (
+              <ButtonBase
+                key={pr.id}
+                onClick={() => patch(pr.patch)}
+                sx={{ py: 0.9, px: 1, borderRadius: 2, border: 1.5, borderColor: inside === pr.id ? 'secondary.main' : 'divider', bgcolor: inside === pr.id ? '#fbf3e4' : '#fff', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left' }}
+              >
+                <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{pr.label}</Typography>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{pr.sub}</Typography>
+              </ButtonBase>
+            ))}
+          </Box>
+
+          <Box sx={{ mt: 1.2 }}>
+            <Counter label="Shelves" value={sec.shelves} min={LIMITS.shelves.min} max={LIMITS.shelves.max} onChange={(v) => patch({ shelves: v })} />
+            <Counter label="Drawers" value={sec.drawers} min={LIMITS.drawers.min} max={LIMITS.drawers.max} onChange={(v) => patch({ drawers: v })} />
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 0.3 }}>
+              <Typography variant="body2">Hanging rod</Typography>
+              <Switch color="secondary" checked={sec.hanging} onChange={(e) => patch({ hanging: e.target.checked })} inputProps={{ 'aria-label': 'Hanging rod' }} />
+            </Stack>
+          </Box>
+          <Box sx={{ mt: 1 }}>
+            <DimensionInput label="Box width" value={sec.width} min={LIMITS.sectionWidth.min} max={LIMITS.sectionWidth.max} onCommit={(v) => dispatch(designerActions.setSectionWidth({ id: sec.id, width: v }))} helper="The wardrobe width changes with it" />
+          </Box>
+          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 1.2, flexWrap: 'wrap', rowGap: 0.5 }}>
+            <Button size="small" variant="outlined" startIcon={<SplitIcon />} disabled={config.sections.length >= LIMITS.sections.max || (sec.width - 18) / 2 < LIMITS.sectionWidth.min} onClick={() => dispatch(designerActions.splitSection(sec.id))}>
+              Split in two
+            </Button>
+            <Box sx={{ flex: 1 }} />
+            <Tooltip title="Move this box left"><span><IconButton size="small" disabled={idx === 0} onClick={() => dispatch(designerActions.moveSectionTo({ id: sec.id, index: idx - 1 }))} aria-label="Move box left"><LeftIcon fontSize="small" /></IconButton></span></Tooltip>
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>Move</Typography>
+            <Tooltip title="Move this box right"><span><IconButton size="small" disabled={idx === config.sections.length - 1} onClick={() => dispatch(designerActions.moveSectionTo({ id: sec.id, index: idx + 1 }))} aria-label="Move box right"><RightIcon fontSize="small" /></IconButton></span></Tooltip>
+          </Stack>
+        </Card>
+      )}
+
+      <Stack direction="row" spacing={1} alignItems="center">
+        <TextField
+          size="small"
+          label="New box width"
+          value={boxText}
+          onChange={(e) => setBoxText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && canAdd && addBox()}
+          error={!boxOk}
+          helperText={boxOk ? undefined : `${ftIn(LIMITS.sectionWidth.min)} to ${ftIn(LIMITS.sectionWidth.max)}`}
+          sx={{ flex: 1, minWidth: 0 }}
+        />
+        <Button variant="contained" color="secondary" startIcon={<AddIcon />} disabled={!canAdd} onClick={addBox} sx={{ height: 40, whiteSpace: 'nowrap', flexShrink: 0 }}>Add a box</Button>
+      </Stack>
+      <Typography variant="caption" color="text.secondary" sx={{ mt: '4px !important' }}>Adds a box on the right; the wardrobe gets wider.</Typography>
+
+      <RoomCard />
     </Stack>
   );
+}
+
+const INSIDE_PRESETS: { id: string; label: string; sub: string; patch: Partial<WardrobeSection> }[] = [
+  { id: 'hanging', label: 'Hanging', sub: 'Rod and 1 top shelf', patch: { hanging: true, shelves: 1, drawers: 0 } },
+  { id: 'shelves', label: 'Shelves', sub: '5 shelves', patch: { hanging: false, shelves: 5, drawers: 0 } },
+  { id: 'drawers', label: 'Drawers + shelves', sub: '3 drawers, 2 shelves', patch: { hanging: false, shelves: 2, drawers: 3 } },
+  { id: 'mixed', label: 'Hanging + drawers', sub: 'Short rod, 2 drawers', patch: { hanging: true, shelves: 1, drawers: 2 } },
+];
+
+function insideKind(sec: WardrobeSection): string | null {
+  const p = INSIDE_PRESETS.find((x) => x.patch.hanging === sec.hanging && x.patch.shelves === sec.shelves && x.patch.drawers === sec.drawers);
+  return p?.id ?? null;
 }
 
 function Counter({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {

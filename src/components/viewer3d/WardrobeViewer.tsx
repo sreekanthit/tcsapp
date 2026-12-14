@@ -28,6 +28,7 @@ import SketchIcon from '@mui/icons-material/ArchitectureRounded';
 import LightIcon from '@mui/icons-material/LightbulbOutlined';
 import SketchUpIcon from '@mui/icons-material/HomeWorkOutlined';
 import { dataUrlToBlob, saveFile } from '../../utils/download';
+import { WardrobeMoveBar } from './WardrobeMoveBar';
 import { useNotify } from '../common/Notifier';
 import { WARDROBE_MODELS } from '../../features/wardrobe/models';
 import { MiniElevation } from '../wardrobe/LeftPanel';
@@ -216,11 +217,12 @@ export function WardrobeViewer({ presentation = false }: Props) {
       <input ref={fileRef} type="file" accept=".glb,.gltf" hidden onChange={(e) => { onLoadGlb(e.target.files?.[0]); e.target.value = ''; }} />
 
       {/* ---------- Hints ---------- */}
-      {!presentation && (
+      {!presentation && d.emptyRoom && (
         <Typography variant="caption" sx={{ position: 'absolute', left: 16, bottom: 12, color: 'text.secondary', bgcolor: 'rgba(255,255,255,0.7)', px: 1, borderRadius: 1 }}>
-          {d.emptyRoom ? 'Drag to turn the room · Scroll to zoom' : 'Drag the room to turn it · Drag the wardrobe to move it · Click a box, then drag it to move the box · Click a shutter to open it'}
+          Drag to turn the room · Scroll to zoom
         </Typography>
       )}
+      {!presentation && !d.customGlbUrl && <WardrobeMoveBar />}
 
       {/* ---------- Empty room: click a wardrobe to place it ---------- */}
       {d.emptyRoom && !presentation && (

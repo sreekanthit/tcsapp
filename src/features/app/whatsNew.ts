@@ -1,0 +1,73 @@
+/**
+ * Release notes shown once after each update ("What's new"). To announce an
+ * update, add an entry at the TOP of RELEASES with a new version. The app
+ * shows every entry the person hasn't seen yet, the newest first.
+ */
+export interface Release {
+  version: string;
+  date: string;
+  title: string;
+  items: string[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: '1.8.0',
+    date: '14 Dec 2026',
+    title: 'Easier lights, options and wardrobe moving',
+    items: [
+      'Lights: tap a light once to add it, tap it again to take it out. Each light in the room is one short line; tap it to change how many, colour, power or wall.',
+      'Wardrobe: after you place it, a Move bar sits under the 3D view with arrows (1" or 6"), Left, Middle and Right, and how far it is from each wall. The keyboard arrow keys move it too.',
+      'A "How to move your wardrobe" card shows when you place a wardrobe. Tap ? on the Move bar to see it again.',
+      'Wardrobe boxes are simpler: one card for the box you are on, with one-tap choices (Hanging, Shelves, Drawers + shelves, Hanging + drawers). Room and ceiling folds away.',
+      'This "What\'s new" note shows once after every update. Open it again any time from the menu.',
+    ],
+  },
+  {
+    version: '1.7.0',
+    date: '14 Dec 2026',
+    title: 'Drag to move, fixed ceiling, AI follow-up',
+    items: [
+      'A new wardrobe opens on an empty room. Click a wardrobe to place it, then drag it along the wall.',
+      'Click a box, then drag it to move it, in the kitchen and the wardrobe.',
+      'The ceiling is fixed at 9\' 6". Turn on False ceiling to show it 5" lower.',
+      'AI follow-up calls, WhatsApp and email messages, site updates and offers for customers.',
+    ],
+  },
+];
+
+export const APP_VERSION = RELEASES[0].version;
+const KEY = 'tcs.whatsNew.seen';
+
+function newer(a: string, b: string): boolean {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+export function seenVersion(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function markSeen(): void {
+  try {
+    localStorage.setItem(KEY, APP_VERSION);
+  } catch {
+    /* private mode */
+  }
+}
+
+/** Releases the person hasn't seen yet (only the newest one on a first ever open). */
+export function unseenReleases(): Release[] {
+  const seen = seenVersion();
+  if (!seen) return RELEASES.slice(0, 1);
+  return RELEASES.filter((r) => newer(r.version, seen));
+}

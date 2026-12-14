@@ -13,6 +13,7 @@ import { loadCustomers } from './features/customers/customersSlice';
 import { loadProjects } from './features/projects/projectsSlice';
 import { loadPlans } from './features/plan/plansSlice';
 import { AppShell } from './components/layout/AppShell';
+import { WhatsNewDialog } from './components/common/WhatsNewDialog';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -99,6 +100,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <WhatsNewDialog enabled={status === 'ready' && !!user} />
     </Suspense>
   );
 }

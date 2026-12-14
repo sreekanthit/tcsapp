@@ -1,4 +1,40 @@
-# What's new: AI follow-up calls and messages for customers (14 Dec 2026)
+# What's new: easier lights, simpler options, easy wardrobe moving, round 8 (14 Dec 2026)
+
+## How to update
+
+1. `npm install` (root version is now 1.8.0; no new packages)
+2. `npm --prefix server install`
+3. `npm --prefix server run db:deploy` (no new migration this round)
+4. `npm run dev:all`
+
+## What changed
+
+1. **Lights: tap to add, tap again to take out.** Each light tile in "5. Lights" (kitchen
+   and wardrobe) now works like a switch. A tick shows on the tiles that are in the room.
+2. **Easier light changes.** "In this room" is now a short list: one line per light with
+   how many, power, colour, wall and price. Tap a line to open it and change quantity,
+   colour, power or wall; the bin removes it. A newly added light opens by itself.
+3. **Simpler Boxes tab (wardrobe).** One card for the box you are working on, with four
+   one-tap choices: Hanging, Shelves, Drawers + shelves, Hanging + drawers. Fine tune with
+   shelves, drawers, rod and width. Arrows step to the next box. Add a box is one line.
+   Room and ceiling is folded away with a one-line summary; tap it to open.
+4. **Move bar under the wardrobe.** After the wardrobe is placed: «6" ‹1" ›1" »6" buttons,
+   Left / Middle / Right corner buttons, and the gap to each wall. Keyboard ← → moves 1"
+   (Shift moves 6"). The cursor turns into a hand over the wardrobe. Undo works.
+5. **How to move card.** The first time a wardrobe is placed, a short card shows the ways to
+   move it (drag, arrows, keyboard, corners, one box). "Don't show this again" hides it;
+   the ? button on the Move bar brings it back.
+6. **What's new after each update.** The first time someone opens the app after an update,
+   a "What's new" window lists the changes. It is also in the sidebar ("What's new",
+   with the version).
+
+### Announcing your own future updates
+
+Add an entry at the top of `RELEASES` in `src/features/app/whatsNew.ts` (new version,
+date, title, items) and bump `version` in `package.json`. Everyone sees it once on their
+next open.
+
+# Earlier: AI follow-up calls and messages for customers (14 Dec 2026)
 
 ## How to update
 
@@ -50,7 +86,7 @@ calling settings, offers, site updates). Nothing existing changes. Full guide:
 
 ---
 
-# What's new: move the wardrobe and boxes by dragging, fixed 9' 6" ceiling, empty room, round 7 (14 Dec 2026)
+# Earlier: move the wardrobe and boxes by dragging, fixed 9' 6" ceiling, empty room, round 7 (14 Dec 2026)
 
 ## How to update
 
