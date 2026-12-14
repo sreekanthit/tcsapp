@@ -6,7 +6,7 @@
  * "npm start" in the project folder) and stops it again when the window closes.
  * Settings are in app-config.json (written by write-config.cjs).
  */
-const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog, session } = require('electron');
 const { spawn, execSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
@@ -37,8 +37,37 @@ function reachable(u) {
   });
 }
 
+/** Newest change time of the app's source files (after "git pull" they are newer than the build). */
+function newestSource() {
+  let newest = 0;
+  const walk = (dir) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else newest = Math.max(newest, fs.statSync(p).mtimeMs);
+    }
+  };
+  walk(path.join(projectDir, 'src'));
+  for (const f of ['index.html', 'package.json', 'vite.config.ts']) {
+    try {
+      newest = Math.max(newest, fs.statSync(path.join(projectDir, f)).mtimeMs);
+    } catch {
+      /* not there */
+    }
+  }
+  return newest;
+}
+
 function startServer() {
-  const built = fs.existsSync(path.join(projectDir, 'dist', 'index.html'));
+  const index = path.join(projectDir, 'dist', 'index.html');
+  // The build is used only if it is newer than the code; after an update the app builds again.
+  const built = fs.existsSync(index) && fs.statSync(index).mtimeMs >= newestSource();
   // With a built app only the server is needed; otherwise build first ("npm start").
   const args = built ? ['--prefix', 'server', 'start'] : ['start'];
   server = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
@@ -101,6 +130,13 @@ function openMain() {
     win.maximize();
     win.show();
   });
+  // F5 or Ctrl+R reloads the screens from the server (no old copy).
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && (input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r'))) {
+      event.preventDefault();
+      win.webContents.reloadIgnoringCache();
+    }
+  });
   win.loadURL(url);
 }
 
@@ -133,6 +169,8 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
       return;
     }
+    // Never show screens kept from an older version of the app.
+    await session.defaultSession.clearCache().catch(() => {});
     openMain();
   });
 

@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.9.1',
+    date: '14 Dec 2026',
+    title: 'Smaller What\'s new note, updates show at once',
+    items: [
+      'What\'s new is now this small note in the corner. Tap "See all changes" to read more.',
+      'After an update the app shows the new screens straight away (it no longer keeps the old ones). In the desktop app, F5 or Ctrl+R reloads.',
+      'The desktop app builds the new version by itself when the code was updated.',
+    ],
+  },
+  {
     version: '1.9.0',
     date: '14 Dec 2026',
     title: 'Leads insight on the Dashboard',

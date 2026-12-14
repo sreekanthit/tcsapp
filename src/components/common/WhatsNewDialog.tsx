@@ -1,9 +1,10 @@
 /**
- * "What's new" window: opens by itself once after the app is updated (a new
+ * "What's new" note: a small card in the corner that opens by itself once after the app is updated (a new
  * entry in features/app/whatsNew.ts) and can be opened again from the menu.
  */
 import { useEffect, useState } from 'react';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, Stack, Typography } from '@mui/material';
+import { Box, Button, IconButton, Paper, Stack, Typography } from '@mui/material';
+import CloseIcon from '@mui/icons-material/CloseRounded';
 import NewIcon from '@mui/icons-material/AutoAwesomeRounded';
 import { RELEASES, markSeen, unseenReleases, type Release } from '../../features/app/whatsNew';
 
@@ -16,6 +17,7 @@ export function openWhatsNew() {
 
 export function WhatsNewDialog({ enabled }: { enabled: boolean }) {
   const [list, setList] = useState<Release[] | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -32,42 +34,49 @@ export function WhatsNewDialog({ enabled }: { enabled: boolean }) {
   const close = () => {
     markSeen();
     setList(null);
+    setExpanded(false);
   };
 
+  if (!list) return null;
+  const top = list[0];
+  const shown = expanded ? list : [top];
+
+  // A small note in the corner, not a window over the page.
   return (
-    <Dialog open={!!list} onClose={close} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
-      <Box sx={{ px: 3, pt: 2.6, pb: 1.4, background: 'linear-gradient(135deg, #2b2926 0%, #3a352d 100%)', color: '#fff' }}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <NewIcon sx={{ color: '#d9b26a' }} />
-          <Typography sx={{ fontSize: 19, fontWeight: 700 }}>What's new</Typography>
-        </Stack>
-        <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,0.7)', mt: 0.4 }}>The app was updated. Here is what changed.</Typography>
+    <Paper
+      elevation={8}
+      role="dialog"
+      aria-label="What's new"
+      sx={{ position: 'fixed', right: { xs: 12, sm: 20 }, bottom: { xs: 12, sm: 20 }, zIndex: 1400, width: { xs: 'calc(100vw - 24px)', sm: 340 }, borderRadius: 3, overflow: 'hidden', border: '1px solid rgba(0,0,0,0.06)' }}
+    >
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.75, py: 1.1, background: 'linear-gradient(135deg, #2b2926 0%, #3a352d 100%)', color: '#fff' }}>
+        <NewIcon sx={{ color: '#d9b26a', fontSize: 19 }} />
+        <Typography sx={{ fontSize: 14, fontWeight: 700, flex: 1 }}>What's new · {top.version}</Typography>
+        <IconButton size="small" onClick={close} aria-label="Close" sx={{ color: 'rgba(255,255,255,0.8)' }}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+      <Box sx={{ px: 1.75, py: 1.25, maxHeight: expanded ? '50vh' : 'none', overflowY: 'auto' }}>
+        {shown.map((r) => (
+          <Box key={r.version} sx={{ mb: 1 }}>
+            <Typography sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.35 }}>{r.title}</Typography>
+            {expanded ? (
+              <>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary', mb: 0.5 }}>Version {r.version} · {r.date}</Typography>
+                <Box component="ul" sx={{ m: 0, pl: 2.2, '& li': { fontSize: 12.5, lineHeight: 1.45, mb: 0.4 } }}>
+                  {r.items.map((t) => <li key={t}>{t}</li>)}
+                </Box>
+              </>
+            ) : (
+              <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.items[0]}</Typography>
+            )}
+          </Box>
+        ))}
       </Box>
-      <DialogContent sx={{ pt: 2 }}>
-        <Stack spacing={2.2}>
-          {list?.map((r, i) => (
-            <Box key={r.version}>
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.8 }}>
-                <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{r.title}</Typography>
-                {i === 0 && <Chip size="small" label="New" sx={{ height: 18, fontSize: 10.5, bgcolor: '#b8893b', color: '#fff' }} />}
-              </Stack>
-              <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mb: 0.8 }}>
-                Version {r.version} · {r.date}
-              </Typography>
-              <Box component="ul" sx={{ m: 0, pl: 2.4, '& li': { fontSize: 13.5, lineHeight: 1.5, mb: 0.6 } }}>
-                {r.items.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </Box>
-            </Box>
-          ))}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button variant="contained" onClick={close} sx={{ bgcolor: '#1f1d1a', '&:hover': { bgcolor: '#000' } }}>
-          Got it
-        </Button>
-      </DialogActions>
-    </Dialog>
+      <Stack direction="row" justifyContent="space-between" sx={{ px: 1, pb: 1 }}>
+        <Button size="small" onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show less' : 'See all changes'}</Button>
+        <Button size="small" variant="contained" onClick={close} sx={{ bgcolor: '#1f1d1a', '&:hover': { bgcolor: '#000' } }}>Got it</Button>
+      </Stack>
+    </Paper>
   );
 }

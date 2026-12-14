@@ -1,4 +1,22 @@
-# What's new: Leads insight dashboard (14 Dec 2026)
+# What's new: updates show at once, smaller What's new note (14 Dec 2026)
+
+## How to update
+
+Close the desktop app (and any window running the server), then in the project folder:
+`git pull`, `npm run build`, and open the app again. The menu at the bottom left shows
+**Version 1.9.1** when the new version is running. No database change, no new packages.
+
+## What changed
+
+1. **Old screens after an update:** the server told the browser / desktop app to keep the
+   app's main page for an hour, so an update could look like nothing changed. The main page
+   is now never kept, and the desktop app clears its stored copy each time it opens.
+2. **Desktop app builds by itself** when the code is newer than the last build (before, it
+   only built when there was no build at all).
+3. **F5 or Ctrl+R** reloads the desktop app.
+4. **What's new** is a small note in the bottom right corner with "See all changes".
+
+# Earlier: Leads insight dashboard (14 Dec 2026)
 
 ## How to update
 

@@ -60,8 +60,16 @@ app.use('/api', notFound);
 // Serve the built React app if it exists (production / single-server mode).
 const dist = path.resolve(here, '../dist');
 if (existsSync(path.join(dist, 'index.html'))) {
-  app.use(express.static(dist, { maxAge: '1h', index: 'index.html' }));
-  app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+  // index.html is never kept by the browser, so an update shows at once; the files it
+  // points to have a new name after every build and can be kept for long.
+  app.use(express.static(dist, {
+    index: 'index.html',
+    setHeaders: (res, file) => res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-cache' : file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'),
+  }));
+  app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(dist, 'index.html'));
+  });
 }
 
 app.use(errorHandler);
