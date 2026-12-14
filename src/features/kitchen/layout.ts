@@ -1,0 +1,298 @@
+/**
+ * Kitchen layout: turns the list of boxes into positions on the walls.
+ *
+ * Plan view (inches). Wall A runs along the back wall from the left corner
+ * (x = 0 → x = A). In an L-shape, wall B runs along the LEFT wall from the
+ * back corner towards the front (z = 0 → z = B). In a U-shape, wall C runs
+ * along the RIGHT wall. In a parallel kitchen, wall B is the opposite wall.
+ *
+ * CORNERS: wall A's first box owns the corner square. Wall B / C boxes start
+ * after the depth of wall A's boxes, exactly like a carpenter fits them.
+ * A "corner" box on wall A is a blind corner: the part behind wall B's run is
+ * closed, and only the rest gets a door.
+ *
+ * Boxes on each wall and tier are placed side by side in the order added.
+ */
+import type { KitchenCabinet, KitchenConfig, KitchenTier } from '../../types';
+import { inchesText } from '../../utils/format';
+import { INSERTS, KIND_INFO, WALL_NAMES, wallCount } from './models';
+
+export interface RunInfo {
+  wall: number;
+  tier: KitchenTier;
+  /** Where the run starts along the wall (after the corner), inches. */
+  start: number;
+  /** Space available for boxes, inches. */
+  length: number;
+  used: number;
+  remaining: number;
+}
+
+export interface PlacedBox {
+  cab: KitchenCabinet;
+  /** Position of this box in its run, from the corner side, inches. */
+  offset: number;
+  width: number;
+  height: number;
+  depth: number;
+  /** y of the box bottom from the floor, inches. */
+  bottom: number;
+  /** World position of the middle of the box's back edge (x, y = bottom, z), inches. */
+  position: [number, number, number];
+  rotationY: number;
+  /** Which side (in the box's own left / right) is the blind corner part. */
+  cornerSide: 'left' | 'right' | null;
+  /** Width of the blind (closed) part of a corner box. */
+  blind: number;
+  /** True when the box sticks out past the end of the wall. */
+  overflow: boolean;
+  /** Front layout. */
+  drawerFronts: { id: string; y: number; h: number }[];
+  /** Door area below / instead of drawers: y and height (local, from the box bottom). */
+  door: { y: number; h: number; x0: number; x1: number; count: number } | null;
+}
+
+export interface KitchenLayout {
+  boxes: PlacedBox[];
+  runs: RunInfo[];
+  warnings: string[];
+  /** Plan bounds in inches, for the camera. */
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number; height: number };
+  wallTop: number;
+  counterTop: number;
+}
+
+interface WallFrame {
+  origin: [number, number];
+  dir: [number, number];
+  rotationY: number;
+}
+
+export function wallFrame(cfg: KitchenConfig, wall: number): WallFrame {
+  const [a] = cfg.walls;
+  if (wall === 0) return { origin: [0, 0], dir: [1, 0], rotationY: 0 };
+  if (cfg.shape === 'parallel') {
+    const zp = cfg.base.depth * 2 + cfg.aisle;
+    // Faces the other wall (towards -z); its own left is at the far x end.
+    return { origin: [0, zp], dir: [1, 0], rotationY: Math.PI };
+  }
+  if (wall === 1) return { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2 };
+  return { origin: [a, 0], dir: [0, 1], rotationY: -Math.PI / 2 };
+}
+
+export function tierDepth(cfg: KitchenConfig, tier: KitchenTier): number {
+  return tier === 'base' ? cfg.base.depth : tier === 'wall' ? cfg.wall.depth : cfg.loft.depth;
+}
+
+/** Where a run starts on a wall: walls B / C start after wall A's boxes. */
+export function runStart(cfg: KitchenConfig, wall: number, tier: KitchenTier): number {
+  if (wall === 0 || cfg.shape === 'parallel' || cfg.shape === 'straight') return 0;
+  return tierDepth(cfg, tier);
+}
+
+export function tiersInUse(cfg: KitchenConfig): KitchenTier[] {
+  return cfg.loft.height > 0 ? ['base', 'wall', 'loft'] : ['base', 'wall'];
+}
+
+export function runInfo(cfg: KitchenConfig, wall: number, tier: KitchenTier): RunInfo {
+  const start = runStart(cfg, wall, tier);
+  const length = Math.max(0, (cfg.walls[wall] ?? 0) - start);
+  const used = cfg.cabinets.filter((c) => c.wall === wall && c.tier === tier).reduce((a, c) => a + c.width, 0);
+  return { wall, tier, start, length, used, remaining: Math.round((length - used) * 2) / 2 };
+}
+
+export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
+  const warnings: string[] = [];
+  const boxes: PlacedBox[] = [];
+  const runs: RunInfo[] = [];
+  const nWalls = wallCount(cfg.shape);
+  const counterTop = cfg.base.legs + cfg.base.height + cfg.base.counter;
+  const wallTop = cfg.wall.bottom + cfg.wall.height;
+  const tiers = tiersInUse(cfg);
+
+  if ((KIND_INFO[cfg.kind] ?? KIND_INFO.kitchen).counter && cfg.wall.bottom < counterTop + 16) warnings.push(`Overhead units start only ${inchesText(cfg.wall.bottom - counterTop)} above the counter. 1' 6" to 2' is usual.`);
+  if (cfg.loft.height > 0 && wallTop + cfg.loft.height > cfg.ceiling) {
+    warnings.push(`Loft top (${inchesText(wallTop + cfg.loft.height)}) is above the ceiling (${inchesText(cfg.ceiling)}). Reduce the loft height.`);
+  }
+
+  for (let w = 0; w < nWalls; w++) {
+    const frame = wallFrame(cfg, w);
+    for (const tier of tiers) {
+      const info = runInfo(cfg, w, tier);
+      runs.push(info);
+      if (info.used > info.length + 0.01) {
+        warnings.push(`${WALL_NAMES[w]} ${tier === 'base' ? 'base' : tier === 'wall' ? 'overhead' : 'loft'}: boxes add up to ${inchesText(info.used)} but only ${inchesText(info.length)} is free. Make a box smaller by ${inchesText(info.used - info.length)}.`);
+      }
+      const list = cfg.cabinets.filter((c) => c.wall === w && c.tier === tier);
+      let offset = 0;
+      list.forEach((cab, i) => {
+        const tDepth = tierDepth(cfg, tier);
+        let height: number;
+        let bottom: number;
+        let depth = tDepth;
+        if (tier === 'base') {
+          bottom = cfg.base.legs;
+          height = cab.type === 'tall' ? wallTop - cfg.base.legs : cfg.base.height;
+        } else if (tier === 'wall') {
+          height = Math.min(cab.height ?? cfg.wall.height, cfg.wall.height + 12);
+          bottom = wallTop - height;
+          depth = cab.depth ?? cfg.wall.depth;
+        } else {
+          height = cab.height ?? cfg.loft.height;
+          bottom = wallTop;
+          depth = cab.depth ?? cfg.loft.depth;
+        }
+
+        // Corner handling (wall A only, at either end that touches another wall).
+        let cornerSide: PlacedBox['cornerSide'] = null;
+        let blind = 0;
+        if (cab.type === 'corner') {
+          const touchesLeft = w === 0 && i === 0 && (cfg.shape === 'l-shape' || cfg.shape === 'u-shape');
+          const touchesRight = w === 0 && cfg.shape === 'u-shape' && Math.abs(offset + cab.width - info.length) < 0.6;
+          const otherDepth = runStart(cfg, 1, tier) || tDepth;
+          if (touchesLeft) {
+            cornerSide = 'left';
+            blind = otherDepth;
+          } else if (touchesRight) {
+            cornerSide = 'right';
+            blind = otherDepth;
+          } else {
+            warnings.push(`${WALL_NAMES[w]}: a corner unit only works as the first box of wall A${cfg.shape === 'u-shape' ? ' (or the last one, ending at the corner)' : ''}. It is drawn as a normal box.`);
+          }
+          if (cornerSide && cab.width - blind < 9) warnings.push(`${WALL_NAMES[w]}: the corner unit needs at least ${inchesText(blind + 9)} so its door opens.`);
+        }
+
+        // Tall units need the space above them free.
+        if (cab.type === 'tall') {
+          const over = cfg.cabinets.filter((c) => c.wall === w && c.tier === 'wall');
+          let o2 = 0;
+          for (const c of over) {
+            const a0 = o2;
+            const a1 = o2 + c.width;
+            o2 = a1;
+            if (c.type !== 'gap' && a1 > offset + 0.1 && a0 < offset + cab.width - 0.1) {
+              warnings.push(`${WALL_NAMES[w]}: an overhead box sits over the tall unit. Make that overhead box an empty space.`);
+              break;
+            }
+          }
+        }
+
+        // Front layout: drawers from the top, the door below.
+        const usable = height;
+        const drawerFronts: PlacedBox['drawerFronts'] = [];
+        let door: PlacedBox['door'] = null;
+        const hasDrawers = (cab.type === 'drawers' || cab.type === 'hob' || cab.type === 'shutter') && tier === 'base' && cab.drawers.length > 0;
+        let top = usable;
+        if (hasDrawers) {
+          const sum = cab.drawers.reduce((a, d) => a + d.height, 0);
+          if (sum > usable + 0.01) warnings.push(`${WALL_NAMES[w]}, box ${i + 1}: drawers add up to ${inchesText(sum)}, the box is only ${inchesText(usable)} high.`);
+          cab.drawers.forEach((d, di) => {
+            const last = di === cab.drawers.length - 1;
+            const fill = last && cab.type !== 'shutter' ? Math.max(d.height, top) : d.height;
+            const h = Math.max(2, Math.min(fill, top));
+            drawerFronts.push({ id: d.id, y: top - h, h });
+            top -= h;
+            if (d.insert !== 'none' && d.height < INSERTS[d.insert].minHeight) {
+              warnings.push(`${WALL_NAMES[w]}, box ${i + 1}: ${INSERTS[d.insert].label} needs a drawer at least ${inchesText(INSERTS[d.insert].minHeight)} high.`);
+            }
+          });
+        }
+        const doorType = cab.type === 'shutter' || cab.type === 'sink' || cab.type === 'corner' || cab.type === 'tall';
+        if (doorType && top > 3) {
+          const x0 = cornerSide === 'left' ? -cab.width / 2 + blind + 3 : -cab.width / 2;
+          const x1 = cornerSide === 'right' ? cab.width / 2 - blind - 3 : cab.width / 2;
+          const doorW = x1 - x0;
+          const single = cab.accessories.includes('bottle-pullout') || cab.accessories.includes('pantry') || cab.accessories.includes('lift-up') || cab.accessories.includes('rolling-shutter');
+          door = { y: 0, h: top, x0, x1, count: single || doorW <= 21 ? 1 : 2 };
+        }
+        // A door over the chimney: a shutter on the space above the hood.
+        if (cab.type === 'gap' && cab.gapUse === 'chimney' && cab.doorOnly && height > 12) {
+          door = { y: 8, h: height - 8, x0: -cab.width / 2, x1: cab.width / 2, count: cab.width <= 21 ? 1 : 2 };
+        }
+
+        const along = info.start + offset + cab.width / 2;
+        const position: [number, number, number] = [frame.origin[0] + frame.dir[0] * along, bottom, frame.origin[1] + frame.dir[1] * along];
+        boxes.push({
+          cab,
+          offset,
+          width: cab.width,
+          height,
+          depth,
+          bottom,
+          position,
+          rotationY: frame.rotationY,
+          cornerSide,
+          blind,
+          overflow: offset + cab.width > info.length + 0.01,
+          drawerFronts,
+          door,
+        });
+        offset += cab.width;
+      });
+    }
+  }
+
+  // Plan bounds for the camera
+  const a = cfg.walls[0] ?? 0;
+  const b = cfg.walls[1] ?? 0;
+  const c = cfg.walls[2] ?? 0;
+  const bounds = { minX: 0, maxX: a, minZ: 0, maxZ: cfg.base.depth, height: Math.max(wallTop + cfg.loft.height, counterTop) };
+  if (cfg.shape === 'l-shape') bounds.maxZ = Math.max(b, cfg.base.depth);
+  if (cfg.shape === 'u-shape') bounds.maxZ = Math.max(b, c, cfg.base.depth);
+  if (cfg.shape === 'parallel') {
+    bounds.maxX = Math.max(a, b);
+    bounds.maxZ = cfg.base.depth * 2 + cfg.aisle;
+  }
+
+  return { boxes, runs, warnings: [...new Set(warnings)], bounds, wallTop, counterTop };
+}
+
+/** Front area (sq.ft) of a placed box, for pricing. */
+export function frontSqft(b: PlacedBox): number {
+  return (b.width * b.height) / 144;
+}
+
+/* ------------------------------------------------------------------ */
+/* The room around the units: always three walls (back, left, right)   */
+/* ------------------------------------------------------------------ */
+
+export interface RoomWall {
+  /** Start corner on the plan, inches. */
+  origin: [number, number];
+  dir: [number, number];
+  /** Rotation so the wall's local +z faces into the room. */
+  rotationY: number;
+  /** Painted length of the wall, inches. */
+  length: number;
+  /** True when boxes stand on this wall (it is one of the kitchen's walls). */
+  units: boolean;
+  letter: 'A' | 'B' | 'C';
+}
+
+/**
+ * The three walls of the room. Wall i is the kitchen's wall i when boxes stand
+ * on it, so lights on "wall B" sit on the same wall as the wall B units.
+ *  - straight: A back (units), B left, C right (both plain)
+ *  - L-shape:  A back, B left (units), C right (plain)
+ *  - U-shape:  A, B, C all with units
+ *  - parallel: A and B (the two runs, facing each other), C the end wall
+ */
+export function roomWalls(cfg: KitchenConfig): RoomWall[] {
+  const [a = 0, b = 0, c = 0] = cfg.walls;
+  if (cfg.shape === 'parallel') {
+    const zp = cfg.base.depth * 2 + cfg.aisle;
+    const wr = Math.max(a, b);
+    return [
+      { origin: [0, 0], dir: [1, 0], rotationY: 0, length: wr, units: true, letter: 'A' },
+      { origin: [0, zp], dir: [1, 0], rotationY: Math.PI, length: wr, units: true, letter: 'B' },
+      { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2, length: zp, units: false, letter: 'C' },
+    ];
+  }
+  const sides = cfg.shape === 'straight' ? 0 : cfg.shape === 'l-shape' ? b : Math.max(b, c);
+  const depth = Math.max(96, sides, cfg.base.depth + 72);
+  return [
+    { origin: [0, 0], dir: [1, 0], rotationY: 0, length: a, units: true, letter: 'A' },
+    { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2, length: depth, units: cfg.shape !== 'straight', letter: 'B' },
+    { origin: [a, 0], dir: [0, 1], rotationY: -Math.PI / 2, length: depth, units: cfg.shape === 'u-shape', letter: 'C' },
+  ];
+}

@@ -1,0 +1,45 @@
+{
+  "name": "cubik-spaces-designer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "setup": "npm install && npm --prefix server install && npm --prefix server run db:deploy && npm --prefix server run db:seed",
+    "dev": "vite",
+    "dev:server": "npm --prefix server run dev",
+    "dev:all": "concurrently -n web,api -c yellow,cyan \"npm:dev\" \"npm:dev:server\"",
+    "build": "tsc --noEmit -p . && vite build",
+    "start": "npm run build && npm --prefix server start",
+    "typecheck": "tsc --noEmit -p . && npm --prefix server run typecheck",
+    "preview": "vite preview",
+    "desktop": "npm --prefix desktop install && npm --prefix desktop start",
+    "desktop:build": "npm run build && npm --prefix desktop install && npm --prefix desktop run build"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^6.5.0",
+    "@mui/material": "^6.5.0",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@reduxjs/toolkit": "^2.16.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "maath": "^0.10.8",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-redux": "^9.3.1",
+    "react-router-dom": "^6.30.6",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.169.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^10.1.0",
+    "typescript": "5.6",
+    "vite": "^5.4.21"
+  }
+}

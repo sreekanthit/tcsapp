@@ -1,0 +1,146 @@
+/**
+ * The Cubik Spaces Designer – desktop app (Electron).
+ *
+ * Opens the designer in its own window with the company icon. If the designer
+ * runs on this computer and is not started yet, it starts it (the same as
+ * "npm start" in the project folder) and stops it again when the window closes.
+ * Settings are in app-config.json (written by write-config.cjs).
+ */
+const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const { spawn, execSync } = require('child_process');
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
+
+const cfgFile = path.join(__dirname, 'app-config.json');
+const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+const port = Number(process.env.PORT || cfg.port || 4000);
+const local = !cfg.url;
+const url = cfg.url || `http://localhost:${port}`;
+const projectDir = process.env.CUBIK_PROJECT_DIR || cfg.projectDir || path.resolve(__dirname, '..');
+
+let server = null;
+let win = null;
+let splash = null;
+
+function reachable(u) {
+  return new Promise((resolve) => {
+    const req = http.get(u, { timeout: 1500 }, (res) => {
+      res.resume();
+      resolve(true);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+function startServer() {
+  const built = fs.existsSync(path.join(projectDir, 'dist', 'index.html'));
+  // With a built app only the server is needed; otherwise build first ("npm start").
+  const args = built ? ['--prefix', 'server', 'start'] : ['start'];
+  server = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
+    cwd: projectDir,
+    env: { ...process.env, PORT: String(port) },
+    shell: process.platform === 'win32',
+    windowsHide: true,
+  });
+  server.on('exit', () => (server = null));
+}
+
+function stopServer() {
+  if (!server || !server.pid) return;
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${server.pid} /t /f`, { stdio: 'ignore' });
+    else process.kill(server.pid);
+  } catch {
+    /* already stopped */
+  }
+  server = null;
+}
+
+async function waitFor(u, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await reachable(u)) return true;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+}
+
+function showSplash() {
+  splash = new BrowserWindow({ width: 420, height: 300, frame: false, resizable: false, backgroundColor: '#1c1a17', icon: path.join(__dirname, 'build', 'icon.png') });
+  splash.loadFile(path.join(__dirname, 'splash.html'));
+}
+
+function openMain() {
+  win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    show: false,
+    title: 'The Cubik Spaces Designer',
+    backgroundColor: '#f6f3ee',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    autoHideMenuBar: true,
+  });
+  // Links to other sites open in the normal browser.
+  win.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (!target.startsWith(url)) {
+      shell.openExternal(target);
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
+  win.once('ready-to-show', () => {
+    if (splash) splash.close();
+    splash = null;
+    win.maximize();
+    win.show();
+  });
+  win.loadURL(url);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null);
+    showSplash();
+    let up = await reachable(url);
+    if (!up && local) {
+      if (!fs.existsSync(path.join(projectDir, 'server', 'package.json'))) {
+        dialog.showErrorBox('The Cubik Spaces Designer', `The designer project was not found in:\n${projectDir}\n\nOpen app-config.json in the desktop folder and set "projectDir".`);
+        app.quit();
+        return;
+      }
+      startServer();
+      up = await waitFor(url, 4 * 60 * 1000);
+    }
+    if (!up) {
+      dialog.showErrorBox('The Cubik Spaces Designer', `The designer did not start at ${url}.\n\nCheck that the database is running (Docker Desktop or PostgreSQL), then open the app again.`);
+      stopServer();
+      app.quit();
+      return;
+    }
+    openMain();
+  });
+
+  app.on('window-all-closed', () => {
+    if (!splash) {
+      stopServer();
+      app.quit();
+    }
+  });
+  app.on('before-quit', stopServer);
+}

@@ -1,0 +1,18 @@
+# Local PostgreSQL database for The Cubik Spaces designer.
+# Start it with:   docker compose up -d
+# Stop it with:    docker compose down        (your data is kept)
+services:
+  db:
+    image: postgres:16
+    container_name: cubik-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cubik
+      POSTGRES_PASSWORD: cubik
+      POSTGRES_DB: cubik_spaces
+    ports:
+      - "5432:5432"
+    volumes:
+      - cubik-db-data:/var/lib/postgresql/data
+volumes:
+  cubik-db-data:

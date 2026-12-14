@@ -1,0 +1,244 @@
+/**
+ * Small building blocks for the kitchen designer panels, so every step looks
+ * the same: section labels, selectable tiles, a feet-and-inches field, a
+ * +/- stepper, the wall picker plan and the elevation strip of a run.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import { Box, ButtonBase, IconButton, InputBase, Stack, Tooltip, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/AddRounded';
+import RemoveIcon from '@mui/icons-material/RemoveRounded';
+import { inchesText, parseFeetInches } from '../../utils/format';
+import { boxName, iconForBox, STRIP_TINT } from '../../features/kitchen/modules';
+import { ModuleGlyph } from './KitchenIcons';
+import type { KitchenCabinet, KitchenShape } from '../../types';
+
+export const INK = '#2b2a28';
+export const ACCENT = '#b0812f';
+
+export function Label({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.8, minHeight: 24 }}>
+      <Typography sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: 'text.secondary' }}>{children}</Typography>
+      {action}
+    </Stack>
+  );
+}
+
+export function Block({ children, sx }: { children: ReactNode; sx?: object }) {
+  return <Box sx={{ px: 2, py: 1.8, borderBottom: 1, borderColor: 'divider', ...sx }}>{children}</Box>;
+}
+
+/** A selectable card with an icon on top and a short label under it. */
+export function Tile({ icon, label, sub, selected, disabled, onClick, title, dense }: { icon: ReactNode; label: string; sub?: string; selected?: boolean; disabled?: boolean; onClick?: () => void; title?: string; dense?: boolean }) {
+  const body = (
+    <ButtonBase
+      onClick={onClick}
+      disabled={disabled}
+      sx={{
+        width: '100%',
+        flexDirection: 'column',
+        gap: 0.3,
+        py: dense ? 0.8 : 1.1,
+        px: 0.5,
+        borderRadius: 2,
+        border: 1.5,
+        borderColor: selected ? ACCENT : 'divider',
+        bgcolor: selected ? '#fbf3e4' : '#fff',
+        color: disabled ? 'text.disabled' : selected ? '#7a5a1f' : INK,
+        transition: 'all .15s',
+        '&:hover': { borderColor: disabled ? 'divider' : ACCENT, boxShadow: disabled ? 'none' : '0 2px 8px rgba(0,0,0,.06)' },
+      }}
+    >
+      {icon}
+      <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2, textAlign: 'center' }}>{label}</Typography>
+      {sub && <Typography sx={{ fontSize: 10.5, color: 'text.secondary', lineHeight: 1.2, textAlign: 'center' }}>{sub}</Typography>}
+    </ButtonBase>
+  );
+  return title ? (
+    <Tooltip title={title}>
+      <span style={{ display: 'block' }}>{body}</span>
+    </Tooltip>
+  ) : (
+    body
+  );
+}
+
+export function TileGrid({ children, cols = 3 }: { children: ReactNode; cols?: number }) {
+  return <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 0.8 }}>{children}</Box>;
+}
+
+/** Segmented control: a row of equal buttons, one selected. */
+export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <Box sx={{ display: 'flex', p: 0.4, bgcolor: '#f1ede6', borderRadius: 2, gap: 0.4 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <ButtonBase
+            key={String(o.value)}
+            onClick={() => onChange(o.value)}
+            sx={{ flex: 1, py: 0.7, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, color: on ? INK : 'text.secondary', bgcolor: on ? '#fff' : 'transparent', boxShadow: on ? '0 1px 3px rgba(0,0,0,.12)' : 'none' }}
+          >
+            {o.label}
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+}
+
+/** One line: label on the left, control on the right. */
+export function PropRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ minHeight: 38 }}>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography sx={{ fontSize: 13 }}>{label}</Typography>
+        {hint && <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{hint}</Typography>}
+      </Box>
+      <Box sx={{ flexShrink: 0 }}>{children}</Box>
+    </Stack>
+  );
+}
+
+/** Feet and inches box: type 2', 2'6", 2.5 or 30 (inches). Saves on Enter or when you leave it. */
+export function FeetField({ value, min, max, onCommit, width = 92, ariaLabel }: { value: number; min: number; max: number; onCommit: (v: number) => void; width?: number; ariaLabel: string }) {
+  const [text, setText] = useState(inchesText(value));
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    setText(inchesText(value));
+    setBad(false);
+  }, [value]);
+  const commit = () => {
+    const v = parseFeetInches(text);
+    if (v === null || v < min || v > max) {
+      setBad(true);
+      return;
+    }
+    const r = Math.round(v * 2) / 2;
+    setBad(false);
+    if (r !== value) onCommit(r);
+    else setText(inchesText(value));
+  };
+  return (
+    <Tooltip title={bad ? `Use ${inchesText(min)} to ${inchesText(max)}` : ''} open={bad} placement="left" arrow>
+      <InputBase
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        inputProps={{ 'aria-label': ariaLabel, style: { textAlign: 'right' } }}
+        sx={{ width, px: 1, py: 0.2, fontSize: 13.5, fontWeight: 600, borderRadius: 1.5, border: 1, borderColor: bad ? 'error.main' : 'divider', bgcolor: '#fff', '&.Mui-focused': { borderColor: ACCENT } }}
+      />
+    </Tooltip>
+  );
+}
+
+export function Stepper({ value, min = 0, max, onChange, ariaLabel }: { value: number; min?: number; max: number; onChange: (v: number) => void; ariaLabel: string }) {
+  return (
+    <Stack direction="row" alignItems="center" sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, bgcolor: '#fff' }}>
+      <IconButton size="small" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Fewer ${ariaLabel}`}><RemoveIcon sx={{ fontSize: 16 }} /></IconButton>
+      <Typography sx={{ width: 22, textAlign: 'center', fontWeight: 700, fontSize: 13.5 }}>{value}</Typography>
+      <IconButton size="small" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`More ${ariaLabel}`}><AddIcon sx={{ fontSize: 16 }} /></IconButton>
+    </Stack>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Plan: pick a wall by clicking it                                   */
+/* ------------------------------------------------------------------ */
+
+export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenShape; walls: number[]; active: number; onPick: (w: number) => void }) {
+  // Wall segments in a 200 x 120 box, drawn the same way the 3D lays them out.
+  const A = Math.max(1, walls[0] ?? 1);
+  const scale = 170 / Math.max(A, shape === 'u-shape' || shape === 'l-shape' ? Math.max(walls[1] ?? 0, walls[2] ?? 0) * 1.4 : A);
+  const lenA = A * scale;
+  const lenB = (walls[1] ?? 0) * scale;
+  const lenC = (walls[2] ?? 0) * scale;
+  const x0 = (200 - lenA) / 2;
+  const y0 = 22;
+  const segs: { w: number; d: string; tx: number; ty: number }[] = [{ w: 0, d: `M${x0} ${y0} h${lenA}`, tx: x0 + lenA / 2, ty: y0 - 8 }];
+  if (shape === 'l-shape' || shape === 'u-shape') segs.push({ w: 1, d: `M${x0} ${y0} v${Math.min(lenB, 90)}`, tx: x0 - 6, ty: y0 + Math.min(lenB, 90) / 2 });
+  if (shape === 'u-shape') segs.push({ w: 2, d: `M${x0 + lenA} ${y0} v${Math.min(lenC, 90)}`, tx: x0 + lenA + 6, ty: y0 + Math.min(lenC, 90) / 2 });
+  if (shape === 'parallel') segs.push({ w: 1, d: `M${x0} ${y0 + 70} h${Math.min(lenB, 170)}`, tx: x0 + Math.min(lenB, 170) / 2, ty: y0 + 88 });
+  const letters = ['A', 'B', 'C'];
+  return (
+    <Box sx={{ borderRadius: 2, bgcolor: '#f7f4ef', border: 1, borderColor: 'divider' }}>
+      <svg viewBox="-22 0 244 124" width="100%" style={{ display: 'block' }}>
+        {segs.map((s) => {
+          const on = s.w === active;
+          return (
+            <g key={s.w} style={{ cursor: 'pointer' }} onClick={() => onPick(s.w)}>
+              <path d={s.d} stroke="transparent" strokeWidth={22} />
+              <path d={s.d} stroke={on ? ACCENT : '#b9b2a6'} strokeWidth={on ? 9 : 7} strokeLinecap="round" />
+              <text x={s.tx} y={s.ty} textAnchor={s.w === 1 && shape !== 'parallel' ? 'end' : s.w === 2 ? 'start' : 'middle'} dominantBaseline="middle" fontSize={11} fontWeight={700} fill={on ? '#7a5a1f' : '#6f6a62'}>
+                {letters[s.w]} · {inchesText(walls[s.w] ?? 0)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </Box>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Elevation strip: the boxes of one run, to scale                    */
+/* ------------------------------------------------------------------ */
+
+export function ElevationStrip({ boxes, start, length, selectedId, onSelect, height = 64 }: { boxes: KitchenCabinet[]; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; height?: number }) {
+  const total = Math.max(start + length, start + boxes.reduce((a, c) => a + c.width, 0), 1);
+  const used = boxes.reduce((a, c) => a + c.width, 0);
+  const free = Math.round((length - used) * 2) / 2;
+  const pct = (v: number) => `${(v / total) * 100}%`;
+  return (
+    <Box>
+      <Box sx={{ display: 'flex', height, borderRadius: 1.5, overflow: 'hidden', border: 1, borderColor: 'divider', bgcolor: '#fff' }}>
+        {start > 0 && (
+          <Tooltip title={`${inchesText(start)} taken by the corner box of the other wall`}>
+            <Box sx={{ width: pct(start), flexShrink: 0, background: 'repeating-linear-gradient(135deg,#ece7de 0 4px,#f6f3ee 4px 8px)', borderRight: 1, borderColor: 'divider' }} />
+          </Tooltip>
+        )}
+        {boxes.map((c) => {
+          const on = c.id === selectedId;
+          const icon = iconForBox(c);
+          const narrow = (c.width / total) * 280 < 30;
+          return (
+            <Tooltip key={c.id} title={`${boxName(c)} · ${inchesText(c.width)}`}>
+              <ButtonBase
+                aria-label={`${boxName(c)} ${inchesText(c.width)}`}
+                onClick={() => onSelect(c.id)}
+                sx={{
+                  width: pct(c.width),
+                  flexShrink: 0,
+                  flexDirection: 'column',
+                  borderRight: 1,
+                  borderColor: '#d9d3c8',
+                  bgcolor: on ? '#f5e5c4' : STRIP_TINT[icon],
+                  outline: on ? `2px solid ${ACCENT}` : 'none',
+                  outlineOffset: -2,
+                  color: on ? '#7a5a1f' : '#5d584f',
+                  overflow: 'hidden',
+                  ...(c.type === 'gap' ? { background: on ? '#f5e5c4' : 'repeating-linear-gradient(135deg,#fff 0 5px,#f4f1ec 5px 10px)' } : {}),
+                }}
+              >
+                {!narrow && <ModuleGlyph icon={icon} size={22} />}
+                <Typography sx={{ fontSize: narrow ? 9 : 10.5, fontWeight: 700, lineHeight: 1.1, mt: narrow ? 0 : 0.2, writingMode: narrow ? 'vertical-rl' : 'horizontal-tb' }}>{inchesText(c.width)}</Typography>
+              </ButtonBase>
+            </Tooltip>
+          );
+        })}
+        {free > 0 && (
+          <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', color: 'text.disabled', fontSize: 10.5, fontWeight: 600, border: '1px dashed #cfc8bb', borderRadius: 1, m: 0.4 }}>
+            {(free / total) * 280 > 34 ? `${inchesText(free)} free` : ''}
+          </Box>
+        )}
+      </Box>
+      <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5 }}>
+        <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{boxes.length ? `${boxes.length} ${boxes.length === 1 ? 'unit' : 'units'}` : 'No units yet'}</Typography>
+        <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: free < 0 ? 'error.main' : free === 0 ? 'success.main' : 'text.secondary' }}>
+          {free < 0 ? `${inchesText(-free)} too long` : free === 0 ? 'Wall full' : `${inchesText(free)} free of ${inchesText(length)}`}
+        </Typography>
+      </Stack>
+    </Box>
+  );
+}

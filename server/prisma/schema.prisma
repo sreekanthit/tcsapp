@@ -1,0 +1,367 @@
+// =====================================================================
+//  The Cubik Spaces – database schema (PostgreSQL via Prisma ORM)
+//
+//  Tables (as requested):
+//   Users, Customers, Projects, RoomTypes, WardrobeModels,
+//   WardrobeConfigurations, WardrobeSections, Materials, MaterialTextures,
+//   Hardware, PricingRules, DesignSnapshots, Quotations,
+//   KitchenConfigurations (modular kitchen designs, stored as JSON in inches)
+//
+//  Money is stored as Decimal(12,2) so rupee amounts never get rounding errors.
+//  After changing this file run:  npm run db:migrate
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  designer
+}
+
+enum ProjectStatus {
+  Draft
+  InDiscussion @map("In Discussion")
+  Quoted
+  Approved
+  InProduction @map("In Production")
+  Completed
+}
+
+enum QuotationStatus {
+  Estimated
+  Approved
+  Rejected
+}
+
+// ---------------------------------------------------------------------
+// People
+// ---------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(designer)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  projects           Project[]     @relation("ProjectCreatedBy")
+  quotationsCreated  Quotation[]   @relation("QuotationCreatedBy")
+  quotationsApproved Quotation[]   @relation("QuotationApprovedBy")
+  pricingRules       PricingRule[]
+
+  @@map("users")
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  city      String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects   Project[]
+  quotations Quotation[]
+  floorPlan  FloorPlan?
+
+  @@index([phone])
+  @@map("customers")
+}
+
+// ---------------------------------------------------------------------
+// Projects and designs
+// ---------------------------------------------------------------------
+
+model RoomType {
+  id       String    @id @default(cuid())
+  name     String    @unique // Wardrobe, Kitchen, Bedroom, TV Unit, Pooja Unit
+  isActive Boolean   @default(false) // true once the 3D designer for it exists
+  projects Project[]
+
+  @@map("room_types")
+}
+
+model Project {
+  id              String        @id @default(cuid())
+  name            String
+  status          ProjectStatus @default(Draft)
+  discountPercent Decimal       @default(0) @db.Decimal(5, 2)
+  notes           String        @default("")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  roomTypeId  String
+  roomType    RoomType @relation(fields: [roomTypeId], references: [id])
+  createdById String?
+  createdBy   User?    @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  configuration WardrobeConfiguration?
+  kitchen       KitchenConfiguration?
+  snapshots     DesignSnapshot[]
+  quotations    Quotation[]
+
+  @@index([customerId])
+  @@map("projects")
+}
+
+/// Preset wardrobe designs. glbUrl points to a real Blender model when available.
+model WardrobeModel {
+  id            String  @id // e.g. "hinged-3door"
+  name          String
+  description   String  @default("")
+  glbUrl        String?
+  defaultConfig Json
+  isActive      Boolean @default(true)
+
+  configurations WardrobeConfiguration[]
+
+  @@map("wardrobe_models")
+}
+
+/// The editable design of a wardrobe project (one per project). All sizes in mm.
+model WardrobeConfiguration {
+  id           String   @id @default(cuid())
+  name         String
+  width        Int
+  height       Int
+  depth        Int
+  loftHeight   Int      @default(0)
+  shutterType  String // hinged | sliding
+  shutterStyle String // flat | grooved | framed | glass
+  handleType   String // none | bar | knob | profile | gola | concealed
+  handleLength Int? // handle size in mm, 0 = full height
+  accessories  String[] // Hardware ids (kind = accessory)
+  lights       Json? // Room lights: [{ id, kind, qty, tone, length?, wall? }]
+
+  projectId String         @unique
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  modelId   String?
+  model     WardrobeModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+
+  externalMaterialId String?
+  externalMaterial   Material? @relation("ExternalMaterial", fields: [externalMaterialId], references: [id], onDelete: SetNull)
+  internalMaterialId String?
+  internalMaterial   Material? @relation("InternalMaterial", fields: [internalMaterialId], references: [id], onDelete: SetNull)
+  handleFinishId     String?
+  handleFinish       Material? @relation("HandleFinish", fields: [handleFinishId], references: [id], onDelete: SetNull)
+
+  sections WardrobeSection[]
+
+  @@map("wardrobe_configurations")
+}
+
+/// One vertical bay of a wardrobe, ordered left to right by `position`.
+model WardrobeSection {
+  id       String  @id @default(cuid())
+  position Int
+  width    Int
+  drawers  Int     @default(0)
+  shelves  Int     @default(0)
+  hanging  Boolean @default(false)
+
+  configurationId String
+  configuration   WardrobeConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  @@unique([configurationId, position])
+  @@map("wardrobe_sections")
+}
+
+/// The editable design of a modular KITCHEN project (one per project).
+/// The whole design (walls, boxes, drawers, accessories, laminates) is kept as one
+/// JSON document with all sizes in INCHES, exactly as the designer edits it.
+model KitchenConfiguration {
+  id        String   @id @default(cuid())
+  name      String
+  shape     String // straight | l-shape | u-shape | parallel
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projectId String  @unique
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("kitchen_configurations")
+}
+
+/// Images of a design: project thumbnails and the screenshot used on a quotation.
+model DesignSnapshot {
+  id         String   @id @default(cuid())
+  kind       String // thumbnail | quotation
+  imageUrl   String
+  configJson Json
+  createdAt  DateTime @default(now())
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  quotations Quotation[]
+
+  @@index([projectId])
+  @@map("design_snapshots")
+}
+
+// ---------------------------------------------------------------------
+// Catalogue and pricing
+// ---------------------------------------------------------------------
+
+model Material {
+  id           String   @id @default(cuid())
+  name         String
+  brand        String
+  code         String
+  category     String // wooden | matte | glossy | acrylic | textured | premium | internal
+  finish       String
+  pricePerSqft Decimal  @default(0) @db.Decimal(10, 2)
+  available    Boolean  @default(true)
+  color        String
+  accent       String?
+  pattern      String   @default("plain")
+  roughness    Float    @default(0.7)
+  metalness    Float?
+  clearcoat    Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  textures        MaterialTexture[]
+  externalConfigs WardrobeConfiguration[] @relation("ExternalMaterial")
+  internalConfigs WardrobeConfiguration[] @relation("InternalMaterial")
+  handleConfigs   WardrobeConfiguration[] @relation("HandleFinish")
+
+  @@map("materials")
+}
+
+/// Uploaded texture images (stored in S3 or on the server disk).
+model MaterialTexture {
+  id         String   @id @default(cuid())
+  url        String
+  storageKey String?
+  isPrimary  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([materialId])
+  @@map("material_textures")
+}
+
+/// Hardware & accessories (hinges, channels, sliding systems, soft-close, LED …).
+/// Items with kind = "accessory" appear as selectable accessories in the designer.
+model Hardware {
+  id        String  @id @default(cuid())
+  name      String
+  brand     String  @default("")
+  kind      String // hinge | channel | handle | sliding-system | accessory
+  unit      String  @default("per piece")
+  per       String  @default("unit") // unit | section | shutter  (how accessories are charged)
+  price     Decimal @db.Decimal(10, 2)
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  @@map("hardware")
+}
+
+/// Pricing rules are VERSIONED: saving prices creates a new active row, so old
+/// quotations still point at the exact rates they were priced with.
+model PricingRule {
+  id                    String   @id @default(cuid())
+  isActive              Boolean  @default(true)
+  baseRatePerSqft       Decimal  @db.Decimal(10, 2)
+  baseMaterialLabel     String
+  loftRatePerSqft       Decimal  @db.Decimal(10, 2)
+  drawerPrice           Decimal  @db.Decimal(10, 2)
+  shelfPrice            Decimal  @db.Decimal(10, 2)
+  hangingRodPrice       Decimal  @db.Decimal(10, 2)
+  partitionPrice        Decimal  @db.Decimal(10, 2)
+  hingeSetPrice         Decimal  @db.Decimal(10, 2)
+  slidingSystemPerFt    Decimal  @db.Decimal(10, 2)
+  handlePrices          Json // { none, bar, knob, profile, gola }
+  shutterStyleSurcharge Json // { flat, grooved, framed, glass }
+  installationPercent   Decimal  @db.Decimal(5, 2)
+  gstPercent            Decimal  @db.Decimal(5, 2)
+  maxDiscountPercent    Decimal  @db.Decimal(5, 2)
+  quotationValidityDays Int      @default(15)
+  company               Json
+  quotationTerms        String[]
+  kitchen               Json? // modular kitchen rates, drawer trays and accessories
+  createdAt             DateTime @default(now())
+
+  createdById String?
+  createdBy   User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  quotations  Quotation[]
+
+  @@index([isActive])
+  @@map("pricing_rules")
+}
+
+// ---------------------------------------------------------------------
+// Quotations
+// ---------------------------------------------------------------------
+
+model Quotation {
+  id              String          @id @default(cuid())
+  number          String          @unique // CS-2026-0001
+  status          QuotationStatus @default(Estimated)
+  subtotal        Decimal         @db.Decimal(12, 2)
+  installation    Decimal         @db.Decimal(12, 2)
+  discount        Decimal         @db.Decimal(12, 2)
+  taxable         Decimal         @db.Decimal(12, 2)
+  gst             Decimal         @db.Decimal(12, 2)
+  total           Decimal         @db.Decimal(12, 2)
+  breakdown       Json // line items exactly as shown on the PDF
+  configSnapshot  Json // the design at the time of quoting
+  kitchenSnapshot Json? // the kitchen design at the time of quoting (kitchen projects)
+  rooms           Json? // full-house quotation: every room with its design and price
+  houseDiscountPercent Decimal? @db.Decimal(5, 2) // extra discount on the whole house
+  pdfUrl          String?
+  validUntil      DateTime
+  approvedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  projectId     String
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  pricingRuleId String?
+  pricingRule   PricingRule?    @relation(fields: [pricingRuleId], references: [id], onDelete: SetNull)
+  snapshotId    String?
+  snapshot      DesignSnapshot? @relation(fields: [snapshotId], references: [id], onDelete: SetNull)
+  createdById   String?
+  createdBy     User?           @relation("QuotationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedById  String?
+  approvedBy    User?           @relation("QuotationApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([customerId])
+  @@map("quotations")
+}
+
+/// The customer's floor plan: the drawing plus the rooms traced on it.
+/// Rooms, scale and the designs made from each room live in `data` (JSON).
+model FloorPlan {
+  id         String   @id @default(cuid())
+  customerId String   @unique
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name       String
+  imageUrl   String?
+  data       Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("floor_plans")
+}

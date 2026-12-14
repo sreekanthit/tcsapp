@@ -1,0 +1,42 @@
+{
+  "name": "cubik-spaces-desktop",
+  "productName": "The Cubik Spaces Designer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Desktop app for The Cubik Spaces designer (opens the designer in its own window and starts the local server for you).",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "node write-config.cjs && electron .",
+    "build": "node write-config.cjs && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.thecubikspaces.designer",
+    "productName": "The Cubik Spaces Designer",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "splash.html",
+      "app-config.json",
+      "build/icon.png",
+      "build/splash-logo.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "The Cubik Spaces Designer"
+    }
+  }
+}

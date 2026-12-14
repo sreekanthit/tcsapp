@@ -1,0 +1,392 @@
+# What's new: desktop app, logo, 15 W lights, door-only units and concealed handles, round 6 (14 Dec 2026)
+
+## How to update
+
+1. Stop the app (Ctrl + C in the terminal).
+2. Unzip into a fresh folder and copy your old `server\.env` into the new `server` folder.
+3. Start the database first (Docker Desktop, then `docker compose up -d`).
+4. Run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm run dev:all
+```
+
+`db:deploy` adds one column so a wardrobe keeps its handle size. No new packages for the
+web app. Your customers, projects, plans and quotations stay.
+
+## What changed
+
+1. **Desktop app.** Two ways, see "Open it as a desktop app" below.
+2. **Company logo, name and phone.** The gold TCS cube logo with "The Cubik Spaces,
+   Interiors & Architecture" is on the sign-in page, the top bar, the customer
+   presentation, the browser tab icon and the quotation PDF. The company phone
+   +91-8074553374 is on the sign-in page, the presentation and the PDF header and footer.
+   If you saved your own phone in Pricing → Company, that one is used.
+3. **Lights are 15 W or less.** Every light has a Power choice (for example 6, 9, 12 or
+   15 W for downlights; strips in W per metre). Defaults are lower (downlight 9 W, COB 5 W,
+   panel 12 W, wall washer 7 W) and the 3D glow follows the watts. The quotation shows the
+   watts, like "3 × 9 W downlight".
+4. **Door only.** New "Door only" unit for bottom, overhead and loft: a shutter panel with no
+   box behind it, to close a niche or finish a gap. Any door unit can be switched to door only
+   in its panel. Chimney spaces get "Door over the chimney" (also a ready unit "Chimney + door").
+   They are priced on a new line "Door-only shutters" (rate in Pricing → Modular kitchen rates,
+   default ₹650/sq.ft), with laminate and hinges as usual.
+5. **Concealed handles and handle sizes.** New handle style "Concealed": a flush metal pull set
+   into the shutter, nothing sticks out. Bar, profile and concealed handles now have sizes:
+   - Bar: 128 to 600 mm. Profile: 300 to 1200 mm or full height. Concealed: 150 to 450 mm.
+   - Works for wardrobes and kitchens, shows in 3D, and is priced by size (the Pricing page
+     rate is for the size shown next to it). The PDF says, for example, "Concealed handle, 300 mm".
+6. **Polish.** Bigger handle picker with pictures, clear on/off rows for door options, the
+   default 3-door wardrobe no longer shows warnings, the "Add box" button no longer wraps,
+   and the unit strip shows the unit name when you point at it.
+
+## Open it as a desktop app
+
+**Option A, quickest (no install):** start the designer as usual, open it in **Microsoft Edge**
+or **Google Chrome**, then:
+- Edge: menu **⋯ → Apps → Install this site as an app**.
+- Chrome: menu **⋮ → Cast, save and share → Install page as app** (or the install icon in
+  the address bar).
+
+It then opens in its own window with the Cubik Spaces icon, from the Start menu and the
+taskbar. This also works with the online address, if you host the designer.
+
+**Option B, a Windows program with an installer** (in the project folder, once):
+
+```
+npm run desktop:build
+```
+
+This downloads Electron the first time, then makes
+`desktop\release\The Cubik Spaces Designer Setup 1.0.0.exe`. Run it to install. The app gets a
+desktop shortcut. When opened it shows the logo, starts the designer on this computer for you
+(the database must be running), and stops it again when you close the window.
+To try it without installing: `npm run desktop`.
+To open an online address instead, put it in `desktop\app-config.json` as `"url"`.
+
+# Earlier: 3-wall rooms, wardrobe lights and a better render, round 5 (14 Dec 2026)
+
+## How to update
+
+1. Stop the app (Ctrl + C in the terminal).
+2. Unzip into a fresh folder and copy your old `server\.env` into the new `server` folder.
+3. Start the database first (Docker Desktop, then `docker compose up -d`).
+4. Run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm run dev:all
+```
+
+`db:deploy` adds one column so a saved wardrobe keeps its lights. No new npm packages.
+Your customers, projects, plans and quotations stay.
+
+## What changed
+
+1. **Kitchen in a real room with 3 walls.** Every kitchen, TV unit and other unit now stands
+   in a room with walls A, B and C, a ceiling, a tiled floor, skirting and a window on a
+   free side wall. The wall nearest the camera hides itself so you can always see in.
+   - Straight kitchens get the two side walls too; L and U shapes use their own walls.
+   - New button in step 5: **Light all 3 walls**. It puts wall washers on walls A, B and C,
+     spaced by wall length. Each wall light now has a "Wall A / B / C" choice.
+   - The cove LED strip runs round all 3 walls and is priced on that length.
+2. **Wardrobe designer, clearer.** The tabs are now the same 5-step rail as the kitchen:
+   1 Designs, 2 Boxes, 3 Finishes, 4 Extras, 5 Lights.
+   - Step 2 opens with a to-scale front view of the boxes (width, shelves, drawers, hanging
+     rod). Tap a box there to edit it.
+   - The left panel is wider, so nothing is squeezed.
+3. **Wardrobe lights (new step 5).** Downlights, COB spots, panel, track, cove strip,
+   wall light, wall washer and shelf LED profiles inside the boxes.
+   - The wardrobe stands in its own room (wood floor, ceiling, window), with an evening view.
+   - Lights are priced in the estimate, listed in the quotation PDF under LIGHTING, and
+     saved with the project.
+4. **Better render.** Ceiling no longer looks dark by day, light glows on walls show only in
+   the evening view, a soft light bounces up from the floor, the camera looks into the room
+   from the open side.
+
+## Checked
+
+- App and server type checks and the production build pass. Prisma schema is valid.
+- Kitchen: day, evening and SketchUp views with all 3 walls lit.
+- TV unit room view.
+- Wardrobe: new 5-step panel, day and evening with doors open, SketchUp view.
+- Quotation PDF for a wardrobe with lights: the LIGHTING lines and the lighting row show.
+
+Screenshots are in `docs/screenshots/round-5`.
+
+# Earlier: lights, click to open and SketchUp look, round 4 (14 Dec 2026)
+
+## How to update
+
+1. Stop the app (Ctrl + C in the terminal).
+2. Unzip into a fresh folder and copy your old `server\.env` into the new `server` folder.
+3. Start the database first (Docker Desktop, then `docker compose up -d`).
+4. Run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm run dev:all
+```
+
+No new tables and no new npm packages this time. Your customers, projects,
+plans and quotations stay. Old kitchens simply have no lights until you add them.
+
+## What changed
+
+1. **Wall and ceiling lights (new step 5 "Lights").** In the kitchen, TV unit, puja unit,
+   crockery unit and utility unit designers.
+   - Ceiling: recessed downlight, COB spot, surface panel, pendant, track light, cove LED strip.
+   - Wall: under-cabinet LED profile, wall light (up and down), wall washer, shelf and niche LED profile.
+   - "Add suggested lights" puts in a sensible set for the unit (for example 4 downlights and an
+     under-cabinet strip for a kitchen; cove, 3 wall washers and a shelf profile for a TV unit).
+   - Each light has a count (or a length in feet for strips, worked out from the design),
+     warm, neutral or cool white, and for wall lights the wall they sit on.
+   - The 3D shows the fittings on a ceiling, with the light pools on the walls and counter.
+     **Evening view** (bulb button, or the switch in step 5) dims the room so the lights glow.
+2. **Lights in the price.** They show under **Lighting** in "See the full breakdown", in the
+   quotation PDF (and a Lighting row in the specification) and in the full house quote.
+   Rates are in **Price Management**, "Lighting": downlight Rs. 650, COB Rs. 850, panel Rs. 1,200,
+   pendant Rs. 3,500, track spot Rs. 1,800, wall light Rs. 1,800, wall washer Rs. 1,500,
+   cove strip Rs. 180/rft, under-cabinet profile Rs. 450/rft, shelf profile Rs. 400/rft.
+   Change them to your own rates.
+3. **Click to open.** In the 3D view, click any drawer to pull it out, any hinged door
+   (bottom, overhead, loft, wardrobe shutter) to swing it open, and a sliding shutter to slide it.
+   Click again to close. The open and close buttons on the right still open everything at once.
+4. **SketchUp style view.** The compass button on the right of the 3D view (kitchen and wardrobe)
+   switches to a clean drawing look: flat, bright light and dark outlines on every edge, like a
+   SketchUp model. Screenshots, the full house pictures and the quotation pictures taken while it
+   is on use this look too. Click it again for the realistic view.
+5. **Download for SketchUp (.dae).** The house button on the right of the 3D view saves the design
+   as a COLLADA (.dae) file with its colours. In SketchUp: File, Import, choose "COLLADA File (*.dae)".
+   Sizes are in metres. Note: this is not a native SketchUp (.skp) file, and a true SketchUp render
+   still needs SketchUp itself. The file was checked with a COLLADA reader, not inside SketchUp.
+6. Small fixes: the TV, puja, crockery and utility designers now say "This TV unit" and so on
+   instead of "This kitchen", and the label under the project name shows the unit type.
+
+Lights are not yet in the wardrobe designer.
+
+## Checked
+
+- Typecheck and production build pass (app and server).
+- In the browser: suggested lights in a kitchen and a TV unit, day and evening views, pendants,
+  click to open on kitchen drawers, base doors and loft doors, wardrobe hinged and sliding shutters,
+  the SketchUp style view on kitchens and wardrobes, the price breakdown and the Price Management rates.
+- A quotation PDF with lights shows the Lighting section and the specification row.
+- The .dae download opens in a COLLADA reader: 513 parts, about 22,000 triangles.
+- The server accepts kitchens with lights and the new lighting rates.
+
+Screenshots are in `docs/screenshots/round-4`.
+
+# Earlier: floor plans and full house, round 3 (13 Dec 2026)
+
+## How to update
+
+1. Stop the app (Ctrl + C in the terminal).
+2. Unzip into a fresh folder and copy your old `server\.env` into the new `server` folder.
+3. Start the database first (Docker Desktop, then `docker compose up -d`).
+4. Run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm run dev:all
+```
+
+`db:deploy` adds one new table for floor plans. Your customers, projects and
+quotations stay. No new seed is needed. New npm package: `pdfjs-dist` (reads PDF
+plans in the browser), installed by `npm install`.
+
+## What changed
+
+1. **Floor Plans (new screen).** Open it from the sidebar, the Customers page
+   (plan icon) or the Full House page.
+   - **Upload** a photo, scan or PDF of the plan (the first PDF page is used), or start a blank sheet.
+   - **Set the scale once:** click two ends of a wall you know and type its length (like `11'0"`).
+     Or select a room and type its width; that sets the scale too.
+   - **Mark rooms:** drag a box over each room (R). Edges snap to the rooms next to it.
+     Type the exact width and length in feet and inches and the box fits exactly.
+     Room names set the room type (kitchen, bedroom, puja, utility, toilet and so on).
+   - Every room shows its name, size and sft, with clean dimension lines.
+     The eye button hides the drawing to show only the measured plan.
+   - The plan saves by itself ("All changes saved" at the top).
+2. **Design from the plan.** Select a room, pick what to design and click its walls on the plan:
+   - Kitchen: 1 wall straight, 2 walls L or parallel, 3 walls U. The wall lengths go straight into the kitchen designer.
+   - Wardrobe: one wall, 7 feet high with a loft.
+   - TV unit, puja unit, crockery unit and utility unit work the same way.
+   - "Design it now" opens the 3D designer; the back arrow brings you back to the plan.
+     "Add" puts it on the plan and in the full house quote without leaving.
+   - Each design shows as a coloured band on its wall, with its price in the room panel.
+3. **TV unit, puja unit, crockery unit and utility unit are real designers now,** using
+   the same 3D designer, boxes, accessories and pricing as the kitchen (with ready sizes for each).
+   The old "planned module" pages are gone.
+4. **Full house quote covers every room on the plan.** The page shows the plan, every room
+   with a front view picture, and the total. The quotation PDF now has a measured
+   **floor plan page** after the summary, with numbered bands that match the room pages.
+5. **New look across the tool:** new sidebar grouped into Design, Sales and Setup, a new dashboard
+   with a "Start from a floor plan" button and tiles for every unit, softer cards, cleaner forms and
+   gentle page animations.
+6. **Gola handles:** still at the top of bottom doors and drawers, and at the bottom edge of overhead
+   doors. Tell us if you want them at the top of overhead doors too.
+
+## Checked
+
+- Traced the sample 1710 sft 3BHK plan: all 11 rooms came out at their exact sizes
+  (scale set from the 11' kitchen wall).
+- Designed from it: L kitchen (11' + 8' 1"), wardrobes in all three bedrooms, TV unit,
+  puja unit and utility unit. Full house quotation made with the floor plan page
+  (`docs/sample-full-house-quotation.pdf`).
+- Server with PostgreSQL: migration applied; saving a plan with a picture, reading it back,
+  saving again without re-uploading, refusing bad data, unknown customer, sign-in required, delete.
+- Typecheck and production build pass. Screenshots are in `docs/screenshots/round-3/`.
+
+# Earlier: kitchen designer, round 2 (13 Dec 2026)
+
+## How to update
+
+1. Stop the app (Ctrl + C in the terminal).
+2. Unzip into a fresh folder and copy your old `server\.env` into the new `server` folder.
+3. Start the database first (Docker Desktop, then `docker compose up -d`).
+4. Run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm --prefix server run db:seed
+npm run dev:all
+```
+
+`db:deploy` adds one small change for full house quotations. Your customers, projects
+and quotations stay. `db:seed` adds the new gloss laminates. If the seed cannot reach
+the database it now says so in plain words and tells you what to run.
+
+## What changed
+
+1. **"Estimated amount"** replaces "Estimated investment" everywhere (designer,
+   presentation, quotation dialog and PDF).
+2. **Hinges show only the count.** The cost is inside the unit price, so totals did
+   not change. The quotation line reads "Included".
+3. **Gola handles placed like a real kitchen.** Bottom doors and drawers have the gola
+   channel at the top of the shutter. Overhead doors have it at the bottom edge,
+   where you reach them from below. Lofts get a knob, or "Plain (push open)", your
+   choice in Finishes.
+4. **Simpler, clearer designer.** Four steps on the left (Layout, Units, Finishes,
+   Extras) with picture tiles instead of long lists, a small wall plan you tap, and a
+   strip that shows the wall to scale with the space left. Click any unit to edit it
+   on the right. With nothing selected, the right side shows the Estimated amount and
+   what the kitchen has.
+5. **Bottle pull-out** is its own tile in Units (9" by default) and in Extras.
+6. **Accessories are priced in the quote only.** While designing you pick them
+   without prices. Their prices appear under an Accessories heading in the breakdown
+   and in the PDF.
+7. **More realistic 3D, close to your reference photo.** New gloss laminates (Sage Mint,
+   Pastel Mint, Ivory), black-framed glass overhead units with warm light and glassware
+   inside, LED strip under the overheads and along the plinth, steel grey granite top,
+   and a straighter camera. The L-shape 10' + 4' layout now starts in sage gloss with
+   gola handles.
+8. **Full house quotation.** New "Full House Quote" page: all rooms of one customer,
+   edit any room, add rooms, tick what to include, optional extra discount for the
+   house, then one PDF with a summary page and one page per room with its picture.
+   The server prices every room again, so the total cannot be changed by hand.
+9. **Seed fix.** `db:seed` gives a clear message when the database is not running or
+   the tables are missing, and works on a new database and on your existing one.
+
+## Checked
+
+- Frontend and server type checks, production build.
+- Migrations and seed on a new database, on an existing one, run twice, with the
+  database stopped and before migrations.
+- API test: full house quotation for a kitchen and a wardrobe (total matches the
+  rooms, extra discount, rooms of two customers refused, approve).
+- Screenshots of the designer steps, the full house page and the house PDF are in
+  `docs/screenshots`.
+
+---
+
+# Earlier: modular kitchen update (13 Dec 2026)
+
+## How to run it on your Windows computer
+
+1. Stop the app if it is running (Ctrl + C in the terminal).
+2. Unzip this folder over a fresh folder (keep your old `server\.env` file and copy it
+   into the new `server` folder).
+3. In the project folder, run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm --prefix server run db:seed
+npm run dev:all
+```
+
+`db:deploy` adds the new kitchen tables to your database. Your existing customers,
+projects and quotations are not touched. `db:seed` adds the new pastel and digital
+laminates, switches on the Kitchen module and adds the default kitchen rates. Your
+own prices and laminates are kept.
+
+Then open http://localhost:5173. In demo mode (`npm run dev` with no database) the
+new laminates and kitchen designer work too.
+
+## What changed
+
+1. **Feet and inches everywhere.** Sizes are shown as `7' 6"` and you can type
+   `2'6"`, `2 6` or `2.5` (a plain number means feet). The wardrobe is still saved
+   in mm inside, so old designs open as before.
+2. **Wardrobe boxes.** Type a width (for example `2'`) and press Add to put a new box
+   on the right. Each box has + / − for internal shelves and drawers.
+3. **Kitchen Designer** (new menu item and dashboard tile):
+   - Ready layouts: L-shape 10' + 4', straight 10', U-shape, parallel, or blank.
+   - Type a box width and press Enter. The box goes next to the last one. The bar
+     shows how much of the wall is left, and "Fill the … left" fills the rest.
+   - Box types: doors with shelves, tandem drawers, sink, hob, corner, tall/pantry,
+     open, and spaces for fridge, chimney, dishwasher or window.
+   - Corner boxes take a magic corner, a corner carousel or a corner space unit,
+     and show the mechanism in 3D.
+   - Overhead and loft rows: one click copies the bottom boxes up. Each overhead
+     or loft box can have its own height and depth, and the whole row has height,
+     depth and "fit loft up to the ceiling".
+4. **Drawers.** Add or remove drawers in any box, choose tandem box or basket
+   (basket size is picked from the box width), and add a cutlery tray, 6 inch or
+   8 inch plate tray, cup and saucer or thali tray. Open the drawers in 3D to see them.
+5. **Accessories sized to the box.** Bottle pull-out, pantry unit, rolling shutter,
+   profile glass door, lift-up, waste bin and the corner units. Each can be added
+   and removed. If an accessory doesn't fit the box, it says why (for example
+   "needs a narrow box, 6" to 15" wide"). Prices grow with the box size.
+6. **Laminates.** 24 pastel and 14 digital (printed) laminates added to the
+   catalogue. In the kitchen you can pick them for all fronts, or separately for
+   bottom, overhead, loft, inside, and for a single box.
+7. **More realistic 3D.** Softer shadows, warmer lighting, tiled floor and
+   backsplash, counter top, sink, hob, chimney and an LED strip under the overhead
+   units.
+8. **Quotations and PDF** work for kitchens, with a box by box specification.
+9. **Price Management** has a new "Modular kitchen rates" section for all of the above.
+
+## Standard sizes used as defaults (all can be changed)
+
+- Bottom boxes: 30" box on 4" legs, 24" deep, 1" counter top (counter top at 35", about 2' 11")
+- Overhead boxes: 28" high, 12" deep, bottom at 55" from the floor (20" above the counter)
+- Loft: 22" high, 12" deep
+- Ceiling: 9'
+- Corner box: 3' wide on the long wall, with a blind panel
+- Drawers: first drawer 6", then 10"
+- Bottle pull-out: door boxes 6" to 15" wide. Pantry: tall units 1' to 2' 3" wide. Magic corner: corner box 3' and above. Corner carousel and corner space unit: 2' 9" and above.
+
+## For the developer
+
+- New table `kitchen_configurations` (one per kitchen project, design kept as JSON in inches),
+  new columns `pricing_rules.kitchen` and `quotations.kitchenSnapshot`.
+  Migration: `server/prisma/migrations/20261213150000_kitchen_designer`.
+- Kitchen code: `src/features/kitchen`, `src/components/kitchen`,
+  `src/three/models/ParametricKitchen.tsx`, `src/three/KitchenScene.tsx`,
+  `src/pages/KitchenDesignerPage.tsx`.
+- The server re-prices kitchen quotations with the same code as the browser
+  (`server/services/shared.ts`).

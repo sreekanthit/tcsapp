@@ -1,0 +1,41 @@
+/* Global styles that are easier in plain CSS than in MUI. */
+html, body, #root { height: 100%; margin: 0; }
+body { background: #faf7f2; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+
+/* Dimension labels in the 3D view */
+.dim-label {
+  font: 600 11px/1 Inter, system-ui, sans-serif;
+  color: #5b4a35;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #e2d6c3;
+  padding: 4px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(60, 40, 20, 0.08);
+}
+.viewer-loading {
+  font: 500 13px Inter, sans-serif;
+  color: #5b4a35;
+  background: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid #e2d6c3;
+  white-space: nowrap;
+}
+
+/* Thin, quiet scrollbars in side panels */
+.scroll-panel { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d9cdb9 transparent; }
+.scroll-panel::-webkit-scrollbar { width: 6px; }
+.scroll-panel::-webkit-scrollbar-thumb { background: #d9cdb9; border-radius: 6px; }
+.dim-label-active { background: #d9a441; color: #fff; border-color: #c48f2c; }
+.dim-label-wall { background: #5b4a35; color: #fff; border-color: #5b4a35; }
+
+/* ---------- Round 3: softer, more polished surfaces ---------- */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+::selection { background: rgba(176, 141, 87, 0.25); }
+.page-fade { animation: page-fade .32s ease-out both; }
+@keyframes page-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.lift { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease !important; }
+.lift:hover { transform: translateY(-2px); border-color: #d9c7a7 !important; box-shadow: 0 18px 40px -22px rgba(59, 47, 30, 0.35) !important; }
+.lift:hover .arrow { transform: translateX(3px); }
