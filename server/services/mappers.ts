@@ -72,6 +72,7 @@ export function toApiProject(p: DbProject): Project {
         handleFinishId: c.handleFinishId ?? '',
         accessories: c.accessories,
         ...(Array.isArray(c.lights) && c.lights.length ? { lights: c.lights as unknown as WardrobeConfig['lights'] } : {}),
+        ...(c.room && typeof c.room === 'object' && !Array.isArray(c.room) ? { room: c.room as unknown as WardrobeConfig['room'] } : {}),
         sections: c.sections.map((s) => ({ id: s.id, width: s.width, drawers: s.drawers, shelves: s.shelves, hanging: s.hanging })),
       }
     : (undefined as unknown as WardrobeConfig);

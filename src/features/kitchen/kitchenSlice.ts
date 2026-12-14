@@ -22,7 +22,8 @@ import type {
 import type { AppMode, CameraView } from '../wardrobe/designerSlice';
 import { uid } from '../../utils/id';
 import { accessorySize, applyTypeDefaults, buildPreset, copyTier as copyTierCfg, KIND_INFO, getAccessorySpec, KITCHEN_LIMITS, newCabinet, newDrawer, splitIntoBoxes, wallCount } from './models';
-import { roomWalls, runInfo } from './layout';
+import { kitchenCeiling, roomWalls, runInfo } from './layout';
+import { SLAB_CEILING } from '../ceiling';
 import { getLightSpec, newLight, nextFreeWall, suggestedLights, withAllWallsLit, MAX_WATTS } from '../lights/lights';
 
 export interface KitchenState {
@@ -108,13 +109,14 @@ const slice = createSlice({
     newDesign(s, a: PayloadAction<{ presetId?: string; kind?: UnitKind; config?: KitchenConfig; name?: string; customerId?: string | null } | undefined>) {
       Object.assign(s, initialState);
       const kind = a.payload?.kind ?? 'kitchen';
-      s.config = a.payload?.config ?? buildPreset(a.payload?.presetId ?? KIND_INFO[kind].defaultPreset);
+      s.config = a.payload?.config ? { ...a.payload.config, ceiling: SLAB_CEILING } : buildPreset(a.payload?.presetId ?? KIND_INFO[kind].defaultPreset);
       s.projectName = a.payload?.name || `Untitled ${KIND_INFO[s.config.kind ?? 'kitchen'].short.toLowerCase()}`;
       s.customerId = a.payload?.customerId ?? null;
     },
     openDesign(s, a: PayloadAction<{ config: KitchenConfig; projectId: string; projectName: string; customerId: string | null; discountPercent: number }>) {
       Object.assign(s, initialState);
-      s.config = a.payload.config;
+      // The slab ceiling is fixed at 9' 6" (older designs kept their own height).
+      s.config = { ...a.payload.config, ceiling: SLAB_CEILING };
       s.projectId = a.payload.projectId;
       s.projectName = a.payload.projectName;
       s.customerId = a.payload.customerId;
@@ -152,14 +154,22 @@ const slice = createSlice({
         case 'aisle': cfg.aisle = clamp(v, L.aisle.min, L.aisle.max); break;
       }
       // Loft can't go above the ceiling.
-      const room = cfg.ceiling - (cfg.wall.bottom + cfg.wall.height);
+      const room = kitchenCeiling(cfg) - (cfg.wall.bottom + cfg.wall.height);
       if (cfg.loft.height > room) cfg.loft.height = Math.max(0, half(room));
     },
     /** Fits the loft exactly up to the ceiling. */
     loftToCeiling(s) {
       snapshot(s);
       const cfg = s.config;
-      cfg.loft.height = clamp(cfg.ceiling - (cfg.wall.bottom + cfg.wall.height), 0, KITCHEN_LIMITS.loftHeight.max);
+      cfg.loft.height = clamp(kitchenCeiling(cfg) - (cfg.wall.bottom + cfg.wall.height), 0, KITCHEN_LIMITS.loftHeight.max);
+    },
+    /** A false ceiling 5" below the 9' 6" slab; a loft that no longer fits gets lower. */
+    setFalseCeiling(s, a: PayloadAction<boolean>) {
+      snapshot(s);
+      const cfg = s.config;
+      cfg.falseCeiling = a.payload || undefined;
+      const room = kitchenCeiling(cfg) - (cfg.wall.bottom + cfg.wall.height);
+      if (cfg.loft.height > room) cfg.loft.height = Math.max(0, half(room));
     },
     setActive(s, a: PayloadAction<{ wall?: number; tier?: KitchenTier }>) {
       if (a.payload.wall !== undefined) s.activeWall = a.payload.wall;
@@ -277,6 +287,30 @@ const slice = createSlice({
       if (j < 0 || j >= list.length) return;
       snapshot(s);
       [list[i], list[j]] = [list[j], list[i]];
+    },
+    /**
+     * Moves a box to another place: a position (index) in the run of its tier
+     * on a wall, which may be another wall of the kitchen.
+     */
+    moveBoxTo(s, a: PayloadAction<{ id: string; wall: number; index: number; snapshot?: boolean }>) {
+      const list = s.config.cabinets;
+      const i = list.findIndex((c) => c.id === a.payload.id);
+      if (i < 0) return;
+      const me = list[i];
+      const wall = Math.max(0, Math.min(wallCount(s.config.shape) - 1, Math.round(a.payload.wall)));
+      const run = list.filter((c) => c.wall === wall && c.tier === me.tier && c.id !== me.id);
+      const index = Math.max(0, Math.min(run.length, Math.round(a.payload.index)));
+      const nowRun = list.filter((c) => c.wall === me.wall && c.tier === me.tier);
+      if (me.wall === wall && nowRun.indexOf(me) === index) return;
+      if (a.payload.snapshot !== false) snapshot(s);
+      list.splice(i, 1);
+      me.wall = wall;
+      // Insert before the box now at that place in the run, or after the run's last box.
+      const before = run[index];
+      if (before) list.splice(list.indexOf(before), 0, me);
+      else if (run.length) list.splice(list.indexOf(run[run.length - 1]) + 1, 0, me);
+      else list.push(me);
+      s.selectedId = me.id;
     },
     duplicateBox(s, a: PayloadAction<string>) {
       const i = s.config.cabinets.findIndex((c) => c.id === a.payload);

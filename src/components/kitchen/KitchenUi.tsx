@@ -185,7 +185,7 @@ export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenSha
 /* Elevation strip: the boxes of one run, to scale                    */
 /* ------------------------------------------------------------------ */
 
-export function ElevationStrip({ boxes, start, length, selectedId, onSelect, height = 64 }: { boxes: KitchenCabinet[]; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; height?: number }) {
+export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onMove, height = 64 }: { boxes: KitchenCabinet[]; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; /** Drop a dragged box at this place (index) in the run. */ onMove?: (id: string, index: number) => void; height?: number }) {
   const total = Math.max(start + length, start + boxes.reduce((a, c) => a + c.width, 0), 1);
   const used = boxes.reduce((a, c) => a + c.width, 0);
   const free = Math.round((length - used) * 2) / 2;
@@ -198,7 +198,7 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, hei
             <Box sx={{ width: pct(start), flexShrink: 0, background: 'repeating-linear-gradient(135deg,#ece7de 0 4px,#f6f3ee 4px 8px)', borderRight: 1, borderColor: 'divider' }} />
           </Tooltip>
         )}
-        {boxes.map((c) => {
+        {boxes.map((c, i) => {
           const on = c.id === selectedId;
           const icon = iconForBox(c);
           const narrow = (c.width / total) * 280 < 30;
@@ -206,6 +206,18 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, hei
             <Tooltip key={c.id} title={`${boxName(c)} · ${inchesText(c.width)}`}>
               <ButtonBase
                 aria-label={`${boxName(c)} ${inchesText(c.width)}`}
+                draggable={!!onMove}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/x-box', c.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e) => {
+                  if (onMove && e.dataTransfer.types.includes('text/x-box')) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  const id = e.dataTransfer.getData('text/x-box');
+                  if (id && id !== c.id) onMove?.(id, i);
+                }}
                 onClick={() => onSelect(c.id)}
                 sx={{
                   width: pct(c.width),

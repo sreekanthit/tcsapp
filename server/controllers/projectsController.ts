@@ -47,6 +47,7 @@ async function save(id: string | undefined, input: ProjectInput, userId: string 
       handleLength: c.handleLength ?? null,
       accessories: c.accessories,
       lights: c.lights?.length ? (c.lights as Prisma.InputJsonValue) : Prisma.JsonNull,
+      room: c.room ? (c.room as Prisma.InputJsonValue) : Prisma.JsonNull,
       modelId: model ? model.id : null,
       externalMaterialId: valid.has(c.externalMaterialId) ? c.externalMaterialId : null,
       internalMaterialId: valid.has(c.internalMaterialId) ? c.internalMaterialId : null,

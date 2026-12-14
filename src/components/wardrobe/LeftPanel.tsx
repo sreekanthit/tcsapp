@@ -7,7 +7,7 @@
  *   4 Extras    soft-close, trouser rack …
  *   5 Lights    ceiling, wall and inside-wardrobe lights, with an evening view in 3D
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, ButtonBase, Card, CardActionArea, Checkbox, Chip, FormControlLabel, IconButton, Stack, Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography, TextField, InputAdornment, Alert } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import RemoveIcon from '@mui/icons-material/RemoveRounded';
@@ -19,11 +19,14 @@ import BoxesIcon from '@mui/icons-material/ViewWeekOutlined';
 import FinishIcon from '@mui/icons-material/PaletteOutlined';
 import AccIcon from '@mui/icons-material/AutoAwesomeMosaicOutlined';
 import LightIcon from '@mui/icons-material/LightbulbOutlined';
+import LeftIcon from '@mui/icons-material/ChevronLeftRounded';
+import RightIcon from '@mui/icons-material/ChevronRightRounded';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { designerActions } from '../../features/wardrobe/designerSlice';
 import { WARDROBE_MODELS, LIMITS } from '../../features/wardrobe/models';
 import { computeLayout } from '../../features/wardrobe/layout';
-import { wardrobeStripLengths } from '../../features/wardrobe/room';
+import { ROOM_WIDTH, roomWidthOf, wardrobePlacement, wardrobeStripLengths } from '../../features/wardrobe/room';
+import { CeilingControl } from '../common/CeilingControl';
 import { WARDROBE_LIGHT_KINDS } from '../../features/lights/lights';
 import { withKitchenDefaults } from '../../features/kitchen/pricing';
 import { LightsPanel } from '../lights/LightsPanel';
@@ -44,7 +47,12 @@ const STEPS: { id: Step; label: string; title: string; icon: JSX.Element }[] = [
 const RAIL_W = 68;
 
 export function LeftPanel() {
-  const [step, setStep] = useState<Step>('boxes');
+  const emptyRoom = useAppSelector((s) => s.designer.emptyRoom);
+  const [step, setStep] = useState<Step>(emptyRoom ? 'designs' : 'boxes');
+  // An empty room opens the ready designs: click one to place it.
+  useEffect(() => {
+    if (emptyRoom) setStep('designs');
+  }, [emptyRoom]);
   const cur = STEPS.find((s) => s.id === step)!;
   return (
     <Stack direction="row" sx={{ height: '100%' }}>
@@ -121,6 +129,18 @@ function BoxStrip() {
             <ButtonBase
               key={sec.id}
               aria-label={`Box ${i + 1}, ${ftIn(sec.width)} wide`}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData('text/x-box', sec.id);
+                e.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes('text/x-box')) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const id = e.dataTransfer.getData('text/x-box');
+                if (id && id !== sec.id) dispatch(designerActions.moveSectionTo({ id, index: i }));
+              }}
               onClick={() => dispatch(designerActions.selectSection(on ? null : sec.id))}
               sx={{ flex: `${sec.width / total} 0 0`, minWidth: 0, position: 'relative', flexDirection: 'column', justifyContent: 'flex-start', borderLeft: i ? '2px solid #8a7a62' : 'none', bgcolor: on ? '#f3e6cc' : 'transparent', '&:hover': { bgcolor: on ? '#f3e6cc' : '#efe8dc' } }}
             >
@@ -137,7 +157,7 @@ function BoxStrip() {
           );
         })}
       </Stack>
-      <Typography variant="caption" color="text.secondary">Tap a box to change it below.</Typography>
+      <Typography variant="caption" color="text.secondary">Tap a box to change it below. Drag a box sideways to move it.</Typography>
     </Box>
   );
 }
@@ -147,11 +167,17 @@ function BoxStrip() {
 function DesignsTab() {
   const dispatch = useAppDispatch();
   const modelId = useAppSelector((s) => s.designer.config.modelId);
+  const emptyRoom = useAppSelector((s) => s.designer.emptyRoom);
   return (
     <Stack spacing={1.2}>
+      {emptyRoom && (
+        <Alert severity="info" sx={{ fontSize: 12.5 }}>
+          The room is empty. Click a wardrobe to place it on the back wall, then drag it in 3D to move it.
+        </Alert>
+      )}
       <Typography variant="overline" color="text.secondary">Wardrobe designs</Typography>
       {WARDROBE_MODELS.map((m) => (
-        <Card key={m.id} sx={{ borderColor: m.id === modelId ? 'secondary.main' : 'divider', borderWidth: m.id === modelId ? 2 : 1 }}>
+        <Card key={m.id} sx={{ borderColor: m.id === modelId && !emptyRoom ? 'secondary.main' : 'divider', borderWidth: m.id === modelId && !emptyRoom ? 2 : 1 }}>
           <CardActionArea onClick={() => dispatch(designerActions.loadModel(m.id))} sx={{ p: 1.5 }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
               <MiniElevation sections={m.config.sections.map((s) => ({ ...s, id: '' }))} sliding={m.config.shutterType === 'sliding'} loft={m.config.loftHeight > 0} />
@@ -166,13 +192,20 @@ function DesignsTab() {
           </CardActionArea>
         </Card>
       ))}
-      <Typography variant="caption" color="text.secondary">Choosing a design replaces the current layout. Use Undo (Ctrl+Z) to go back.</Typography>
+      {!emptyRoom && (
+        <>
+          <Typography variant="caption" color="text.secondary">Choosing a design replaces the current layout. Use Undo (Ctrl+Z) to go back.</Typography>
+          <Button size="small" color="inherit" variant="outlined" onClick={() => dispatch(designerActions.emptyTheRoom())} sx={{ borderColor: 'divider' }}>
+            Take the wardrobe out (empty room)
+          </Button>
+        </>
+      )}
     </Stack>
   );
 }
 
 /** Tiny front elevation drawing of a preset (SVG). */
-function MiniElevation({ sections, sliding, loft }: { sections: WardrobeSection[]; sliding: boolean; loft: boolean }) {
+export function MiniElevation({ sections, sliding, loft }: { sections: WardrobeSection[]; sliding: boolean; loft: boolean }) {
   const total = sections.reduce((a, s) => a + s.width, 0);
   let x = 2;
   return (
@@ -197,6 +230,33 @@ function MiniElevation({ sections, sliding, loft }: { sections: WardrobeSection[
 
 /* ---------------------------------------------------------------- */
 
+/** The room: back wall width, where the wardrobe stands on it, and the ceiling. */
+function RoomCard() {
+  const dispatch = useAppDispatch();
+  const config = useAppSelector((s) => s.designer.config);
+  const place = wardrobePlacement(config);
+  const w = config.width / 25.4;
+  const room = roomWidthOf(config);
+  const setLeft = (inches: number) => dispatch(designerActions.moveWardrobe({ x: inches + w / 2 - room / 2, snapshot: true }));
+  const at = Math.abs(place.left) < 0.5 ? 'left' : Math.abs(place.right) < 0.5 ? 'right' : Math.abs(place.x) < 0.5 ? 'middle' : null;
+  return (
+    <Card sx={{ p: 1.5 }}>
+      <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>Room and position</Typography>
+      <Stack spacing={1.2}>
+        <DimensionInput label="Back wall width" value={Math.round(room * 25.4)} min={Math.max(Math.round(ROOM_WIDTH.min * 25.4), config.width)} max={Math.round(ROOM_WIDTH.max * 25.4)} onCommit={(v) => dispatch(designerActions.setRoom({ width: v / 25.4 }))} />
+        <DimensionInput label="From the left wall" value={Math.round(place.left * 25.4)} min={0} max={Math.max(0, Math.round((room - w) * 25.4))} onCommit={(v) => setLeft(v / 25.4)} helper={`${ftIn(Math.round(place.right * 25.4))} to the right wall`} />
+        <ToggleButtonGroup size="small" exclusive fullWidth value={at} onChange={(_, v: string | null) => v && setLeft(v === 'left' ? 0 : v === 'right' ? room - w : (room - w) / 2)}>
+          <ToggleButton value="left">Left corner</ToggleButton>
+          <ToggleButton value="middle">Middle</ToggleButton>
+          <ToggleButton value="right">Right corner</ToggleButton>
+        </ToggleButtonGroup>
+        <Typography variant="caption" color="text.secondary">Or drag the wardrobe in the 3D view to slide it along the wall.</Typography>
+        <CeilingControl falseCeiling={config.room?.falseCeiling} lights={config.lights} onChange={(v) => dispatch(designerActions.setRoom({ falseCeiling: v }))} />
+      </Stack>
+    </Card>
+  );
+}
+
 function ConfigureTab() {
   const dispatch = useAppDispatch();
   const { config, selectedSectionId } = useAppSelector((s) => s.designer);
@@ -210,6 +270,7 @@ function ConfigureTab() {
   return (
     <Stack spacing={1.5}>
       <BoxStrip />
+      <RoomCard />
       <Typography variant="overline" color="text.secondary">Boxes ({config.sections.length})</Typography>
       <Card sx={{ p: 1.5, bgcolor: 'action.hover' }}>
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>Add a box on the right</Typography>
@@ -261,6 +322,20 @@ function ConfigureTab() {
                       </Button>
                     </span>
                   </Tooltip>
+                  <Tooltip title="Move this box left">
+                    <span>
+                      <IconButton size="small" disabled={i === 0} onClick={() => dispatch(designerActions.moveSectionTo({ id: sec.id, index: i - 1 }))} aria-label="Move box left">
+                        <LeftIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                  <Tooltip title="Move this box right">
+                    <span>
+                      <IconButton size="small" disabled={i === config.sections.length - 1} onClick={() => dispatch(designerActions.moveSectionTo({ id: sec.id, index: i + 1 }))} aria-label="Move box right">
+                        <RightIcon fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>
                   <Tooltip title="Remove this box">
                     <span>
                       <IconButton size="small" color="error" disabled={config.sections.length <= 1} onClick={() => dispatch(designerActions.removeSection({ id: sec.id, keepWidth: false }))} aria-label="Remove box">
@@ -277,7 +352,7 @@ function ConfigureTab() {
           </Card>
         );
       })}
-      <Typography variant="caption" color="text.secondary">Tip: open the shutters (door icon on the right of the 3D view) and click a box in 3D to select it.</Typography>
+      <Typography variant="caption" color="text.secondary">Tip: click a box in 3D to select it, then drag it sideways to move it. Drag the front view above to move boxes too.</Typography>
     </Stack>
   );
 }

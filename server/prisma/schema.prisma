@@ -146,6 +146,7 @@ model WardrobeConfiguration {
   handleLength Int? // handle size in mm, 0 = full height
   accessories  String[] // Hardware ids (kind = accessory)
   lights       Json? // Room lights: [{ id, kind, qty, tone, length?, wall? }]
+  room         Json? // Room width, wardrobe position on the back wall, false ceiling: { width?, x?, falseCeiling? }
 
   projectId String         @unique
   project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)

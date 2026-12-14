@@ -6,7 +6,7 @@
 import { Component, Suspense, useRef, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Box, Divider, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography, CircularProgress, Alert } from '@mui/material';
+import { Box, ButtonBase, Divider, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography, CircularProgress, Alert } from '@mui/material';
 import ZoomInIcon from '@mui/icons-material/ZoomInRounded';
 import ZoomOutIcon from '@mui/icons-material/ZoomOutRounded';
 import DoorOpenIcon from '@mui/icons-material/SensorDoorOutlined';
@@ -29,6 +29,9 @@ import LightIcon from '@mui/icons-material/LightbulbOutlined';
 import SketchUpIcon from '@mui/icons-material/HomeWorkOutlined';
 import { dataUrlToBlob, saveFile } from '../../utils/download';
 import { useNotify } from '../common/Notifier';
+import { WARDROBE_MODELS } from '../../features/wardrobe/models';
+import { MiniElevation } from '../wardrobe/LeftPanel';
+import { ftIn } from '../../utils/format';
 
 const VIEWS: { id: CameraView; label: string }[] = [
   { id: 'perspective', label: '3D' },
@@ -215,8 +218,29 @@ export function WardrobeViewer({ presentation = false }: Props) {
       {/* ---------- Hints ---------- */}
       {!presentation && (
         <Typography variant="caption" sx={{ position: 'absolute', left: 16, bottom: 12, color: 'text.secondary', bgcolor: 'rgba(255,255,255,0.7)', px: 1, borderRadius: 1 }}>
-          Drag to rotate · Scroll to zoom · Click a shutter or drawer to open it
+          {d.emptyRoom ? 'Drag to turn the room · Scroll to zoom' : 'Drag the room to turn it · Drag the wardrobe to move it · Click a box, then drag it to move the box · Click a shutter to open it'}
         </Typography>
+      )}
+
+      {/* ---------- Empty room: click a wardrobe to place it ---------- */}
+      {d.emptyRoom && !presentation && (
+        <Paper elevation={3} sx={{ position: 'absolute', zIndex: 15, left: '50%', top: '50%', transform: 'translate(-50%, -50%)', p: 2, borderRadius: 3, width: 'min(520px, calc(100% - 140px))', bgcolor: 'rgba(255,255,255,0.95)' }}>
+          <Typography sx={{ fontSize: 15, fontWeight: 700 }}>Empty room</Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 1.2 }}>Click a wardrobe to place it on the back wall. Then drag it to move it.</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 1 }}>
+            {WARDROBE_MODELS.map((m) => (
+              <ButtonBase
+                key={m.id}
+                onClick={() => dispatch(designerActions.loadModel(m.id))}
+                sx={{ flexDirection: 'column', gap: 0.5, p: 1, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: '#fff', '&:hover': { borderColor: 'secondary.main', bgcolor: '#fbf3e4' } }}
+              >
+                <MiniElevation sections={m.config.sections.map((x) => ({ ...x, id: '' }))} sliding={m.config.shutterType === 'sliding'} loft={m.config.loftHeight > 0} />
+                <Typography sx={{ fontSize: 12, fontWeight: 600, textAlign: 'center', lineHeight: 1.2 }}>{m.name}</Typography>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{ftIn(m.config.width)} wide</Typography>
+              </ButtonBase>
+            ))}
+          </Box>
+        </Paper>
       )}
       {d.customGlbName && !presentation && (
         <Alert

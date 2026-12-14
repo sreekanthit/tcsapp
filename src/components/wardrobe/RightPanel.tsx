@@ -30,6 +30,7 @@ const HANDLES: { id: HandleType; label: string }[] = HANDLE_ORDER.map((id) => ({
 export function RightPanel() {
   const dispatch = useAppDispatch();
   const config = useAppSelector((s) => s.designer.config);
+  const emptyRoom = useAppSelector((s) => s.designer.emptyRoom);
   const materials = useAppSelector((s) => s.materials.items);
   const rules = useAppSelector((s) => s.pricing.rules);
 
@@ -40,6 +41,17 @@ export function RightPanel() {
   const quickExternal = laminates.filter((m) => m.category !== 'internal' && m.available).slice(0, 15);
   const quickInternal = laminates.filter((m) => m.category === 'internal');
   const handleFinishes = materials.filter((m) => HANDLE_FINISH_IDS.includes(m.id));
+
+  if (emptyRoom) {
+    return (
+      <Box sx={{ p: 2.5 }}>
+        <Typography sx={{ fontSize: 15, fontWeight: 700, mb: 0.5 }}>The room is empty</Typography>
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          Click a wardrobe to place it on the back wall. Its sizes, finishes and price show here, and you can drag it in 3D to move it.
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box className="scroll-panel" sx={{ height: '100%' }}>

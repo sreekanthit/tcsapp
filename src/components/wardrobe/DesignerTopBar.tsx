@@ -105,13 +105,13 @@ export function DesignerTopBar({ tablet, onToggleLeft, onToggleRight }: Props) {
         </span>
       </Tooltip>
 
-      <Button variant="outlined" color="inherit" startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />} onClick={onSave} disabled={saving} sx={{ borderColor: 'divider', minWidth: small ? 0 : undefined }}>
+      <Button variant="outlined" color="inherit" startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />} onClick={onSave} disabled={saving || d.emptyRoom} sx={{ borderColor: 'divider', minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Save design'}
       </Button>
-      <Button variant="outlined" color="inherit" startIcon={<PresentIcon />} onClick={() => dispatch(designerActions.setMode('presentation'))} sx={{ borderColor: 'divider', minWidth: small ? 0 : undefined }}>
+      <Button variant="outlined" color="inherit" startIcon={<PresentIcon />} onClick={() => dispatch(designerActions.setMode('presentation'))} disabled={d.emptyRoom} sx={{ borderColor: 'divider', minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Customer presentation'}
       </Button>
-      <Button variant="contained" startIcon={<QuoteIcon />} onClick={() => setQuoteOpen(true)} sx={{ minWidth: small ? 0 : undefined }}>
+      <Button variant="contained" startIcon={<QuoteIcon />} onClick={() => setQuoteOpen(true)} disabled={d.emptyRoom} sx={{ minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Generate quotation'}
       </Button>
       {tablet && (

@@ -5,3 +5,6 @@ server/uploads/
 server/.env
 .env
 *.log
+desktop/node_modules/
+desktop/release/
+uploads/

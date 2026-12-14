@@ -16,7 +16,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { KitchenConfig, LightTone, RoomLight } from '../../types';
-import { roomWalls, type KitchenLayout } from '../../features/kitchen/layout';
+import { kitchenCeiling, roomWalls, type KitchenLayout } from '../../features/kitchen/layout';
 import { KIND_INFO } from '../../features/kitchen/models';
 import { getLightSpec, lightWatts, toneColor } from '../../features/lights/lights';
 
@@ -173,12 +173,12 @@ export function kitchenRoomGeo(cfg: KitchenConfig, layout: KitchenLayout): RoomG
   if (!lit.length) lit = under;
   return {
     walls,
-    ceiling: cfg.ceiling,
+    ceiling: kitchenCeiling(cfg),
     out,
     poolY: info.counter ? layout.counterTop + 0.3 : 0.3,
     poolOut: info.counter ? cfg.base.depth * 0.55 : out,
     pendantOut: info.counter ? cfg.base.depth + 10 : out,
-    pendantDrop: info.counter ? Math.max(layout.counterTop + 30, cfg.ceiling - 42) : cfg.ceiling - 36,
+    pendantDrop: info.counter ? Math.max(layout.counterTop + 30, kitchenCeiling(cfg) - 42) : kitchenCeiling(cfg) - 36,
     boxes: real.map(toGeo),
     underBoxes: under.map(toGeo),
     profileBoxes: lit.map(toGeo),

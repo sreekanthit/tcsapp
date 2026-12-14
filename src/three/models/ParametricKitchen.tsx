@@ -10,7 +10,7 @@ import { Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { easing } from 'maath';
 import type { KitchenConfig, KitchenDrawer } from '../../types';
-import { computeKitchenLayout, roomWalls, wallFrame, type KitchenLayout, type PlacedBox } from '../../features/kitchen/layout';
+import { computeKitchenLayout, kitchenCeiling, roomWalls, wallFrame, type KitchenLayout, type PlacedBox } from '../../features/kitchen/layout';
 import { basketWidthFor, drawerDepthFor, INSERTS, KIND_INFO, wallCount, WALL_NAMES } from '../../features/kitchen/models';
 import { inchesText } from '../../utils/format';
 import type { KitchenMaterials } from '../materials/useKitchenMaterials';
@@ -38,6 +38,8 @@ interface Props {
   selectedId: string | null;
   showLabels: boolean;
   onSelect?: (id: string) => void;
+  /** Pointer pressed on a box (to drag it to another place). */
+  onBoxPointerDown?: (e: ThreeEvent<PointerEvent>, b: PlacedBox) => void;
   /** Evening view: room lights switched on. */
   lightsOn?: boolean;
   /** SketchUp look: plain white room. */
@@ -48,7 +50,7 @@ interface Props {
   onTogglePart?: (key: string) => void;
 }
 
-export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, selectedId, showLabels, onSelect, lightsOn = false, sketch = false, openParts = [], onTogglePart }: Props) {
+export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, selectedId, showLabels, onSelect, onBoxPointerDown, lightsOn = false, sketch = false, openParts = [], onTogglePart }: Props) {
   const layout = useMemo(() => computeKitchenLayout(config), [config]);
   const geo = useMemo(() => kitchenRoomGeo(config, layout), [config, layout]);
   return (
@@ -57,7 +59,7 @@ export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, select
       <Room config={config} layout={layout} evening={lightsOn} sketch={sketch} />
       <RoomLights lights={config.lights} geo={geo} on={lightsOn} />
       {layout.boxes.map((b) => (
-        <group key={b.cab.id} position={[b.position[0] * I, b.position[1] * I, b.position[2] * I]} rotation-y={b.rotationY}>
+        <group key={b.cab.id} position={[b.position[0] * I, b.position[1] * I, b.position[2] * I]} rotation-y={b.rotationY} onPointerDown={onBoxPointerDown ? (e) => onBoxPointerDown(e, b) : undefined}>
           <KitchenBox
             b={b}
             config={config}
@@ -133,6 +135,7 @@ const KitchenBox = memo(function KitchenBox({ b, config, mats, doorsOpen, drawer
   const click = onSelect
     ? (e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
+        if (e.delta > 6) return;
         onSelect(cab.id);
       }
     : undefined;
@@ -887,7 +890,7 @@ function Room({ config, layout, evening, sketch }: { config: KitchenConfig; layo
 
   return (
     <>
-      <RoomShell walls={room} ceiling={config.ceiling + coveRecess(config.lights)} windowWall={windowWall} floor="tile" evening={evening} sketch={sketch} />
+      <RoomShell walls={room} ceiling={kitchenCeiling(config) + coveRecess(config.lights)} windowWall={windowWall} floor="tile" evening={evening} sketch={sketch} />
       <group name="WALL_TILES">{walls}</group>
     </>
   );

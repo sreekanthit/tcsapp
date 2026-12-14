@@ -13,6 +13,7 @@
  *
  * Boxes on each wall and tier are placed side by side in the order added.
  */
+import { finishedCeiling, hasFalseCeiling } from '../ceiling';
 import type { KitchenCabinet, KitchenConfig, KitchenTier } from '../../types';
 import { inchesText } from '../../utils/format';
 import { INSERTS, KIND_INFO, WALL_NAMES, wallCount } from './models';
@@ -80,6 +81,11 @@ export function wallFrame(cfg: KitchenConfig, wall: number): WallFrame {
   return { origin: [a, 0], dir: [0, 1], rotationY: -Math.PI / 2 };
 }
 
+/** Height of the finished ceiling of a kitchen room, inches (5" lower with a false ceiling). */
+export function kitchenCeiling(cfg: Pick<KitchenConfig, 'falseCeiling' | 'lights'>): number {
+  return finishedCeiling(cfg.falseCeiling, cfg.lights);
+}
+
 export function tierDepth(cfg: KitchenConfig, tier: KitchenTier): number {
   return tier === 'base' ? cfg.base.depth : tier === 'wall' ? cfg.wall.depth : cfg.loft.depth;
 }
@@ -111,8 +117,9 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
   const tiers = tiersInUse(cfg);
 
   if ((KIND_INFO[cfg.kind] ?? KIND_INFO.kitchen).counter && cfg.wall.bottom < counterTop + 16) warnings.push(`Overhead units start only ${inchesText(cfg.wall.bottom - counterTop)} above the counter. 1' 6" to 2' is usual.`);
-  if (cfg.loft.height > 0 && wallTop + cfg.loft.height > cfg.ceiling) {
-    warnings.push(`Loft top (${inchesText(wallTop + cfg.loft.height)}) is above the ceiling (${inchesText(cfg.ceiling)}). Reduce the loft height.`);
+  const ceil = kitchenCeiling(cfg);
+  if (cfg.loft.height > 0 && wallTop + cfg.loft.height > ceil) {
+    warnings.push(`Loft top (${inchesText(wallTop + cfg.loft.height)}) is above the ${hasFalseCeiling(cfg.falseCeiling, cfg.lights) ? 'false ceiling' : 'ceiling'} (${inchesText(ceil)}). Reduce the loft height.`);
   }
 
   for (let w = 0; w < nWalls; w++) {

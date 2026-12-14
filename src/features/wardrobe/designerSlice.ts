@@ -8,7 +8,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { HandleType, LightKind, RoomLight, ShutterStyle, ShutterType, WardrobeConfig, WardrobeSection } from '../../types';
 import { getLightSpec, newLight, nextFreeWall, suggestedWardrobeLights, withAllWallsLit, MAX_WATTS } from '../lights/lights';
-import { wardrobeRoomWalls } from './room';
+import { ROOM_WIDTH, roomWidthOf, snapWardrobeX, wardrobeRoomWalls } from './room';
 import { configFromModel, getModel, LIMITS, BOARD } from './models';
 import { fitSectionsToWidth, widthFromSections } from './layout';
 import { uid } from '../../utils/id';
@@ -41,6 +41,8 @@ export interface DesignerState {
   customGlbName: string | null;
   /** Shutters and drawers opened one by one with a click in 3D (their keys). */
   openParts: string[];
+  /** A new design starts as an empty room until a wardrobe is chosen. */
+  emptyRoom: boolean;
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number.isFinite(v) ? v : min)));
@@ -70,6 +72,7 @@ const initialState: DesignerState = {
   customGlbUrl: null,
   customGlbName: null,
   openParts: [],
+  emptyRoom: false,
 };
 
 /** Save the current config on the undo stack before changing it. */
@@ -88,8 +91,11 @@ const designerSlice = createSlice({
     loadModel(state, action: PayloadAction<string>) {
       snapshot(state);
       const c = configFromModel(getModel(action.payload));
-      const lights = state.config.lights;
-      state.config = { ...c, sections: fitSectionsToWidth(c.sections, c.width), ...(lights?.length ? { lights } : {}) };
+      const { lights, room } = state.config;
+      // Keep the room; a wardrobe put into an empty room goes in the middle of the back wall.
+      const keptRoom = room ? { ...room, ...(state.emptyRoom ? { x: 0 } : {}) } : undefined;
+      state.config = { ...c, sections: fitSectionsToWidth(c.sections, c.width), ...(lights?.length ? { lights } : {}), ...(keptRoom ? { room: keptRoom } : {}) };
+      state.emptyRoom = false;
       state.selectedSectionId = null;
       state.customGlbUrl = null;
       state.customGlbName = null;
@@ -105,7 +111,9 @@ const designerSlice = createSlice({
       state.future = [];
       state.dirty = false;
       state.selectedSectionId = null;
+      state.emptyRoom = false;
     },
+    /** A new design. Without a preset it starts as an empty room: pick a wardrobe to place it. */
     newDesign(state, action: PayloadAction<{ customerId: string | null; projectName: string; modelId?: string }>) {
       const c = configFromModel(getModel(action.payload.modelId ?? 'hinged-3door'));
       state.config = { ...c, sections: fitSectionsToWidth(c.sections, c.width) };
@@ -117,6 +125,31 @@ const designerSlice = createSlice({
       state.future = [];
       state.dirty = true;
       state.selectedSectionId = null;
+      state.emptyRoom = !action.payload.modelId;
+    },
+    /** Takes the wardrobe out, leaving the empty room. */
+    emptyTheRoom(state) {
+      state.emptyRoom = true;
+      state.selectedSectionId = null;
+      state.openParts = [];
+    },
+
+    /* ---------------- Room and position ---------------- */
+    setRoom(state, action: PayloadAction<{ width?: number; falseCeiling?: boolean }>) {
+      snapshot(state);
+      const room = (state.config.room ??= {});
+      const { width, falseCeiling } = action.payload;
+      if (width !== undefined) room.width = clamp(width, Math.max(ROOM_WIDTH.min, Math.ceil(state.config.width / 25.4)), ROOM_WIDTH.max);
+      if (falseCeiling !== undefined) room.falseCeiling = falseCeiling;
+    },
+    /** Slides the wardrobe along the back wall (centre from the middle of the wall, inches). */
+    moveWardrobe(state, action: PayloadAction<{ x: number; snapshot?: boolean }>) {
+      if (action.payload.snapshot) snapshot(state);
+      const room = (state.config.room ??= {});
+      // Fix the room width while moving, so later size changes don't move the walls.
+      room.width ??= roomWidthOf(state.config);
+      room.x = snapWardrobeX(state.config, action.payload.x);
+      state.dirty = true;
     },
 
     /* ---------------- Dimensions ---------------- */
@@ -173,6 +206,19 @@ const designerSlice = createSlice({
       state.config.sections.push(sec);
       state.config.width = widthFromSections(state.config.sections);
       state.selectedSectionId = sec.id;
+    },
+    /** Moves a box (bay) to another place in the wardrobe (index from the left). */
+    moveSectionTo(state, action: PayloadAction<{ id: string; index: number; snapshot?: boolean }>) {
+      const secs = state.config.sections;
+      const i = secs.findIndex((s) => s.id === action.payload.id);
+      if (i < 0) return;
+      const j = Math.max(0, Math.min(secs.length - 1, Math.round(action.payload.index)));
+      if (i === j) return;
+      if (action.payload.snapshot !== false) snapshot(state);
+      else state.dirty = true;
+      const [sec] = secs.splice(i, 1);
+      secs.splice(j, 0, sec);
+      state.openParts = [];
     },
     /** Adds a partition: splits a bay into two, keeping the overall width. */
     splitSection(state, action: PayloadAction<string>) {

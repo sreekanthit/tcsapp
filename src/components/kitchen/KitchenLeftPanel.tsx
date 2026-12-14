@@ -7,6 +7,7 @@
  *   4 Accessories  pull-outs, corner systems and special doors, added to the right box
  *   5 Lights       ceiling and wall lights, with an evening view in 3D
  */
+import { CeilingControl } from '../common/CeilingControl';
 import { HandleSizeChips } from '../common/HandleSizeChips';
 import { useMemo, useState } from 'react';
 import { Alert, Box, Button, ButtonBase, Chip, Collapse, Stack, Switch, Tooltip, Typography } from '@mui/material';
@@ -22,7 +23,7 @@ import CloseIcon from '@mui/icons-material/CloseRounded';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
 import { ACCESSORY_SPECS, accessoryBlocker, COUNTERTOPS, KIND_INFO, KITCHEN_LIMITS, presetsFor, SHAPE_LABELS, WALL_NAMES, wallCount } from '../../features/kitchen/models';
-import { computeKitchenLayout, runInfo } from '../../features/kitchen/layout';
+import { computeKitchenLayout, kitchenCeiling, runInfo } from '../../features/kitchen/layout';
 import { boxName, KITCHEN_MODULES, modulesFor, type ModuleIcon } from '../../features/kitchen/modules';
 import { CATEGORY_LABELS, HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
 import { inchesText, parseFeetInches } from '../../utils/format';
@@ -148,13 +149,17 @@ function LayoutStep() {
       </Block>
 
       <Block>
+        <CeilingControl falseCeiling={cfg.falseCeiling} lights={cfg.lights} onChange={(v) => dispatch(kitchenActions.setFalseCeiling(v))} />
+      </Block>
+
+      <Block>
         <ButtonBase onClick={() => setMore((v) => !v)} sx={{ width: '100%', justifyContent: 'space-between' }}>
           <Label>Heights and depths</Label>
           <ExpandIcon sx={{ fontSize: 18, color: 'text.secondary', transform: more ? 'rotate(180deg)' : 'none', transition: 'transform .2s', mb: 0.8 }} />
         </ButtonBase>
         {!more && (
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-            Bottom {inchesText(cfg.base.height)} · Overhead {inchesText(cfg.wall.height)} · Loft {cfg.loft.height ? inchesText(cfg.loft.height) : 'none'} · Ceiling {inchesText(cfg.ceiling)}
+            Bottom {inchesText(cfg.base.height)} · Overhead {inchesText(cfg.wall.height)} · Loft {cfg.loft.height ? inchesText(cfg.loft.height) : 'none'} · Ceiling {inchesText(kitchenCeiling(cfg))}
           </Typography>
         )}
         <Collapse in={more}>
@@ -165,8 +170,7 @@ function LayoutStep() {
           {size('wall.height', 'Height', cfg.wall.height, L.wallHeight.min, L.wallHeight.max)}
           {size('wall.depth', 'Depth', cfg.wall.depth, L.wallDepth.min, L.wallDepth.max)}
           {size('wall.bottom', 'From floor', cfg.wall.bottom, L.wallBottom.min, L.wallBottom.max, `1' 6" to 2' above the counter`)}
-          <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 1 }}>Loft and ceiling</Typography>
-          {size('ceiling', 'Ceiling height', cfg.ceiling, L.ceiling.min, L.ceiling.max)}
+          <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 1 }}>Loft</Typography>
           {size('loft.height', 'Loft height', cfg.loft.height, L.loftHeight.min, L.loftHeight.max, '0 means no loft')}
           {size('loft.depth', 'Loft depth', cfg.loft.depth, L.loftDepth.min, L.loftDepth.max)}
           <Button fullWidth size="small" variant="outlined" color="inherit" onClick={() => dispatch(kitchenActions.loftToCeiling())} sx={{ borderColor: 'divider', mt: 1 }}>
@@ -226,7 +230,8 @@ function UnitsStep() {
         >
           {`${WALL_NAMES[wall]} · ${tierNames(cfg.kind)[tier]}`}
         </Label>
-        <ElevationStrip boxes={boxes} start={info.start} length={info.length} selectedId={k.selectedId} onSelect={(id) => dispatch(kitchenActions.selectBox(id))} />
+        <ElevationStrip boxes={boxes} start={info.start} length={info.length} selectedId={k.selectedId} onSelect={(id) => dispatch(kitchenActions.selectBox(id))} onMove={(id, index) => dispatch(kitchenActions.moveBoxTo({ id, wall, index }))} />
+        <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>Drag a box here to move it, or select it and drag it in 3D (also onto another wall).</Typography>
         <Stack direction="row" spacing={0.8} sx={{ mt: 1 }}>
           {info.remaining > 0 && (
             <Button size="small" variant="outlined" color="inherit" startIcon={<FillIcon />} onClick={() => dispatch(kitchenActions.fillRemaining({ wall, tier }))} sx={{ borderColor: 'divider', flex: 1, fontSize: 12 }}>

@@ -60,6 +60,18 @@ export interface WardrobeConfig {
   accessories: string[];
   /** Ceiling and wall lights of the room around the wardrobe. */
   lights?: import('./kitchen').RoomLight[];
+  /** The room the wardrobe stands in and where it is on the back wall. */
+  room?: WardrobeRoom;
+}
+
+/** Room of a wardrobe design (inches). Unset values use the defaults. */
+export interface WardrobeRoom {
+  /** Width of the back wall, inches. */
+  width?: number;
+  /** Centre of the wardrobe from the middle of the back wall, inches (+ = right). */
+  x?: number;
+  /** A false ceiling 5" below the 9' 6" slab. */
+  falseCeiling?: boolean;
 }
 
 /** A preset design a customer can start from. */

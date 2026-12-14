@@ -134,7 +134,7 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
 
       {!presentation && (
         <Typography variant="caption" sx={{ position: 'absolute', left: 16, bottom: 12, color: 'text.secondary', bgcolor: 'rgba(255,255,255,0.7)', px: 1, borderRadius: 1 }}>
-          Drag to rotate · Scroll to zoom · Click a door or drawer to open it
+          Drag the room to turn it · Click a box, then drag it to move it · Click a door or drawer to open it
         </Typography>
       )}
     </Box>

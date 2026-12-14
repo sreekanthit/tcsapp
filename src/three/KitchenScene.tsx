@@ -2,12 +2,14 @@
  * Everything inside the kitchen's 3D canvas: lighting, camera and the
  * parametric kitchen. Reads its data from Redux (the kitchen slice).
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { kitchenActions } from '../features/kitchen/kitchenSlice';
-import { computeKitchenLayout } from '../features/kitchen/layout';
+import { computeKitchenLayout, kitchenCeiling, runInfo, runStart, tierDepth, wallFrame, type PlacedBox } from '../features/kitchen/layout';
+import { wallCount } from '../features/kitchen/models';
+import { useDragOnPlane } from './controls/useDragOnPlane';
 import { useKitchenMaterials } from './materials/useKitchenMaterials';
 import { ParametricKitchen } from './models/ParametricKitchen';
 import { StudioLighting } from './lighting/StudioLighting';
@@ -69,7 +71,71 @@ export function KitchenScene({ clean = false, interactive = true }: Props) {
   const W = ((b.maxX - b.minX) * I) / 1000;
   const D = ((b.maxZ - b.minZ) * I) / 1000;
   // The room goes up to the ceiling; frame a little below it so the units stay large.
-  const H = (Math.max(b.height, config.ceiling * 0.92) * I) / 1000;
+  const H = (Math.max(b.height, kitchenCeiling(config) * 0.92) * I) / 1000;
+
+  // Drag the selected box to another place in its run, or onto another wall.
+  const drag = useDragOnPlane();
+  const live = useRef({ config, selected: k.selectedId, cx, cz });
+  live.current = { config, selected: k.selectedId, cx, cz };
+  const onBoxPointerDown = useCallback(
+    (e: ThreeEvent<PointerEvent>, box: PlacedBox) => {
+      const { config: cfg0, selected, cx: ox, cz: oz } = live.current;
+      if (box.cab.id !== selected) return;
+      e.stopPropagation();
+      const id = box.cab.id;
+      const tier = box.cab.tier;
+      const toPlan = (p: THREE.Vector3): [number, number] => [(p.x * 1000 + ox) / I, (p.z * 1000 + oz) / I];
+      const f0 = wallFrame(cfg0, box.cab.wall);
+      const [gx, gz] = toPlan(e.point);
+      // Where on the box it was grabbed, along the wall (so it doesn't jump).
+      const grab = (gx - f0.origin[0]) * f0.dir[0] + (gz - f0.origin[1]) * f0.dir[1] - (runStart(cfg0, box.cab.wall, tier) + box.offset + box.width / 2);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -((box.bottom + box.height / 2) * I) / 1000);
+      let first = true;
+      drag(e, plane, {
+        move: (p) => {
+          const cfg = live.current.config;
+          const [px, pz] = toPlan(p);
+          const me = cfg.cabinets.find((c) => c.id === id);
+          if (!me) return;
+          const depth = tierDepth(cfg, tier);
+          // Distance from the pointer to each wall's band of boxes. A box only
+          // jumps to another wall when the pointer is clearly over that wall's
+          // band and the box fits there; otherwise it slides along its own wall.
+          let best = { wall: me.wall, along: 0, d: Infinity };
+          for (let w = 0; w < wallCount(cfg.shape); w++) {
+            const f = wallFrame(cfg, w);
+            const start = runStart(cfg, w, tier);
+            const len = cfg.walls[w] ?? 0;
+            const rx = px - f.origin[0];
+            const rz = pz - f.origin[1];
+            const along = rx * f.dir[0] + rz * f.dir[1];
+            const perp = Math.abs(rx * f.dir[1] - rz * f.dir[0]);
+            const outA = along < start ? start - along : along > len ? along - len : 0;
+            const outP = perp > depth ? perp - depth : 0;
+            let d = Math.hypot(outA, outP);
+            if (w !== me.wall) {
+              if (runInfo(cfg, w, tier).remaining < me.width) continue;
+              d += 6;
+            }
+            if (d < best.d) best = { wall: w, along, d };
+          }
+          const centre = best.along - runStart(cfg, best.wall, tier) - (best.wall === box.cab.wall ? grab : 0);
+          let acc = 0;
+          let index = 0;
+          for (const c of cfg.cabinets) {
+            if (c.wall !== best.wall || c.tier !== tier || c.id === id) continue;
+            if (acc + c.width / 2 < centre) index++;
+            acc += c.width;
+          }
+          const nowIndex = cfg.cabinets.filter((c) => c.wall === me.wall && c.tier === tier).indexOf(me);
+          if (best.wall === me.wall && index === nowIndex) return;
+          dispatch(kitchenActions.moveBoxTo({ id, wall: best.wall, index, snapshot: first }));
+          first = false;
+        },
+      });
+    },
+    [drag, dispatch],
+  );
 
   return (
     <>
@@ -87,6 +153,7 @@ export function KitchenScene({ clean = false, interactive = true }: Props) {
           showLabels={!clean && k.showDimensions}
           onSelect={interactive && !clean ? (id) => dispatch(kitchenActions.selectBox(id)) : undefined}
           onTogglePart={interactive ? (key) => dispatch(kitchenActions.togglePart(key)) : undefined}
+          onBoxPointerDown={interactive && !clean ? onBoxPointerDown : undefined}
           openParts={k.openParts}
           lightsOn={evening}
           sketch={look.sketch}

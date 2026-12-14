@@ -1,4 +1,44 @@
-# What's new: desktop app, logo, 15 W lights, door-only units and concealed handles, round 6 (14 Dec 2026)
+# What's new: move the wardrobe and boxes by dragging, fixed 9' 6" ceiling, empty room, round 7 (14 Dec 2026)
+
+## How to update
+
+1. Stop the app (Ctrl + C in the terminal).
+2. Unzip into a fresh folder (or pull from GitHub) and copy your old `server\.env` into the new `server` folder.
+3. Start the database first (Docker Desktop, then `docker compose up -d`).
+4. Run these one by one:
+
+```
+npm install
+npm --prefix server install
+npm --prefix server run db:deploy
+npm run dev:all
+```
+
+`db:deploy` adds one column so a wardrobe keeps its place in the room and its false
+ceiling. No new packages. Your customers, projects, plans and quotations stay.
+
+## What changed
+
+1. **Empty room first.** A new wardrobe design opens on an empty room. Click any wardrobe
+   in the room (or in Designs on the left) and it is placed in the middle of the back
+   wall. Save, presentation and quotation turn on once a wardrobe is in the room.
+   "Take the wardrobe out (empty room)" in Designs empties it again.
+2. **Drag the wardrobe.** Hold the mouse on the wardrobe in the 3D view and move it: it
+   slides along the back wall and snaps to the middle and to the side walls. The new
+   "Room and position" card under Boxes has the back wall width, the gap from the left
+   wall (and the right wall), and Left corner / Middle / Right corner buttons.
+3. **Move one box.** Click a box to select it, then drag it in 3D to a new place. You can
+   also drag a box sideways in the strip on the left, or use the Move left / Move right
+   buttons. In the kitchen a box can be dragged along its wall or onto another wall when
+   there is room there. Undo puts it back.
+4. **Ceiling fixed at 9' 6".** The ceiling slider is gone. Turn on "False ceiling" and the
+   room shows a ceiling 5" lower (9' 1"). Cove lights need a false ceiling, so it turns on
+   by itself when a cove strip is added. Lofts that no longer fit are lowered for you.
+   It is under Layout in the kitchen and under Boxes → Room and position in the wardrobe.
+
+Screenshots are in `docs/screenshots/round-7`.
+
+# Earlier: desktop app, logo, 15 W lights, door-only units and concealed handles, round 6 (14 Dec 2026)
 
 ## How to update
 

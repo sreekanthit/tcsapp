@@ -94,8 +94,10 @@ export interface KitchenConfig {
   shape: KitchenShape;
   /** Wall lengths in inches. straight: [A]; L / parallel: [A, B]; U: [A, B, C]. */
   walls: number[];
-  /** Room ceiling height, inches. */
+  /** Slab ceiling height, inches (fixed at 9' 6"). */
   ceiling: number;
+  /** A false ceiling 5" below the slab (a cove strip adds one by itself). */
+  falseCeiling?: boolean;
   /** Floor boxes. height = carcass height without legs and counter. */
   base: KitchenTierSize & { legs: number; counter: number };
   /** Overhead (wall) units. bottom = height of the box bottom from the floor. */

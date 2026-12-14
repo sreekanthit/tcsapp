@@ -2,6 +2,7 @@
  * Modular kitchen standards (Indian, in INCHES), presets and the rules for
  * which accessory fits which box.
  */
+import { SLAB_CEILING } from '../ceiling';
 import type {
   RoomType,
   UnitKind,
@@ -268,7 +269,7 @@ export function kindLabel(cfg: { kind?: string } | undefined | null): string {
 
 const base = (kind: UnitKind = 'kitchen'): Omit<KitchenConfig, 'presetId' | 'name' | 'shape' | 'walls' | 'cabinets'> => ({
   kind,
-  ceiling: 108,
+  ceiling: SLAB_CEILING,
   base: { height: 30, depth: 24, legs: 4, counter: 1 },
   wall: { height: 28, depth: 12, bottom: 55 },
   loft: { height: 22, depth: 12 },
@@ -434,7 +435,7 @@ function tvUnit(length = 120): KitchenConfig {
     name: `TV unit ${inchesText(length)}`,
     shape: 'straight',
     walls: [length],
-    ceiling: 108,
+    ceiling: SLAB_CEILING,
     base: { height: 16, depth: 16, legs: 8, counter: 0 },
     wall: { height: 48, depth: 12, bottom: 30 },
     loft: { height: 0, depth: 12 },

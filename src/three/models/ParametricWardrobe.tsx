@@ -137,6 +137,7 @@ export function ParametricWardrobe({ config, mats, doorsOpen, drawersOpen, selec
             position={[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0]}
             onClick={(e) => {
               e.stopPropagation();
+              if (e.delta > 6) return;
               onSelectSection?.(sec.id);
             }}
             onPointerOver={(e) => {

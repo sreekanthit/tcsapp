@@ -71,6 +71,13 @@ export const configSchema = z.object({
   handleFinishId: z.string().max(64),
   accessories: z.array(z.string().max(64)).max(30),
   lights: lightsSchema,
+  room: z
+    .object({
+      width: z.number().finite().min(24).max(300).optional(),
+      x: z.number().finite().min(-150).max(150).optional(),
+      falseCeiling: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 
@@ -111,6 +118,7 @@ export const kitchenSchema = z.object({
   shape: z.enum(['straight', 'l-shape', 'u-shape', 'parallel']),
   walls: z.array(inch(36, 300)).min(1).max(3),
   ceiling: inch(84, 160),
+  falseCeiling: z.boolean().optional(),
   base: z.object({ height: inch(10, 40), depth: inch(10, 32), legs: inch(0, 10), counter: inch(0, 3) }),
   wall: z.object({ height: inch(10, 64), depth: inch(6, 20), bottom: inch(20, 80) }),
   loft: z.object({ height: inch(0, 40), depth: inch(8, 26) }),
