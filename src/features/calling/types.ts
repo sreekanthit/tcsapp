@@ -305,3 +305,41 @@ export interface MessageResult {
   allowed: boolean;
   reason?: string;
 }
+
+/** Dashboard "Leads insight" (GET /leads/insights). */
+export interface LeadInsights {
+  range: { from: string | null; to: string | null };
+  dormantDays: number;
+  freshDays: number;
+  owners: string[];
+  totals: { totalLeads: number; converted: number; conversionRate: number; dormant: number };
+  ownerRows: {
+    owner: string;
+    assigned: number;
+    fresh: number;
+    nurtured: number;
+    converted: number;
+    lost: number;
+    junk: number;
+    contacted: number;
+    dormant: number;
+    conversionRate: number;
+    totalAllTime: number;
+  }[];
+  dormant: {
+    id: string;
+    name: string;
+    owner: string;
+    status: string;
+    source: string;
+    score: Score;
+    lastContactedAt: string | null;
+    createdAt: string;
+    daysIdle: number;
+    nextFollowUpAt: string | null;
+  }[];
+  chartOwner: string | null;
+  chartTotal: number;
+  stages: { stage: string; label: string; count: number; value: number; estimatedCount: number }[];
+  sources: { source: string; count: number; percent: number }[];
+}

@@ -1,9 +1,10 @@
 /**
- * Dashboard: quick actions for every module, key numbers and recent projects.
+ * Dashboard: "Leads insight" (sales owners, dormant leads, stages, sources, goals)
+ * and "Design studio" (quick actions for every module, key numbers and recent projects).
  */
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Card, CardActionArea, Grid, Stack, Typography } from '@mui/material';
+import { Box, Button, Card, CardActionArea, Grid, Stack, Tab, Tabs, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import FolderIcon from '@mui/icons-material/FolderOutlined';
 import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
@@ -22,6 +23,7 @@ import ArrowIcon from '@mui/icons-material/ArrowForwardRounded';
 import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { NewDesignDialog } from '../components/dashboard/NewDesignDialog';
 import { ProjectCard } from '../components/dashboard/ProjectCard';
+import { LeadsInsight } from '../components/dashboard/LeadsInsight';
 import { designerActions } from '../features/wardrobe/designerSlice';
 import { kitchenActions } from '../features/kitchen/kitchenSlice';
 import { formatINR } from '../utils/format';
@@ -44,6 +46,11 @@ export default function DashboardPage() {
   const customers = useAppSelector((s) => s.customers.items);
   const materials = useAppSelector((s) => s.materials.items);
   const [newOpen, setNewOpen] = useState(false);
+  const [section, setSection] = useState<'insight' | 'studio'>(() => (localStorage.getItem('tcs.dashboard.section') === 'studio' ? 'studio' : 'insight'));
+  const pickSection = (v: 'insight' | 'studio') => {
+    setSection(v);
+    try { localStorage.setItem('tcs.dashboard.section', v); } catch { /* private mode */ }
+  };
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -104,7 +111,7 @@ export default function DashboardPage() {
 
   const recent = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
 
-  return (
+  const studio = (
     <Stack spacing={4}>
       {/* ---------- Hero ---------- */}
       <Card sx={{ p: { xs: 3, md: 4 }, border: 0, color: '#fff', background: `linear-gradient(120deg, ${brand.charcoal} 0%, #4a3f32 70%, #7a6448 100%)`, position: 'relative', overflow: 'hidden' }}>
@@ -113,7 +120,7 @@ export default function DashboardPage() {
         <Box sx={{ position: 'absolute', right: { md: 40, lg: 72 }, top: '50%', transform: 'translateY(-50%)', display: { xs: 'none', md: 'block' }, opacity: 0.9 }}>
           <HeroPlan />
         </Box>
-        <Typography variant="overline" sx={{ color: brand.beige }}>{greeting}, {user?.name?.split(' ')[0]}</Typography>
+        <Typography variant="overline" sx={{ color: brand.beige }}>The Cubik Spaces</Typography>
         <Typography variant="h3" sx={{ fontSize: { xs: 32, md: 42 }, mt: 0.5, mb: 1 }}>Live 3D Interior Designer</Typography>
         <Typography sx={{ opacity: 0.75, maxWidth: 560, mb: 3 }}>
           Start from the customer's floor plan, design every room in 3D in front of them, and share one full house quotation in minutes.
@@ -173,6 +180,22 @@ export default function DashboardPage() {
         )}
       </Box>
 
+    </Stack>
+  );
+
+  return (
+    <Stack spacing={3}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'flex-end' }} spacing={1} sx={{ borderBottom: `1px solid ${brand.line}` }}>
+        <Box sx={{ pb: 1 }}>
+          <Typography variant="overline" color="text.secondary">{greeting}, {user?.name?.split(' ')[0]}</Typography>
+          <Typography variant="h4" sx={{ fontSize: { xs: 26, md: 32 } }}>{section === 'insight' ? 'Leads insight' : 'Studio and projects'}</Typography>
+        </Box>
+        <Tabs value={section} onChange={(_, v) => pickSection(v)} textColor="secondary" indicatorColor="secondary" sx={{ '& .MuiTab-root': { textTransform: 'none', fontWeight: 600, fontSize: 15 } }}>
+          <Tab value="insight" label="Leads insight" />
+          <Tab value="studio" label="Design studio" />
+        </Tabs>
+      </Stack>
+      {section === 'insight' ? <LeadsInsight /> : studio}
       <NewDesignDialog open={newOpen} onClose={() => setNewOpen(false)} />
     </Stack>
   );

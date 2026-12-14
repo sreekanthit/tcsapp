@@ -12,6 +12,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.9.0',
+    date: '14 Dec 2026',
+    title: 'Leads insight on the Dashboard',
+    items: [
+      'The Dashboard opens on Leads insight: total leads, converted, average conversion and dormant leads (no contact for 30 days or more).',
+      'Teams: a table for each sales owner with leads assigned, converted (fresh within 30 days, or nurtured after), lost, junk, contacted and conversion rate. The Dormant leads tab lists who to call back.',
+      'Lead analytics: leads by stage as a bar chart (number of projects or project value, sorted by stage or highest first) and where leads come from, for everyone or one sales owner. Export saves it all as a spreadsheet file.',
+      'Filter by All time, Past 3 months, This month or your own dates.',
+      'Goals: set a monthly conversion goal for each sales owner and watch the progress bars. Goals are kept on this computer.',
+      'Your designer shortcuts, key numbers and recent projects are in the Design studio tab.',
+    ],
+  },
+  {
     version: '1.8.0',
     date: '14 Dec 2026',
     title: 'Billing & invoices, easier lights and wardrobe moving',

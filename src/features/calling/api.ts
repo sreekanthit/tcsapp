@@ -3,7 +3,7 @@
  * stop with a clear message instead of pretending.
  */
 import { getMode } from '../../services/api';
-import type { Appointment, CallLog, CallingSettings, CheckResult, ConsentRecord, Lang, Lead, Offer, OfferPreview, Providers, SiteUpdate, Stats, TurnReply } from './types';
+import type { Appointment, CallLog, CallingSettings, CheckResult, ConsentRecord, Lang, Lead, LeadInsights, Offer, OfferPreview, Providers, SiteUpdate, Stats, TurnReply } from './types';
 
 export class CallingError extends Error {
   constructor(message: string, public status = 0, public body?: unknown) {
@@ -37,6 +37,7 @@ const qs = (o: Record<string, string | undefined>) => {
 
 export const callingApi = {
   leads: (f: Record<string, string | undefined> = {}) => req<Lead[]>(`/leads${qs(f)}`),
+  insights: (f: Record<string, string | undefined> = {}) => req<LeadInsights>(`/leads/insights${qs(f)}`),
   lead: (id: string) => req<Lead>(`/leads/${id}`),
   createLead: (l: Partial<Lead>) => req<Lead>('/leads', { method: 'POST', body: JSON.stringify(l) }),
   updateLead: (id: string, l: Partial<Lead>) => req<Lead>(`/leads/${id}`, { method: 'PUT', body: JSON.stringify(l) }),

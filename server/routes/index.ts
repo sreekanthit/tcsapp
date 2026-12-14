@@ -26,6 +26,7 @@
  *  GET /calls, /calls/:id             call and message logs
  *  GET /appointments, GET /calling/slots, POST /leads/:id/appointments, PUT /appointments/:id
  *  GET /calling/stats                 dashboard numbers
+ *  GET /leads/insights                Dashboard leads insight: owners, dormant leads, stages, sources
  *  GET/PUT /calling/settings          AI calling setup (changes: admin)
  *  GET/POST /leads/:id/site-updates   site updates; saving one messages the client (WhatsApp / email)
  *  /offers, /offers/:id/preview, /offers/:id/send (send: admin)   offers to leads who agreed to them
@@ -48,6 +49,7 @@ import { loginRateLimit, requireAdmin, requireAuth } from '../middleware/auth.js
 import * as auth from '../controllers/authController.js';
 import * as calling from '../controllers/callingController.js';
 import * as offers from '../controllers/offersController.js';
+import * as insights from '../controllers/insightsController.js';
 import * as billing from '../controllers/billingController.js';
 import * as customers from '../controllers/customersController.js';
 import * as floorPlans from '../controllers/floorPlansController.js';
@@ -110,6 +112,7 @@ api.delete('/floor-plans/:customerId', h(floorPlans.remove));
 
 // AI calling and follow-up
 api.get('/leads', h(calling.listLeads));
+api.get('/leads/insights', h(insights.insights));
 api.post('/leads', h(calling.createLead));
 api.post('/leads/from-customer/:customerId', h(calling.leadForCustomer));
 api.get('/leads/:id', h(calling.getLead));

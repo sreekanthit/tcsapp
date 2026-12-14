@@ -1,4 +1,30 @@
-# What's new: AI voice calling guide set up (14 Dec 2026)
+# What's new: Leads insight dashboard (14 Dec 2026)
+
+## How to update
+
+No database change and no new packages. Close the app, take the new code, run `npm run build`
+and start it again. Leads insight reads the leads from the server, so it shows in server mode
+(the offline demo shows a short note instead).
+
+## What changed
+
+1. **Dashboard** now has two tabs: **Leads insight** (opens first) and **Design studio** (the
+   earlier dashboard: start buttons, key numbers, designer shortcuts, recent projects).
+2. **Cards:** Total leads, Converted, Avg conversion and Dormant leads (open leads with no
+   contact for 30+ days).
+3. **Teams:** Sales owner performance table. Sales owner = the lead's "Sales executive".
+   Converted is split into **Fresh** (converted within 30 days of coming in) and **Nurtured**.
+   Lost = not interested, Junk = do not call or opted out. **Dormant leads** tab lists who to
+   call back, oldest first.
+4. **Lead analytics and insights:** leads by stage (project number or project value; value is
+   the latest quotation, else the middle of the budget range), sort by stage or highest first,
+   and a lead source chart with % and counts. Filter by sales owner. **Export** saves a CSV.
+5. **Time filter:** All time, Past 3 months, This month, or a date range.
+6. **Goals:** monthly conversion goal per sales owner with progress (counts leads converted
+   this month). Goals are saved in this browser / desktop app only.
+7. New API: `GET /api/leads/insights?from&to&owner&by=converted`.
+
+# Earlier: AI voice calling guide set up (14 Dec 2026)
 
 ## How to update
 
