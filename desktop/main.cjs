@@ -5,8 +5,15 @@
  * runs on this computer and is not started yet, it starts it (the same as
  * "npm start" in the project folder) and stops it again when the window closes.
  * Settings are in app-config.json (written by write-config.cjs).
+ *
+ * Keys: F5 / Ctrl+R reload, Ctrl+Shift+R clear saved data and reload, F12 developer tools,
+ * Ctrl+Shift+L error log. Saved data lives in %APPDATA%\The Cubik Spaces Designer.
  */
 const { app, BrowserWindow, Menu, shell, dialog, session } = require('electron');
+
+// Keep saved data in one known folder: %APPDATA%\The Cubik Spaces Designer on Windows.
+app.setName('The Cubik Spaces Designer');
+app.setPath('userData', require('path').join(app.getPath('appData'), 'The Cubik Spaces Designer'));
 const { spawn, execSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
@@ -99,6 +106,62 @@ async function waitFor(u, ms) {
   return false;
 }
 
+/** Version of the designer in the project folder (package.json), or '' if unknown. */
+function projectVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8')).version || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Log of screen errors, so a blank screen can be explained (Ctrl+Shift+L opens it). */
+const logFile = () => path.join(app.getPath('userData'), 'screen-errors.log');
+function logLine(text) {
+  try {
+    fs.appendFileSync(logFile(), `[${new Date().toISOString()}] ${text}\n`);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Removes copies kept from older versions: the browser cache and offline workers every time,
+ * and the saved screen settings (sign-in, last tab) when the version changed. The data in the
+ * database is never touched.
+ */
+async function freshStart() {
+  const ses = session.defaultSession;
+  await ses.clearCache().catch(() => {});
+  await ses.clearStorageData({ storages: ['serviceworkers', 'cachestorage', 'shadercache'] }).catch(() => {});
+  const marker = path.join(app.getPath('userData'), 'last-version.txt');
+  const now = projectVersion();
+  let before = '';
+  try {
+    before = fs.readFileSync(marker, 'utf8').trim();
+  } catch {
+    /* first start */
+  }
+  if (now && before !== now) {
+    await ses.clearStorageData({ storages: ['localstorage', 'indexdb', 'websql'] }).catch(() => {});
+    try {
+      fs.writeFileSync(marker, now);
+    } catch {
+      /* ignore */
+    }
+    logLine(`version ${before || '(none)'} -> ${now}: cleared saved screen settings`);
+  }
+}
+
+/** Ctrl+Shift+R: clear everything this window saved and load the app again. */
+async function resetAndReload() {
+  const ses = session.defaultSession;
+  await ses.clearCache().catch(() => {});
+  await ses.clearStorageData().catch(() => {});
+  logLine('reset by Ctrl+Shift+R');
+  if (win) win.loadURL(url);
+}
+
 function showSplash() {
   splash = new BrowserWindow({ width: 420, height: 300, frame: false, resizable: false, backgroundColor: '#1c1a17', icon: path.join(__dirname, 'build', 'icon.png') });
   splash.loadFile(path.join(__dirname, 'splash.html'));
@@ -130,12 +193,38 @@ function openMain() {
     win.maximize();
     win.show();
   });
-  // F5 or Ctrl+R reloads the screens from the server (no old copy).
+  // Keys: F5 or Ctrl+R reloads (no old copy), Ctrl+Shift+R clears saved data and reloads,
+  // F12 or Ctrl+Shift+I shows the developer tools, Ctrl+Shift+L opens the error log.
   win.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && (input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r'))) {
+    if (input.type !== 'keyDown') return;
+    const ctrl = input.control || input.meta;
+    const key = input.key.toLowerCase();
+    if (ctrl && input.shift && key === 'r') {
+      event.preventDefault();
+      void resetAndReload();
+    } else if (input.key === 'F5' || (ctrl && key === 'r')) {
       event.preventDefault();
       win.webContents.reloadIgnoringCache();
+    } else if (input.key === 'F12' || (ctrl && input.shift && key === 'i')) {
+      event.preventDefault();
+      win.webContents.toggleDevTools();
+    } else if (ctrl && input.shift && key === 'l') {
+      event.preventDefault();
+      if (!fs.existsSync(logFile())) logLine('log started');
+      void shell.openPath(logFile());
     }
+  });
+  // Write screen errors to the log, and say so if the page could not load at all.
+  win.webContents.on('console-message', (_e, level, message, line, source) => {
+    if (level >= 3) logLine(`${message} (${source}:${line})`);
+  });
+  win.webContents.on('render-process-gone', (_e, details) => {
+    logLine(`window stopped: ${details.reason}`);
+    dialog.showMessageBox(win, { type: 'error', message: 'The designer window stopped.', detail: 'Press OK to load it again.' }).then(() => win.loadURL(url));
+  });
+  win.webContents.on('did-fail-load', (_e, code, desc, failedUrl, isMain) => {
+    if (!isMain) return;
+    logLine(`could not load ${failedUrl}: ${desc} (${code})`);
   });
   win.loadURL(url);
 }
@@ -170,7 +259,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     // Never show screens kept from an older version of the app.
-    await session.defaultSession.clearCache().catch(() => {});
+    await freshStart();
     openMain();
   });
 

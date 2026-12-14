@@ -1,4 +1,42 @@
-# What's new: Dashboard in separate tabs (14 Dec 2026)
+# What's new: no more blank screens (1.12.1, 14 Dec 2026)
+
+## How to update
+
+1. Close the desktop app completely, and close any black server window it left open.
+2. In the project folder: `git pull`, then `npm run build`.
+3. If you use the installed desktop program (the Setup .exe), make the new installer once and
+   run it: `npm run desktop:build`, then run
+   `desktop\release\The Cubik Spaces Designer Setup 1.1.0.exe`.
+   If you start it with `npm run desktop`, nothing extra is needed.
+
+## If the desktop app still shows a blank screen
+
+1. Close the app.
+2. Press Windows + R, type `%APPDATA%\The Cubik Spaces Designer` and press Enter.
+3. Delete that whole folder (or everything inside it), then open the app again.
+
+This only removes the app window's saved copies, sign-in and last tab. Customers, quotes and
+all other data are in the database and are not touched. You will need to sign in again.
+
+## Keys in the desktop app
+
+- **F5** or **Ctrl+R**: reload without old copies.
+- **Ctrl+Shift+R**: clear everything the window saved and load again (same as deleting the folder).
+- **F12**: developer tools. The **Console** tab shows the error in red.
+- **Ctrl+Shift+L**: opens `screen-errors.log`, a list of errors the window met.
+
+## What changed
+
+1. **No more blank screens.** A screen that fails now shows a card with the error text and
+   **Reload**, **Go to Dashboard**, **Show details** and **Copy error**. The side menu stays.
+   If it happens, press Copy error and send us the text.
+2. **After a rebuild** while the app was open, the app reloads once by itself to load the new
+   version. Before, the old screen files were gone and the whole window went blank.
+3. **Desktop app** clears its browser cache and offline copies on every start, and its saved
+   screen settings whenever the version changes. It always loads the designer from the server.
+4. The server answers a missing screen file with a plain "not found" instead of the main page.
+
+# Earlier: Dashboard in separate tabs (14 Dec 2026)
 
 ## How to update
 

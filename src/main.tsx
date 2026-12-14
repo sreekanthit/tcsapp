@@ -10,7 +10,10 @@ import { store } from './store';
 import { theme } from './theme';
 import { NotifierProvider } from './components/common/Notifier';
 import App from './App';
+import { AppErrorBoundary, watchForNewBuild } from './components/common/AppErrorBoundary';
 import './styles.css';
+
+watchForNewBuild();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -20,7 +23,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <NotifierProvider>
           {/* HashRouter (#/page) works on any static host and inside the online demo. */}
           <HashRouter>
-            <App />
+            <AppErrorBoundary>
+              <App />
+            </AppErrorBoundary>
           </HashRouter>
         </NotifierProvider>
       </ThemeProvider>

@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.12.1',
+    date: '14 Dec 2026',
+    title: 'No more blank screens',
+    items: [
+      'If a screen fails, you now see what went wrong with Reload and Copy error buttons, instead of a blank page. The side menu stays, so you can open another screen.',
+      'When the app was rebuilt while it was open, it reloads by itself to open the new version.',
+      'Desktop app: it clears old copies of the screens every time it starts. F5 reloads, Ctrl+Shift+R clears saved data and reloads, F12 shows the error details, Ctrl+Shift+L opens the error log.',
+    ],
+  },
+  {
     version: '1.12.0',
     date: '14 Dec 2026',
     title: 'Dashboard in separate tabs',

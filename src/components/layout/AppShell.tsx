@@ -5,7 +5,8 @@
  */
 import { BRAND } from '../../features/brand';
 import { useState, Suspense, type ReactNode } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AppErrorBoundary } from '../common/AppErrorBoundary';
 import { Avatar, Box, Chip, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
 import FolderIcon from '@mui/icons-material/FolderOutlined';
@@ -101,6 +102,7 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
 
 export function AppShell() {
   const tablet = useMediaQuery('(max-width:1100px)');
+  const location = useLocation();
   const [open, setOpen] = useState(false);
 
   const sidebar = <Sidebar onNavigate={() => setOpen(false)} />;
@@ -132,9 +134,12 @@ export function AppShell() {
           </Box>
         )}
         <Box sx={{ p: { xs: 2, md: 5 }, maxWidth: 1440, mx: 'auto' }} className="page-fade">
-          <Suspense fallback={<PageLoader />}>
-            <Outlet />
-          </Suspense>
+          {/* A failing screen shows its error with a Reload button; the menu stays usable. */}
+          <AppErrorBoundary area="page" key={location.pathname}>
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
+          </AppErrorBoundary>
         </Box>
       </Box>
     </Box>

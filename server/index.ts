@@ -66,6 +66,8 @@ if (existsSync(path.join(dist, 'index.html'))) {
     index: 'index.html',
     setHeaders: (res, file) => res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-cache' : file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'),
   }));
+  // A missing screen file (an old build's name) is a 404, never the app page.
+  app.get('/assets/*', (_req, res) => res.status(404).type('text/plain').send('Not found. Reload the app to load the new version.'));
   app.get('*', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(dist, 'index.html'));
