@@ -552,7 +552,7 @@ export async function postChat(req: Request, res: Response) {
 export async function whatsappInbox(_req: Request, res: Response) {
   const logs = await prisma.callLog.findMany({
     where: { channel: 'whatsapp' }, orderBy: { createdAt: 'desc' }, take: 400,
-    select: { id: true, direction: true, kind: true, status: true, summary: true, createdAt: true, lead: { select: { id: true, name: true, status: true } } },
+    select: { id: true, direction: true, kind: true, status: true, summary: true, messageText: true, createdAt: true, lead: { select: { id: true, name: true, status: true } } },
   });
   const by = new Map<string, { lead: { id: string; name: string; status: string }; messages: typeof logs; inbound: number }>();
   for (const l of logs) {

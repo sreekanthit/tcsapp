@@ -22,3 +22,18 @@ An admin's own new order starts as Approved. Cancelled orders do not count anywh
 
 Each project has a plan of steps with planned dates and a weight. Planned progress is how much
 of the plan should be done by today; actual progress is the weight of steps marked Done.
+
+## Team chat
+
+Each site project (a confirmed client order) has one chat. Type @ to mention a team member.
+The Team chat page lists every project with its last message and unread count. The WhatsApp
+tab shows messages logged on leads by the WhatsApp number set in AI Calling Setup; replies
+are sent from the lead page so consent and test mode are checked.
+
+## Attendance
+
+Each person checks in once a day with a place (office, site, client visit, work from home)
+and an optional note, can add visits, and checks out. A full day is 9 hours; more shows as
+overtime, less as short time. The score is days present (including work from home) out of
+working days this month, with leave days left out. Admins can correct any day with the
+pencil. Times are India time.

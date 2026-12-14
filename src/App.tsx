@@ -38,6 +38,8 @@ const SiteProjectsPage = lazy(() => import('./pages/SiteProjectsPage'));
 const SiteProjectPage = lazy(() => import('./pages/SiteProjectPage'));
 const FinancePage = lazy(() => import('./pages/FinancePage'));
 const ProcurementPage = lazy(() => import('./pages/ProcurementPage'));
+const TeamChatPage = lazy(() => import('./pages/TeamChatPage'));
+const AttendancePage = lazy(() => import('./pages/AttendancePage'));
 
 export function PageLoader() {
   return (
@@ -106,6 +108,8 @@ export default function App() {
           <Route path="/site-projects/:id" element={<SiteProjectPage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/procurement" element={<ProcurementPage />} />
+          <Route path="/team-chat" element={<TeamChatPage />} />
+          <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/calling-settings" element={<RequireAuth admin><CallingSettingsPage /></RequireAuth>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

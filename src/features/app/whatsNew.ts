@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.11.0',
+    date: '14 Dec 2026',
+    title: 'Team chat with WhatsApp inbox, live attendance',
+    items: [
+      'Team chat (Operations menu): one chat per site project with @mentions and unread counts. The WhatsApp tab lists messages from leads; open the lead to reply.',
+      'Attendance: check in and out with your place (office, site, client visit, home), add visits, and see today\'s team at a glance with present, absent, on leave and work from home.',
+      'Admins can correct a person\'s day with the pencil. Full day is 9 hours; extra time shows as overtime.',
+    ],
+  },
+  {
     version: '1.10.0',
     date: '14 Dec 2026',
     title: 'Payments dashboard, site projects and procurement',

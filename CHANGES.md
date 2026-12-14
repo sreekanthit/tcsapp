@@ -1,3 +1,29 @@
+# What's new: Team chat with WhatsApp inbox, live attendance (14 Dec 2026)
+
+## How to update
+
+No new database step this time (the tables came in 1.10.0). Close the desktop app, then in
+the project folder:
+
+1. `git pull`
+2. `npm run build`, then open the app. The menu shows **Version 1.11.0**.
+
+If you skipped 1.10.0, also run `npm --prefix server install` and
+`npm --prefix server run db:deploy` before step 2.
+
+## What changed
+
+1. **Team chat** (Operations menu): a list of all site projects with the last message and
+   unread count, search and a stage filter. Each project has its own chat with @mentions.
+2. **WhatsApp tab** in Team chat: messages to and from leads (from the WhatsApp number set in
+   AI Calling Setup), newest first. To reply, open the lead and use its WhatsApp button, so
+   consent and test mode are checked.
+3. **Attendance** (Operations menu): My day card to check in with place and note, add visits
+   and check out. Today's team with Total, Present, Absent, On leave and Work from home,
+   filters, a score ring for each person (days present this month, leave days left out), last location,
+   check in and out times, visits and worked hours with overtime or short time. Admins correct
+   a day with the pencil. Updates every minute; pick any date.
+
 # What's new: Payments dashboard, site projects and procurement (14 Dec 2026)
 
 ## How to update
@@ -27,7 +53,7 @@ server window, then in the project folder:
 3. **Procurement**: Requests, Orders (cards for total, accepted, late and payment status;
    order state can be changed in the table), Deliveries, Inventory (items received from
    delivered orders) and Vendors. Order numbers look like TCS-PO-2026-0001.
-4. Coming next: Team chat page with a WhatsApp inbox, and live attendance.
+4. Team chat with a WhatsApp inbox, and live attendance, came in 1.11.0 (above).
 
 # Earlier: updates show at once, smaller What's new note (14 Dec 2026)
 

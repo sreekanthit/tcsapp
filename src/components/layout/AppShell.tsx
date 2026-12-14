@@ -31,6 +31,8 @@ import BillingIcon from '@mui/icons-material/ReceiptLongOutlined';
 import CallSetupIcon from '@mui/icons-material/SupportAgentOutlined';
 import SiteIcon from '@mui/icons-material/EngineeringOutlined';
 import FinanceIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
+import ChatIcon from '@mui/icons-material/ForumOutlined';
+import AttendanceIcon from '@mui/icons-material/BadgeOutlined';
 import ProcureIcon from '@mui/icons-material/LocalShippingOutlined';
 import { Logo } from './Logo';
 import NewIcon from '@mui/icons-material/AutoAwesomeOutlined';
@@ -81,9 +83,11 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
   {
     title: 'Operations',
     items: [
-      { to: '/finance', label: 'Payments', icon: <FinanceIcon />, badge: 'New' },
+      { to: '/finance', label: 'Payments', icon: <FinanceIcon /> },
       { to: '/site-projects', label: 'Site Projects', icon: <SiteIcon /> },
       { to: '/procurement', label: 'Procurement', icon: <ProcureIcon /> },
+      { to: '/team-chat', label: 'Team Chat', icon: <ChatIcon />, badge: 'New' },
+      { to: '/attendance', label: 'Attendance', icon: <AttendanceIcon />, badge: 'New' },
     ],
   },
   {

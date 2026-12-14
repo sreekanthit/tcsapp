@@ -79,7 +79,7 @@ export interface ChatThread { id: string; number: string; title: string; stage: 
 export interface ChatMessage { id: string; orderId: string; userId: string | null; userName: string; body: string; mentions: string[]; createdAt: string }
 export interface WhatsAppThread {
   lead: { id: string; name: string; status: string }; inbound: number; count: number;
-  messages: { id: string; direction: string; kind: string | null; status: string; summary: string | null; createdAt: string }[];
+  messages: { id: string; direction: string; kind: string | null; status: string; summary: string | null; messageText: string | null; createdAt: string }[];
 }
 
 export interface AttendanceRecord {
