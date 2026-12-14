@@ -55,18 +55,6 @@ interface NavItem {
 const GROUPS: { title?: string; items: NavItem[] }[] = [
   { items: [{ to: '/', label: 'Dashboard', icon: <HomeIcon /> }] },
   {
-    title: 'Design',
-    items: [
-      { to: '/plans', label: 'Floor Plans', icon: <PlanIcon />, badge: 'New' },
-      { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
-      { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },
-      { to: '/modules/tv-unit', label: 'TV Unit', icon: <TvIcon /> },
-      { to: '/modules/pooja-unit', label: 'Puja Unit', icon: <TempleIcon /> },
-      { to: '/modules/crockery', label: 'Crockery Unit', icon: <CrockeryIcon /> },
-      { to: '/modules/utility', label: 'Utility', icon: <UtilityIcon /> },
-    ],
-  },
-  {
     title: 'Sales',
     items: [
       { to: '/customers', label: 'Customers', icon: <PeopleIcon /> },
@@ -77,6 +65,18 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
       { to: '/house', label: 'Full House Quote', icon: <HouseIcon /> },
       { to: '/quotations', label: 'Quotations', icon: <QuoteIcon /> },
       { to: '/billing', label: 'Billing & Invoices', icon: <BillingIcon /> },
+    ],
+  },
+  {
+    title: 'Design',
+    items: [
+      { to: '/plans', label: 'Floor Plans', icon: <PlanIcon />, badge: 'New' },
+      { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
+      { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },
+      { to: '/modules/tv-unit', label: 'TV Unit', icon: <TvIcon /> },
+      { to: '/modules/pooja-unit', label: 'Puja Unit', icon: <TempleIcon /> },
+      { to: '/modules/crockery', label: 'Crockery Unit', icon: <CrockeryIcon /> },
+      { to: '/modules/utility', label: 'Utility', icon: <UtilityIcon /> },
     ],
   },
   {

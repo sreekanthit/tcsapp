@@ -239,12 +239,12 @@ export default function DashboardPage() {
 type Area = 'insight' | 'payments' | 'projects' | 'procurement' | 'attendance' | 'communication' | 'studio';
 const AREAS: { id: Area; label: string; title: string; sub: string; icon: ReactNode }[] = [
   { id: 'insight', label: 'Sales', title: 'Sales and leads', sub: 'Leads, sales owners and monthly goals.', icon: <SalesIcon /> },
+  { id: 'studio', label: 'Design studio', title: 'Design studio', sub: 'Start a design, quotations and recent projects.', icon: <StudioIcon /> },
   { id: 'payments', label: 'Payments', title: 'Payments', sub: 'Money in from clients and money out to vendors.', icon: <PayIcon /> },
   { id: 'projects', label: 'Site projects', title: 'Site projects', sub: 'Progress of every confirmed order.', icon: <SiteIcon /> },
   { id: 'procurement', label: 'Procurement', title: 'Procurement', sub: 'Purchase requests, orders and deliveries.', icon: <CartIcon /> },
   { id: 'attendance', label: 'Attendance', title: 'Attendance', sub: "Today's team at a glance.", icon: <BadgeIcon /> },
   { id: 'communication', label: 'Communication', title: 'Communication', sub: 'Team chat and WhatsApp from leads.', icon: <ChatIcon /> },
-  { id: 'studio', label: 'Design studio', title: 'Design studio', sub: 'Start a design, quotations and recent projects.', icon: <StudioIcon /> },
 ];
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {

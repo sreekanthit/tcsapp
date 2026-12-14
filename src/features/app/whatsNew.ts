@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.12.2',
+    date: '14 Dec 2026',
+    title: 'Sales first in the menu',
+    items: [
+      'The side menu now shows Sales first, right after Dashboard, then Design, Operations and Setup.',
+      'On the Dashboard, the tabs start with Sales, then Design studio.',
+    ],
+  },
+  {
     version: '1.12.1',
     date: '14 Dec 2026',
     title: 'No more blank screens',

@@ -1,4 +1,22 @@
-# What's new: no more blank screens (1.12.1, 14 Dec 2026)
+# What's new: Sales first in the menu (1.12.2, 14 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm run build`, then open the app.
+
+No database step, and no new installer needed if you already installed 1.12.1's
+`The Cubik Spaces Designer Setup 1.1.0.exe`.
+
+## What changed
+
+1. **Side menu order:** Dashboard, then **Sales** (Customers, Leads & Follow-ups, Calls,
+   Offers, My Projects, Full House Quote, Quotations, Billing), then **Design** (Floor Plans,
+   Kitchen, Wardrobe, TV, Puja, Crockery, Utility), then Operations and Setup.
+2. **Dashboard tabs:** Sales, Design studio, Payments, Site projects, Procurement, Attendance,
+   Communication.
+
+# Earlier: no more blank screens (1.12.1, 14 Dec 2026)
 
 ## How to update
 
