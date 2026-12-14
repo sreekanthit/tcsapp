@@ -27,6 +27,7 @@ import UtilityIcon from '@mui/icons-material/LocalLaundryServiceOutlined';
 import LeadsIcon from '@mui/icons-material/PhoneInTalkOutlined';
 import CallsIcon from '@mui/icons-material/InsightsOutlined';
 import OffersIcon from '@mui/icons-material/LocalOfferOutlined';
+import BillingIcon from '@mui/icons-material/ReceiptLongOutlined';
 import CallSetupIcon from '@mui/icons-material/SupportAgentOutlined';
 import { Logo } from './Logo';
 import NewIcon from '@mui/icons-material/AutoAwesomeOutlined';
@@ -71,6 +72,7 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
       { to: '/projects', label: 'My Projects', icon: <FolderIcon /> },
       { to: '/house', label: 'Full House Quote', icon: <HouseIcon /> },
       { to: '/quotations', label: 'Quotations', icon: <QuoteIcon /> },
+      { to: '/billing', label: 'Billing & Invoices', icon: <BillingIcon /> },
     ],
   },
   {

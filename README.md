@@ -145,6 +145,12 @@ Customers → phone icon opens the Follow-up window (AI call, WhatsApp or email 
 update). Leads & Follow-ups, Calls Dashboard, Offers and AI Calling Setup are in the sidebar. It runs in test mode
 until you add the accounts listed in [docs/AI-CALLING.md](docs/AI-CALLING.md).
 
+### Billing & Invoices
+
+Sales → Billing & Invoices: payment schedule per order, an invoice for every payment
+(amount, date, pending balance) sent by WhatsApp or email, payment reminders, and a client
+agreement draft. See [docs/BILLING.md](docs/BILLING.md).
+
 ## 6. 3D models: parametric now, Blender GLB later
 
 There are no Blender files yet, so the wardrobe is **built in code from your sizes**

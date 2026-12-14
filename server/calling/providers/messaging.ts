@@ -13,13 +13,16 @@
  *   WHATSAPP_UPDATE_TEMPLATE (utility)       "Hi {{1}}, an update from The Cubik Spaces: {{2}}
  *                                             Reply STOP to stop messages."   (call summaries, site updates)
  *   WHATSAPP_OFFER_TEMPLATE (marketing)      "Hi {{1}}, {{2}} – The Cubik Spaces. Reply STOP to stop offers."
+ *   WHATSAPP_BILLING_TEMPLATE (utility)      "Hi {{1}}, from The Cubik Spaces about your interiors payment: {{2}}"
+ *                                             (payment reminders, invoices/receipts, agreement drafts;
+ *                                             falls back to WHATSAPP_UPDATE_TEMPLATE when not set)
  *
  * In test mode nothing is sent; the message is only saved on the lead's history.
  */
 import { callingEnv } from '../env.js';
 import type { Lang } from '../prompts.js';
 
-export type MessageKind = 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer';
+export type MessageKind = 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer' | 'payment_reminder' | 'payment_receipt' | 'agreement';
 export type MessageChannel = 'whatsapp' | 'email';
 
 /** Kinds that are promotional (need offers consent and the marketing template). */
@@ -48,6 +51,27 @@ export function messageText(kind: MessageKind, lang: Lang, name: string, detail:
       : { en: `Hi ${n}, an update from The Cubik Spaces on your site:`, te: `నమస్కారం ${n} గారు, మీ సైట్ గురించి The Cubik Spaces నుండి అప్‌డేట్:`, hi: `नमस्ते ${n} जी, आपकी साइट के बारे में The Cubik Spaces से अपडेट:` }[lang];
     return `${head} ${detail} ${stop}`;
   }
+  if (kind === 'payment_reminder') {
+    return {
+      en: `Hi ${n}, a payment reminder from The Cubik Spaces: ${detail} ${stop}`,
+      te: `నమస్కారం ${n} గారు, The Cubik Spaces నుండి పేమెంట్ రిమైండర్: ${detail} ${stop}`,
+      hi: `नमस्ते ${n} जी, The Cubik Spaces की ओर से भुगतान रिमाइंडर: ${detail} ${stop}`,
+    }[lang];
+  }
+  if (kind === 'payment_receipt') {
+    return {
+      en: `Hi ${n}, thank you for your payment to The Cubik Spaces. ${detail} ${stop}`,
+      te: `నమస్కారం ${n} గారు, The Cubik Spaces కి పేమెంట్ చేసినందుకు ధన్యవాదాలు. ${detail} ${stop}`,
+      hi: `नमस्ते ${n} जी, The Cubik Spaces को भुगतान करने के लिए धन्यवाद। ${detail} ${stop}`,
+    }[lang];
+  }
+  if (kind === 'agreement') {
+    return {
+      en: `Hi ${n}, the draft agreement for your interiors work with The Cubik Spaces is ready for you to review. ${detail} ${stop}`,
+      te: `నమస్కారం ${n} గారు, The Cubik Spaces తో మీ ఇంటీరియర్స్ పని కోసం అగ్రిమెంట్ డ్రాఫ్ట్ మీరు చూడటానికి సిద్ధంగా ఉంది. ${detail} ${stop}`,
+      hi: `नमस्ते ${n} जी, The Cubik Spaces के साथ आपके इंटीरियर काम का एग्रीमेंट ड्राफ्ट आपके देखने के लिए तैयार है। ${detail} ${stop}`,
+    }[lang];
+  }
   if (kind === 'offer') {
     return {
       en: `Hi ${n}, ${detail} – The Cubik Spaces. ${stop}`,
@@ -70,6 +94,9 @@ export function emailSubject(kind: MessageKind, lang: Lang, title?: string) {
     call_summary: { en: 'Summary of our call – The Cubik Spaces', te: 'మన కాల్ సారాంశం – The Cubik Spaces', hi: 'हमारी कॉल का सारांश – The Cubik Spaces' },
     site_update: { en: 'Site update – The Cubik Spaces', te: 'సైట్ అప్‌డేట్ – The Cubik Spaces', hi: 'साइट अपडेट – The Cubik Spaces' },
     offer: { en: `${title || 'An offer'} – The Cubik Spaces`, te: `${title || 'ఆఫర్'} – The Cubik Spaces`, hi: `${title || 'ऑफ़र'} – The Cubik Spaces` },
+    payment_reminder: { en: `Payment reminder${title ? ` – ${title}` : ''} – The Cubik Spaces`, te: `పేమెంట్ రిమైండర్${title ? ` – ${title}` : ''} – The Cubik Spaces`, hi: `भुगतान रिमाइंडर${title ? ` – ${title}` : ''} – The Cubik Spaces` },
+    payment_receipt: { en: `Invoice ${title ?? ''} – payment received – The Cubik Spaces`, te: `ఇన్‌వాయిస్ ${title ?? ''} – పేమెంట్ అందింది – The Cubik Spaces`, hi: `इनवॉइस ${title ?? ''} – भुगतान प्राप्त – The Cubik Spaces` },
+    agreement: { en: `Draft agreement ${title ?? ''} for your review – The Cubik Spaces`, te: `మీ రివ్యూ కోసం అగ్రిమెంట్ డ్రాఫ్ట్ ${title ?? ''} – The Cubik Spaces`, hi: `आपकी समीक्षा के लिए एग्रीमेंट ड्राफ्ट ${title ?? ''} – The Cubik Spaces` },
   } as const;
   return t[kind][lang];
 }
@@ -113,5 +140,6 @@ export function whatsappTemplateFor(kind: MessageKind) {
   if (kind === 'offer') return w.offerTemplate;
   if (kind === 'appointment') return w.appointmentTemplate || w.updateTemplate || w.followUpTemplate;
   if (kind === 'call_summary' || kind === 'site_update') return w.updateTemplate;
+  if (kind === 'payment_reminder' || kind === 'payment_receipt' || kind === 'agreement') return w.billingTemplate || w.updateTemplate;
   return w.followUpTemplate;
 }

@@ -33,6 +33,7 @@ const LeadsPage = lazy(() => import('./pages/LeadsPage'));
 const CallsDashboardPage = lazy(() => import('./pages/CallsDashboardPage'));
 const CallingSettingsPage = lazy(() => import('./pages/CallingSettingsPage'));
 const OffersPage = lazy(() => import('./pages/OffersPage'));
+const BillingPage = lazy(() => import('./pages/BillingPage'));
 
 export function PageLoader() {
   return (
@@ -96,6 +97,7 @@ export default function App() {
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/calls" element={<CallsDashboardPage />} />
           <Route path="/offers" element={<OffersPage />} />
+          <Route path="/billing" element={<BillingPage />} />
           <Route path="/calling-settings" element={<RequireAuth admin><CallingSettingsPage /></RequireAuth>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

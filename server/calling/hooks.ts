@@ -10,6 +10,8 @@
  *  POST /api/hooks/exotel/status?secret=…  Exotel call status (answered, missed, recording)
  *  GET  /api/hooks/exotel/route?secret=…   Exotel Passthru after the AI: 200 = connect to sales, 302 = hang up
  *  GET  /api/hooks/unsubscribe?l=…&t=…      unsubscribe link in emails (signed per lead)
+ *  GET  /api/hooks/invoice/:id?t=…          printable invoice of a payment (signed link)
+ *  GET  /api/hooks/agreement/:id?t=…        printable agreement (signed link)
  */
 import crypto from 'node:crypto';
 import express, { Router, type Request, type Response } from 'express';
@@ -21,6 +23,9 @@ import { normalizePhone, getSettings } from './util.js';
 import { scoreLead } from './scoring.js';
 import { handleExotelStatus } from './dialer.js';
 import { unsubscribeToken } from './messages.js';
+import { docToken } from './billing.js';
+import { agreementHtml, invoiceHtml } from './billingDocs.js';
+import { getActivePricing } from '../controllers/pricingController.js';
 
 type RawReq = Request & { rawBody?: Buffer };
 
@@ -233,5 +238,37 @@ hooks.get(
       await prisma.callLog.create({ data: { leadId: id, direction: 'inbound', channel: 'email', mode: 'live', provider: 'link', status: 'completed', outcome: 'opted_out', messageText: 'Unsubscribed from emails and offers', triggeredBy: 'inbound', startedAt: new Date(), endedAt: new Date() } });
     }
     res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>The Cubik Spaces</h2><p>${lead ? 'You will not get more emails or offers from us.' : 'This link is not valid.'}</p></body>`);
+  }),
+);
+
+/* ---------------- Invoices and agreements (signed links) ---------------- */
+
+function goodDocToken(kind: 'invoice' | 'agreement', id: string, t: unknown) {
+  const want = docToken(kind, id);
+  return typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want));
+}
+const notValid = (res: Response) => res.status(404).type('html').send('<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>The Cubik Spaces</h2><p>This link is not valid.</p></body>');
+
+hooks.get(
+  '/invoice/:id',
+  h(async (req, res) => {
+    const id = String(req.params.id ?? '');
+    if (!goodDocToken('invoice', id, req.query.t)) return notValid(res);
+    const payment = await prisma.payment.findUnique({ where: { id }, include: { order: { include: { customer: true, instalments: true, quotation: true } } } });
+    if (!payment) return notValid(res);
+    const { rules } = await getActivePricing();
+    res.set('Cache-Control', 'private, no-store').type('html').send(invoiceHtml({ company: rules.company, order: payment.order, payment }));
+  }),
+);
+
+hooks.get(
+  '/agreement/:id',
+  h(async (req, res) => {
+    const id = String(req.params.id ?? '');
+    if (!goodDocToken('agreement', id, req.query.t)) return notValid(res);
+    const agreement = await prisma.agreement.findUnique({ where: { id }, include: { order: { include: { customer: true } } } });
+    if (!agreement || agreement.status === 'cancelled') return notValid(res);
+    const { rules } = await getActivePricing();
+    res.set('Cache-Control', 'private, no-store').type('html').send(agreementHtml({ company: rules.company, order: agreement.order, agreement }));
   }),
 );

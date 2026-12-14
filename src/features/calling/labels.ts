@@ -36,6 +36,7 @@ export const fmtDuration = (s?: number | null) => (s == null ? '—' : s < 60 ? 
 
 export const KIND_LABEL: Record<string, string> = {
   follow_up: 'Follow-up message', appointment: 'Consultation confirmation', call_summary: 'Call summary', site_update: 'Site update', offer: 'Offer',
+  payment_reminder: 'Payment reminder', payment_receipt: 'Invoice (payment received)', agreement: 'Agreement draft',
 };
 
 export const CHANNEL_LABEL: Record<string, string> = { voice: 'Call', whatsapp: 'WhatsApp', sms: 'SMS', email: 'Email' };

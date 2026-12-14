@@ -1,4 +1,30 @@
-# What's new: easier lights, simpler options, easy wardrobe moving, round 8 (14 Dec 2026)
+# What's new: Billing & Invoices – payment reminders, invoices, client agreement (14 Dec 2026)
+
+## How to update
+
+`npm --prefix server run db:deploy` adds four tables (billing orders, payment steps,
+payments, agreements) and four reminder settings. No new packages. Optional: add
+`WHATSAPP_BILLING_TEMPLATE` to `server/.env` (see `server/.env.example`). Full guide:
+`docs/BILLING.md`.
+
+## What changed
+
+1. **Billing & Invoices page (Sales menu):** every client order with total, received,
+   pending and the next payment; totals and overdue amount on top.
+2. **Payment schedule per order:** filled from the quotation with 50 / 40 / 10, editable
+   steps, amounts and due dates.
+3. **Invoice raised automatically for every payment:** amount received, date, total,
+   received to date and pending balance (e.g. ₹15 L total, ₹5 L paid → ₹10 L pending), sent
+   to the client on WhatsApp and/or email in English, Telugu or Hindi; open or print it
+   as PDF.
+4. **Payment reminders** before the due date and while overdue, automatic (when test mode
+   is off) or with one click; settings on AI Calling Setup.
+5. **Client agreement draft** made from the order, quotation and knowledge base; edit it,
+   share it with the client to read, and mark it signed once you both sign it.
+
+Test mode keeps every message unsent, as before.
+
+# Earlier: easier lights, simpler options, easy wardrobe moving, round 8 (14 Dec 2026)
 
 ## How to update
 

@@ -361,6 +361,10 @@ const settingsSchema = z.object({
   knowledgeBase: z.record(z.unknown()),
   sendCallSummary: z.boolean(),
   offerMinGapDays: z.number().int().min(1).max(90),
+  autoBillReminders: z.boolean(),
+  billReminderDaysBefore: z.number().int().min(0).max(30),
+  billOverdueEveryDays: z.number().int().min(1).max(30),
+  billMaxOverdueReminders: z.number().int().min(0).max(10),
 }).partial();
 
 export async function getCallingSettings(_req: Request, res: Response) {

@@ -109,6 +109,16 @@ export default function CallingSettingsPage() {
             <Typography variant="caption" color="text.secondary">Site updates are sent from the Follow up button on a customer. Offers are on the Offers page. Every message tells the customer how to stop.</Typography>
           </Card>
           <Card sx={{ p: 2, mb: 2 }}>
+            <Typography variant="subtitle1" fontWeight={600} gutterBottom>Payment reminders</Typography>
+            <FormControlLabel control={<Switch checked={s.autoBillReminders} onChange={(e) => set('autoBillReminders', e.target.checked)} />} label="Send payment reminders to clients by themselves (WhatsApp and email, in calling hours, only when test mode is off)" />
+            <Grid container spacing={1.5} sx={{ mt: 0 }}>
+              {num('billReminderDaysBefore', 'Remind this many days before the due date', '0 = no reminder before')}
+              {num('billOverdueEveryDays', 'When overdue, remind every (days)')}
+              {num('billMaxOverdueReminders', 'Most overdue reminders per payment')}
+            </Grid>
+            <Typography variant="caption" color="text.secondary">Orders, invoices and agreements are on the Billing & Invoices page. Each order can also turn reminders off.</Typography>
+          </Card>
+          <Card sx={{ p: 2, mb: 2 }}>
             <Typography variant="subtitle1" fontWeight={600} gutterBottom>Consultation slots</Typography>
             <Grid container spacing={1.5}>
               {num('appointmentStartHour', 'From (hour)')}
@@ -145,6 +155,7 @@ export default function CallingSettingsPage() {
             {ready(p.messaging.ready, 'WhatsApp messages', 'WHATSAPP_* values, approved templates, MESSAGING_PROVIDER=whatsapp')}
             {ready(p.messaging.updates, 'WhatsApp call summaries and site updates', 'WHATSAPP_UPDATE_TEMPLATE (utility template)')}
             {ready(p.messaging.offers, 'WhatsApp offers', 'WHATSAPP_OFFER_TEMPLATE (marketing template)')}
+            {ready(!!p.messaging.billing, 'WhatsApp invoices and payment reminders', 'WHATSAPP_BILLING_TEMPLATE (utility template), or the update template')}
             {ready(p.email.ready, `Email (${p.email.provider})`, 'EMAIL_PROVIDER=resend or sendgrid, EMAIL_API_KEY, EMAIL_FROM')}
             {ready(p.metaLeads.ready, 'Facebook / Instagram lead ads', 'META_VERIFY_TOKEN and META_PAGE_ACCESS_TOKEN')}
             <Divider sx={{ my: 1 }} />

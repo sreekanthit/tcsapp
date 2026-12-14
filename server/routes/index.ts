@@ -27,7 +27,17 @@
  *  GET/PUT /calling/settings          AI calling setup (changes: admin)
  *  GET/POST /leads/:id/site-updates   site updates; saving one messages the client (WhatsApp / email)
  *  /offers, /offers/:id/preview, /offers/:id/send (send: admin)   offers to leads who agreed to them
- *  Webhooks without sign-in live under /api/hooks (calling/hooks.ts).
+ *
+ *  Billing (see docs/BILLING.md):
+ *  GET/POST /billing/orders, GET/PATCH/DELETE (admin) /billing/orders/:id   orders with a payment schedule
+ *  PATCH /billing/orders/:id/consent    client agreed to payment messages on WhatsApp / email
+ *  POST /billing/orders/:id/payments    record a payment → invoice (optionally sent by WhatsApp / email)
+ *  POST /billing/payments/:id/send, DELETE /billing/payments/:id (admin, latest only)
+ *  GET /billing/reminders, POST /billing/reminders/send, POST /billing/instalments/:id/remind
+ *  POST /billing/orders/:id/agreement, PATCH /billing/agreements/:id,
+ *  POST /billing/agreements/:id/share | /signed | /cancel
+ *  Webhooks without sign-in live under /api/hooks (calling/hooks.ts), including the
+ *  signed invoice and agreement pages.
  */
 import { Router } from 'express';
 import multer from 'multer';
@@ -36,6 +46,7 @@ import { loginRateLimit, requireAdmin, requireAuth } from '../middleware/auth.js
 import * as auth from '../controllers/authController.js';
 import * as calling from '../controllers/callingController.js';
 import * as offers from '../controllers/offersController.js';
+import * as billing from '../controllers/billingController.js';
 import * as customers from '../controllers/customersController.js';
 import * as floorPlans from '../controllers/floorPlansController.js';
 import * as materials from '../controllers/materialsController.js';
@@ -127,3 +138,22 @@ api.put('/offers/:id', h(offers.updateOffer));
 api.delete('/offers/:id', requireAdmin, h(offers.removeOffer));
 api.post('/offers/:id/preview', h(offers.previewOffer));
 api.post('/offers/:id/send', requireAdmin, h(offers.sendOffer));
+
+// Billing: orders, payment schedule, invoices, payment reminders, client agreement
+api.get('/billing/orders', h(billing.listOrders));
+api.post('/billing/orders', h(billing.createOrder));
+api.get('/billing/orders/:id', h(billing.getOrder));
+api.patch('/billing/orders/:id', h(billing.updateOrder));
+api.delete('/billing/orders/:id', requireAdmin, h(billing.removeOrder));
+api.patch('/billing/orders/:id/consent', h(billing.updateClientConsent));
+api.post('/billing/orders/:id/payments', h(billing.recordPayment));
+api.post('/billing/payments/:id/send', h(billing.resendInvoice));
+api.delete('/billing/payments/:id', requireAdmin, h(billing.removePayment));
+api.get('/billing/reminders', h(billing.listDueReminders));
+api.post('/billing/reminders/send', h(billing.sendDueReminders));
+api.post('/billing/instalments/:id/remind', h(billing.remindNow));
+api.post('/billing/orders/:id/agreement', h(billing.createAgreement));
+api.patch('/billing/agreements/:id', h(billing.updateAgreement));
+api.post('/billing/agreements/:id/share', h(billing.shareAgreement));
+api.post('/billing/agreements/:id/signed', h(billing.markAgreementSigned));
+api.post('/billing/agreements/:id/cancel', h(billing.cancelAgreement));

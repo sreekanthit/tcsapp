@@ -75,6 +75,7 @@ model Customer {
   projects   Project[]
   quotations Quotation[]
   floorPlan  FloorPlan?
+  orders     BillingOrder[]
 
   @@index([phone])
   @@map("customers")
@@ -346,6 +347,7 @@ model Quotation {
   createdBy     User?           @relation("QuotationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   approvedById  String?
   approvedBy    User?           @relation("QuotationApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  orders        BillingOrder[]
 
   @@index([projectId])
   @@index([customerId])
@@ -545,6 +547,10 @@ model CallingSettings {
   knowledgeBase         Json     @default("{}")
   /// After a call, send the customer a short summary (WhatsApp, or email if no WhatsApp consent)
   sendCallSummary       Boolean  @default(true)
+  autoBillReminders       Boolean @default(true) // payment reminders go by themselves (only when live)
+  billReminderDaysBefore  Int     @default(3) // one reminder this many days before a payment is due
+  billOverdueEveryDays    Int     @default(3) // then every N days while it is overdue
+  billMaxOverdueReminders Int     @default(3) // at most this many overdue reminders per payment
   /// At most one offer per lead in this many days
   offerMinGapDays       Int      @default(7)
   updatedAt             DateTime @updatedAt
@@ -592,4 +598,101 @@ model SiteUpdate {
 
   @@index([leadId])
   @@map("site_updates")
+}
+
+// ---------------------------------------------------------------------
+// Billing: orders, payment schedule, payments (each with its invoice),
+// payment reminders and the client agreement
+// ---------------------------------------------------------------------
+
+/// A confirmed job for a customer: contract value, payment schedule, payments and agreement.
+model BillingOrder {
+  id          String    @id @default(cuid())
+  number      String    @unique // TCS-ORD-2026-0001
+  title       String // e.g. "3BHK interiors, Kokapet"
+  total       Decimal   @db.Decimal(12, 2) // contract value including GST
+  gstIncluded Boolean   @default(true)
+  status      String    @default("active") // active | completed | cancelled
+  startDate   DateTime?
+  siteAddress String?
+  notes       String    @default("")
+  remindersOn Boolean   @default(true)
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  customerId  String
+  customer    Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quotationId String?
+  quotation   Quotation? @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+
+  instalments PaymentInstalment[]
+  payments    Payment[]
+  agreements  Agreement[]
+
+  @@index([customerId])
+  @@map("billing_orders")
+}
+
+/// One step of the payment schedule ("Advance 50%", "Before dispatch 40%"...).
+model PaymentInstalment {
+  id               String    @id @default(cuid())
+  position         Int
+  label            String
+  amount           Decimal   @db.Decimal(12, 2)
+  dueDate          DateTime? // India date at midnight UTC
+  beforeReminderAt DateTime? // the "due soon" reminder
+  overdueReminders Int       @default(0)
+  lastReminderAt   DateTime?
+  createdAt        DateTime  @default(now())
+
+  orderId String
+  order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payment_instalments")
+}
+
+/// Money received. Each payment gets its own invoice number and a snapshot of
+/// the totals at that moment (received so far, pending balance).
+model Payment {
+  id             String   @id @default(cuid())
+  invoiceNumber  String   @unique // TCS-INV-2026-0001
+  amount         Decimal  @db.Decimal(12, 2)
+  receivedAt     DateTime // India date at midnight UTC
+  method         String // upi | bank | cash | cheque | card | other
+  reference      String?
+  note           String   @default("")
+  receivedToDate Decimal  @db.Decimal(12, 2)
+  balanceAfter   Decimal  @db.Decimal(12, 2)
+  messages       Json? // [{ channel, status, reason?, at }]
+  createdBy      String?
+  createdAt      DateTime @default(now())
+
+  orderId String
+  order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+/// The client agreement: a draft built from the order and quotation that the
+/// team edits, shares with the client to review, and both sign themselves.
+model Agreement {
+  id         String    @id @default(cuid())
+  number     String    @unique // TCS-AGR-2026-0001
+  status     String    @default("draft") // draft | shared | signed | cancelled
+  sections   Json // [{ title, body }]
+  sharedAt   DateTime?
+  signedAt   DateTime?
+  signedNote String?
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  orderId String
+  order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("agreements")
 }

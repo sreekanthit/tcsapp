@@ -114,7 +114,7 @@ export interface Providers {
   llm: { provider: string; ready: boolean; model: string };
   speech: { provider: string; ready: boolean };
   telephony: { provider: string; ready: boolean };
-  messaging: { provider: string; ready: boolean; updates: boolean; offers: boolean };
+  messaging: { provider: string; ready: boolean; updates: boolean; offers: boolean; billing?: boolean };
   email: { provider: string; ready: boolean };
   metaLeads: { ready: boolean };
   publicUrl: string;
@@ -173,6 +173,11 @@ export interface CallingSettings {
   salesTeam: { name: string; phone: string }[];
   sendCallSummary: boolean;
   offerMinGapDays: number;
+  /** Payment reminders to clients (Billing page). */
+  autoBillReminders: boolean;
+  billReminderDaysBefore: number;
+  billOverdueEveryDays: number;
+  billMaxOverdueReminders: number;
   knowledgeBase: KnowledgeBase;
 }
 

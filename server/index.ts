@@ -17,6 +17,7 @@ import { api } from './routes/index.js';
 import { hooks } from './calling/hooks.js';
 import { attachExotelStream } from './calling/exotelStream.js';
 import { startFollowUpEngine } from './calling/followUp.js';
+import { startBillingReminders } from './calling/billing.js';
 import { startLiveCall } from './calling/dialer.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
@@ -73,3 +74,5 @@ const server = app.listen(config.port, () => {
 // AI calling: live call audio from Exotel, and automatic follow-ups (only act when test mode is off).
 attachExotelStream(server);
 startFollowUpEngine((lead, by) => startLiveCall(lead, by));
+// Payment reminders to clients (only act when test mode is off).
+startBillingReminders();

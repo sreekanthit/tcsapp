@@ -55,6 +55,8 @@ export const callingEnv = {
     updateTemplate: s('WHATSAPP_UPDATE_TEMPLATE'),
     /** MARKETING template for offers: "Hi {{1}}, {{2}} … Reply STOP to stop offers." */
     offerTemplate: s('WHATSAPP_OFFER_TEMPLATE'),
+    /** Utility template for payment reminders, invoices and agreement drafts (falls back to the update template). */
+    billingTemplate: s('WHATSAPP_BILLING_TEMPLATE'),
     /** Token you choose; Meta sends it back when you register the webhook. */
     verifyToken: s('WHATSAPP_VERIFY_TOKEN'),
   },
@@ -82,7 +84,7 @@ export function providerStatus() {
     llm: { provider: e.llmProvider, ready: llmReady, model: e.llmProvider === 'openai' ? e.openai.model : e.llmProvider === 'gemini' ? e.gemini.model : 'built-in script' },
     speech: { provider: e.sarvam.apiKey ? 'sarvam' : 'none', ready: !!e.sarvam.apiKey },
     telephony: { provider: e.telephony, ready: exotelReady },
-    messaging: { provider: e.messaging, ready: whatsappReady, updates: whatsappReady && !!e.whatsapp.updateTemplate, offers: whatsappReady && !!e.whatsapp.offerTemplate },
+    messaging: { provider: e.messaging, ready: whatsappReady, updates: whatsappReady && !!e.whatsapp.updateTemplate, offers: whatsappReady && !!e.whatsapp.offerTemplate, billing: whatsappReady && !!(e.whatsapp.billingTemplate || e.whatsapp.updateTemplate) },
     email: { provider: e.email.provider, ready: e.email.provider !== 'simulator' && !!(e.email.apiKey && e.email.from) },
     metaLeads: { ready: !!(e.meta.verifyToken && e.meta.pageAccessToken) },
     publicUrl: e.publicUrl,

@@ -13,7 +13,7 @@ export class CallingError extends Error {
 
 export const needsServerMessage = 'AI calling needs the server. Start the backend (see docs/AI-CALLING.md); it does not run in the offline demo.';
 
-async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (getMode() !== 'server') throw new CallingError(needsServerMessage);
   let token: string | null = null;
   try {
