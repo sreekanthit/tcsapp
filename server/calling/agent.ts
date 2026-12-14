@@ -184,7 +184,7 @@ function nextStep(s: AgentState, settings: Settings): Step {
 
 function topicAnswer(topic: P.Topic, lang: Lang, kb: KnowledgeBase): { text: string; known: boolean } {
   const price = kb.startingPricePerSqft.toLocaleString('en-IN');
-  if (topic === 'price') return { text: say('priceAnswer', lang, { price }), known: true };
+  if (topic === 'price') return { text: kb.priceApproved ? say('priceAnswer', lang, { price }) : say('priceAnswerNoPrice', lang), known: true };
   if (topic === 'ai') {
     const t = { en: 'Yes, I am an AI assistant of The Cubik Spaces. I can also connect you to our team whenever you like.', te: 'అవును, నేను The Cubik Spaces AI అసిస్టెంట్‌ని. మీకు కావాలంటే ఎప్పుడైనా మా టీమ్‌కి కనెక్ట్ చేస్తాను.', hi: 'जी हाँ, मैं The Cubik Spaces की AI असिस्टेंट हूँ। आप चाहें तो कभी भी आपको हमारी टीम से जोड़ सकती हूँ।' }[lang];
     return { text: t, known: true };
@@ -208,7 +208,8 @@ async function ask(s: AgentState, ctx: AgentContext, prefix = ''): Promise<TurnR
     s.pitched = true;
     const ply = ctx.kb.plywood.trim().replace(/\.$/, '');
     const plywood = ply ? say('plywood', lang, { ply: lang === 'en' ? `${ply}.` : ply }) : '';
-    return { reply: prefix + say('pitch', lang, { price: ctx.kb.startingPricePerSqft.toLocaleString('en-IN'), plywood }), language: lang, action: 'continue', events };
+    const pitch = ctx.kb.priceApproved ? say('pitch', lang, { price: ctx.kb.startingPricePerSqft.toLocaleString('en-IN'), plywood }) : say('pitchNoPrice', lang, { plywood });
+    return { reply: prefix + pitch, language: lang, action: 'continue', events };
   }
   if (step === 'slots') {
     // Ask for a few so the first two offers can be on different days.

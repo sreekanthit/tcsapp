@@ -90,6 +90,7 @@ export default function CallingSettingsPage() {
               {num('callStartHour', 'Calls from (hour)', '9 or later')}
               {num('callEndHour', 'Calls until (hour)', '21 or earlier')}
               {num('maxCallsPerLeadPerDay', 'Max calls per lead per day')}
+              {num('maxConcurrentCalls', 'AI calls at the same time', 'All leads together')}
               {num('maxUnansweredCalls', 'Stop after unanswered calls')}
               {num('retryAfterHours', 'Retry unanswered after (hours)')}
               {num('warmFollowUpDays', 'Warm lead: call after (days)')}
@@ -131,6 +132,16 @@ export default function CallingSettingsPage() {
           <Card sx={{ p: 2, mb: 2 }}>
             <Typography variant="subtitle1" fontWeight={600}>Knowledge base</Typography>
             <Typography variant="body2" color="text.secondary" gutterBottom>The AI only says what is written here. Anything empty, it does not guess: it says "Let me connect you with our interior consultant for accurate information."</Typography>
+            <FormControlLabel
+              sx={{ mb: 1 }}
+              control={<Switch checked={!!s.knowledgeBase.priceApproved} onChange={(e) => set('knowledgeBase', { ...s.knowledgeBase, priceApproved: e.target.checked })} />}
+              label="Say the starting price on calls and in call summaries"
+            />
+            {!s.knowledgeBase.priceApproved && (
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
+                Off: the AI says the designer shares pricing after understanding the requirements. Turn it on once the partners confirm what the price includes, GST and how long it is valid.
+              </Typography>
+            )}
             <Grid container spacing={1.5}>
               {KB_FIELDS.map(([k, label, helper]) => (
                 <Grid item xs={12} sm={k === 'startingPricePerSqft' ? 6 : 12} key={String(k)}>

@@ -15,6 +15,7 @@ import {
   orderSummary, receiptDetail, remindInstalment, runReminders, sendBilling, withNextNumber, type SendResult,
 } from '../calling/billing.js';
 import { defaultAgreementSections, type Section } from '../calling/billingDocs.js';
+import { recordConsentChanges } from '../calling/consent.js';
 import type { MessageChannel } from '../calling/providers/messaging.js';
 
 const param = (req: Request, k: string) => String(req.params[k] ?? '');
@@ -216,6 +217,7 @@ export async function updateClientConsent(req: Request, res: Response) {
       consentAt: input.whatsapp || input.email ? new Date() : undefined, consentNote: input.whatsapp || input.email ? note : undefined,
     },
   });
+  await recordConsentChanges(updated.id, lead, updated, { source: 'staff', wording: note, recordedBy: actor(req) });
   res.json({ leadId: updated.id, email: updated.email, consentWhatsapp: updated.consentWhatsapp, consentEmail: updated.consentEmail, optedOut: updated.optedOut });
 }
 

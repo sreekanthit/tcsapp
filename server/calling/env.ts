@@ -8,21 +8,23 @@
 import 'dotenv/config';
 
 const s = (k: string, d = '') => (process.env[k] ?? d).trim();
+/** First variable that is set. The second name is the one used in the AI voice calling guide. */
+const either = (a: string, b: string, d = '') => s(a) || s(b) || d;
 
 export const callingEnv = {
   /** Public https address of this server, e.g. https://crm.thecubikspaces.in (needed for live calls). */
-  publicUrl: s('PUBLIC_URL').replace(/\/$/, ''),
+  publicUrl: either('PUBLIC_URL', 'PUBLIC_API_URL').replace(/\/$/, ''),
   /** Secret that Exotel, Meta and your website must send with webhooks. */
   webhookSecret: s('CALLING_WEBHOOK_SECRET'),
 
   /** AI brain: openai | gemini | script (built-in rule based sales script, no key needed). */
   llmProvider: s('AI_LLM_PROVIDER', 'script') as 'openai' | 'gemini' | 'script',
-  openai: { apiKey: s('OPENAI_API_KEY'), model: s('OPENAI_MODEL', 'gpt-4o-mini'), baseUrl: s('OPENAI_BASE_URL', 'https://api.openai.com/v1') },
+  openai: { apiKey: either('OPENAI_API_KEY', 'LLM_API_KEY'), model: s('OPENAI_MODEL', 'gpt-4o-mini'), baseUrl: s('OPENAI_BASE_URL', 'https://api.openai.com/v1') },
   gemini: { apiKey: s('GEMINI_API_KEY'), model: s('GEMINI_MODEL', 'gemini-2.0-flash') },
 
   /** Speech (Telugu, Hindi, English): Sarvam AI speech-to-text and text-to-speech. */
   sarvam: {
-    apiKey: s('SARVAM_API_KEY'),
+    apiKey: either('SARVAM_API_KEY', 'SPEECH_API_KEY'),
     sttModel: s('SARVAM_STT_MODEL', 'saaras:v4'),
     ttsModel: s('SARVAM_TTS_MODEL', 'bulbul:v3'),
     ttsSpeaker: s('SARVAM_TTS_SPEAKER', 'priya'),
@@ -31,11 +33,11 @@ export const callingEnv = {
   /** Phone calls: simulator | exotel */
   telephony: s('TELEPHONY_PROVIDER', 'simulator') as 'simulator' | 'exotel',
   exotel: {
-    accountSid: s('EXOTEL_ACCOUNT_SID'),
+    accountSid: either('EXOTEL_ACCOUNT_SID', 'EXOTEL_SID'),
     apiKey: s('EXOTEL_API_KEY'),
     apiToken: s('EXOTEL_API_TOKEN'),
     /** api.exotel.com (Singapore) or api.in.exotel.com (Mumbai) – see your Exotel dashboard. */
-    subdomain: s('EXOTEL_SUBDOMAIN', 'api.exotel.com'),
+    subdomain: s('EXOTEL_SUBDOMAIN') || s('EXOTEL_API_BASE_URL').replace(/^https?:\/\//, '').replace(/\/.*$/, '') || 'api.exotel.com',
     /** Your ExoPhone (the number customers see). */
     callerId: s('EXOTEL_CALLER_ID'),
     /** App id of the call flow that contains the Voicebot applet (App Bazaar → My Apps). */

@@ -441,6 +441,7 @@ model Lead {
 
   calls        CallLog[]
   appointments Appointment[]
+  consents     ConsentRecord[]
 
   @@index([status])
   @@index([nextFollowUpAt])
@@ -496,6 +497,30 @@ model CallLog {
   @@map("call_logs")
 }
 
+/// Consent history: every time a customer gives or withdraws permission, with
+/// the wording they agreed to, where it came from and who recorded it.
+model ConsentRecord {
+  id         String   @id @default(cuid())
+  leadId     String
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  /// call | whatsapp | email | offers
+  channel    String
+  /// true = permission given, false = withdrawn (opt-out)
+  granted    Boolean
+  /// website_form | meta_form | staff | ai_call | whatsapp_reply | email_link | import
+  source     String
+  /// The words the customer agreed to (form text, or what they said on the call)
+  wording    String?
+  /// Why we contact them: follow-up calls, project updates, offers…
+  purpose    String?
+  /// User id, "ai", or "customer"
+  recordedBy String?
+  createdAt  DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@map("consent_records")
+}
+
 /// Design consultation booked by the AI or by the team.
 model Appointment {
   id               String   @id @default(cuid())
@@ -535,6 +560,8 @@ model CallingSettings {
   coldFollowUpDays      Int      @default(30)
   afterConsultationDays Int      @default(2)
   maxCallsPerLeadPerDay Int      @default(2)
+  /// At most this many live AI calls at the same time (all leads together)
+  maxConcurrentCalls    Int      @default(2)
   recordCalls           Boolean  @default(true)
   retentionDays         Int      @default(180)
   appointmentDays       Int[]    @default([1, 2, 3, 4, 5, 6])

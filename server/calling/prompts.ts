@@ -96,6 +96,11 @@ export const PHRASES = {
     te: 'ధన్యవాదాలు. మా పని ఇలా ఉంటుంది: మా డిజైనర్ మీ అవసరాలు తెలుసుకుని, ప్రతి రూమ్ డిజైన్ చేసి, పని మొదలయ్యే ముందే 3D లో చూపిస్తారు. తర్వాత మా టీమ్ ఎగ్జిక్యూట్ చేస్తుంది.{plywood} ధరలు స్క్వేర్ ఫీట్‌కి ₹{price} నుండి మొదలవుతాయి, ఫైనల్ కొటేషన్ మా డిజైనర్ మీ ప్రాజెక్ట్ చూసిన తర్వాతే ఇస్తాము. మా డిజైనర్‌తో డిజైన్ కన్సల్టేషన్ బుక్ చేయమంటారా?',
     hi: 'धन्यवाद। हमारा काम ऐसे होता है: हमारे डिज़ाइनर आपकी ज़रूरतें समझकर हर कमरे का डिज़ाइन बनाते हैं, काम शुरू होने से पहले 3D में दिखाते हैं, और फिर हमारी टीम काम पूरा करती है।{plywood} कीमत ₹{price} प्रति स्क्वेयर फ़ीट से शुरू होती है, और फ़ाइनल कोटेशन हमारे डिज़ाइनर आपका प्रोजेक्ट देखने के बाद ही देते हैं। क्या मैं हमारे डिज़ाइनर के साथ डिज़ाइन कंसल्टेशन बुक कर दूँ?',
   },
+  pitchNoPrice: {
+    en: 'Thank you. This is how we work: our designer understands your needs, designs every room and shows you 3D views before work starts, and then our team executes it.{plywood} Our designer shares the pricing after understanding your requirements. Would you like to book a design consultation with our designer?',
+    te: 'ధన్యవాదాలు. మా పని ఇలా ఉంటుంది: మా డిజైనర్ మీ అవసరాలు తెలుసుకుని, ప్రతి రూమ్ డిజైన్ చేసి, పని మొదలయ్యే ముందే 3D లో చూపిస్తారు. తర్వాత మా టీమ్ ఎగ్జిక్యూట్ చేస్తుంది.{plywood} మీ అవసరాలు తెలుసుకున్న తర్వాత మా డిజైనర్ ధర వివరాలు చెబుతారు. మా డిజైనర్‌తో డిజైన్ కన్సల్టేషన్ బుక్ చేయమంటారా?',
+    hi: 'धन्यवाद। हमारा काम ऐसे होता है: हमारे डिज़ाइनर आपकी ज़रूरतें समझकर हर कमरे का डिज़ाइन बनाते हैं, काम शुरू होने से पहले 3D में दिखाते हैं, और फिर हमारी टीम काम पूरा करती है।{plywood} आपकी ज़रूरतें समझने के बाद हमारे डिज़ाइनर कीमत की जानकारी देते हैं। क्या मैं हमारे डिज़ाइनर के साथ डिज़ाइन कंसल्टेशन बुक कर दूँ?',
+  },
   consultAsk: {
     en: 'Would you like to book a design consultation with our designer?',
     te: 'మా డిజైనర్‌తో డిజైన్ కన్సల్టేషన్ బుక్ చేయమంటారా?',
@@ -196,6 +201,11 @@ export const PHRASES = {
     te: 'మా ధరలు స్క్వేర్ ఫీట్‌కి ₹{price} నుండి మొదలవుతాయి. ఫైనల్ కొటేషన్ డిజైన్, మెటీరియల్స్, సైజులను బట్టి ఉంటుంది, అందుకే మా డిజైనర్ మీ ప్రాజెక్ట్ చూసిన తర్వాత ఇస్తారు.',
     hi: 'हमारी कीमत ₹{price} प्रति स्क्वेयर फ़ीट से शुरू होती है। फ़ाइनल कोटेशन डिज़ाइन, मटीरियल और साइज़ पर निर्भर करता है, इसलिए हमारे डिज़ाइनर आपका प्रोजेक्ट देखकर ही देते हैं।',
   },
+  priceAnswerNoPrice: {
+    en: 'The price depends on your design, materials and sizes, so our designer shares the pricing after understanding your requirements. A design consultation is the best way to get it.',
+    te: 'ధర మీ డిజైన్, మెటీరియల్స్, సైజులను బట్టి ఉంటుంది, అందుకే మీ అవసరాలు తెలుసుకున్న తర్వాత మా డిజైనర్ ధర వివరాలు చెబుతారు. దానికి డిజైన్ కన్సల్టేషన్ మంచి మార్గం.',
+    hi: 'कीमत आपके डिज़ाइन, मटीरियल और साइज़ पर निर्भर करती है, इसलिए आपकी ज़रूरतें समझने के बाद हमारे डिज़ाइनर कीमत की जानकारी देते हैं। इसके लिए डिज़ाइन कंसल्टेशन सबसे अच्छा तरीका है।',
+  },
   kbAnswer: {
     en: '{answer}',
     te: '{answer}',
@@ -245,7 +255,8 @@ export function systemPrompt(c: PromptContext) {
 HONESTY RULES (never break these):
 - You are an AI assistant. Say so in your first sentence. If asked whether you are a human or a bot, say you are an AI assistant. Never pretend to be a person.
 - Only give information from the KNOWLEDGE BASE below. If something is UNKNOWN or not listed, say exactly the equivalent of: "Let me connect you with our interior consultant for accurate information." and set action "handover" with reason "question_unanswered".
-- Never promise a final quotation, discount or delivery date. Prices start from the starting price; the final quote needs a project evaluation by the designer.
+- Never invent or promise a price, discount, offer or delivery date. Say a starting price only if the KNOWLEDGE BASE gives one as approved; the final quote always needs a project evaluation by the designer.
+- Never say a consultation is booked yourself; the system confirms a booking only after it checks the slot is free.
 - Never pressure the customer. Do not insist on the budget. If they are busy, offer a callback. If they are not interested, thank them and end.
 - If they ask not to be called or messaged again, apologise briefly, confirm, and set action "opt_out".
 - Be polite, warm and brief: one or two short sentences per turn, then ONE question. This is a phone call, so no lists, no emojis, no markdown.

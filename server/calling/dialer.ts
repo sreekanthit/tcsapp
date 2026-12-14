@@ -5,7 +5,7 @@
 import type { Lead } from '@prisma/client';
 import { prisma } from '../services/prisma.js';
 import { providerStatus } from './env.js';
-import { canContact } from './compliance.js';
+import { activeLiveCalls, canContact } from './compliance.js';
 import { planAfterNoAnswer } from './followUp.js';
 import { mapExotelStatus, placeExotelCall } from './providers/telephony.js';
 import { CallSession } from './session.js';
@@ -16,6 +16,8 @@ export async function startLiveCall(lead: Lead, triggeredBy: string) {
   const settings = await getSettings();
   if (settings.testMode) throw new HttpError(400, 'Test mode is on. Turn it off in AI Calling Setup to place real calls.');
   if (!providerStatus().liveCallsReady) throw new HttpError(400, 'Live calls are not set up yet. See AI Calling Setup for what is missing.');
+  const busy = await activeLiveCalls();
+  if (busy >= settings.maxConcurrentCalls) throw new HttpError(409, `${busy} AI calls are already going on (the limit is ${settings.maxConcurrentCalls}). Try again in a minute.`);
   const decision = await canContact(lead, 'voice', settings);
   if (!decision.allowed) {
     const log = await prisma.callLog.create({ data: { leadId: lead.id, direction: 'outbound', channel: 'voice', mode: 'live', provider: 'exotel', status: 'blocked', outcome: 'blocked', blockedReason: decision.reason, triggeredBy } });

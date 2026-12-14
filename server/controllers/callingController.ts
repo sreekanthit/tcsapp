@@ -7,17 +7,18 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../services/prisma.js';
 import { HttpError } from '../middleware/errors.js';
-import { canContact } from '../calling/compliance.js';
+import { activeLiveCalls, canContact } from '../calling/compliance.js';
 import { providerStatus } from '../calling/env.js';
 import { freeSlots, bookSlot } from '../calling/appointments.js';
 import { sendLeadMessage } from '../calling/messages.js';
 import { CallSession } from '../calling/session.js';
 import { startLiveCall } from '../calling/dialer.js';
 import { scoreLead } from '../calling/scoring.js';
-import { FOLLOW_UP_LABEL } from '../calling/followUp.js';
+import { FOLLOW_UP_LABEL, autoReasons } from '../calling/followUp.js';
 import { DEFAULT_KNOWLEDGE } from '../calling/knowledge.js';
+import { recordConsentChanges } from '../calling/consent.js';
 import { label } from '../calling/agent.js';
-import { getSettings, indiaDate, normalizePhone, addDays } from '../calling/util.js';
+import { getSettings, indiaDate, indiaDay, normalizePhone, addDays } from '../calling/util.js';
 import type { Lang } from '../calling/prompts.js';
 
 const param = (req: Request, k: string) => String(req.params[k] ?? '');
@@ -129,6 +130,7 @@ export async function createLead(req: Request, res: Response) {
   const settings = await getSettings();
   const auto = settings.autoCallNewLeads && !settings.testMode && input.consentCall ? { nextFollowUpAt: new Date(), followUpReason: 'new_lead' } : {};
   const lead = await prisma.lead.create({ data: { ...(data as Prisma.LeadUncheckedCreateInput), score: sc.score, scoreValue: sc.value, consentNote: input.consentNote ?? (input.consentCall || input.consentWhatsapp || input.consentEmail || input.consentOffers ? `Recorded by ${actor(req)}` : null), ...auto } });
+  await recordConsentChanges(lead.id, null, lead, { source: 'staff', wording: input.consentNote ?? 'Entered by the team (no wording given)', recordedBy: actor(req) });
   res.status(201).json(lead);
 }
 
@@ -144,7 +146,43 @@ export async function updateLead(req: Request, res: Response) {
   if (sent.has('optedOut') && input.optedOut === false && prev.optedOut) Object.assign(patch, { optedOutAt: null, status: prev.status === 'DoNotCall' ? 'Contacted' : prev.status });
   if ((input.consentCall || input.consentWhatsapp || input.consentEmail || input.consentOffers) && !input.consentNote && !prev.consentNote) patch.consentNote = `Recorded by ${actor(req)}`;
   const sc = rescore({ ...prev, ...patch });
+  // New permission to call a lead the AI has not called yet: first call in calling hours (when automatic calls are on).
+  if (input.consentCall && !prev.consentCall && !prev.optedOut && prev.totalCalls === 0 && prev.status === 'New' && !prev.nextFollowUpAt) {
+    const settings = await getSettings();
+    if (settings.autoCallNewLeads && !settings.testMode) Object.assign(patch, { nextFollowUpAt: new Date(), followUpReason: 'new_lead' });
+  }
   const lead = await prisma.lead.update({ where: { id: prev.id }, data: { ...patch, score: sc.score, scoreValue: sc.value } });
+  await recordConsentChanges(lead.id, prev, lead, { source: 'staff', wording: input.consentNote ?? (input.optedOut ? 'Customer asked not to be contacted (recorded by the team)' : 'Changed by the team (no wording given)'), recordedBy: actor(req) });
+  res.json(lead);
+}
+
+/** Consent history of a lead, newest first. */
+export async function listConsents(req: Request, res: Response) {
+  const lead = await prisma.lead.findUnique({ where: { id: param(req, 'id') }, select: { id: true } });
+  if (!lead) throw new HttpError(404, 'Lead not found');
+  res.json(await prisma.consentRecord.findMany({ where: { leadId: lead.id }, orderBy: { createdAt: 'desc' }, take: 200 }));
+}
+
+const optOutSchema = z.object({
+  /** How the customer asked, in their words if possible (phone call to the office, message to a partner…). */
+  wording: z.string().trim().min(3, 'Write how the customer asked to stop').max(500),
+});
+
+/** The customer asked not to be contacted: stops every call, message and offer, and records it. */
+export async function optOutLead(req: Request, res: Response) {
+  const prev = await prisma.lead.findUnique({ where: { id: param(req, 'id') } });
+  if (!prev) throw new HttpError(404, 'Lead not found');
+  const { wording } = optOutSchema.parse(req.body);
+  const off = { consentCall: false, consentWhatsapp: false, consentEmail: false, consentOffers: false };
+  const lead = await prisma.lead.update({
+    where: { id: prev.id },
+    data: {
+      ...off, optedOut: true, optedOutAt: prev.optedOutAt ?? new Date(), status: 'DoNotCall', nextFollowUpAt: null, followUpReason: null,
+      nextAction: 'Do not contact: the customer asked us to stop.',
+      notes: `${prev.notes}\n${new Date().toISOString().slice(0, 10)} Asked not to be contacted (recorded by ${actor(req)}): ${wording}`.trim().slice(0, 4000),
+    },
+  });
+  await recordConsentChanges(lead.id, prev, off, { source: 'staff', wording: `Customer asked not to be contacted: ${wording}`, recordedBy: actor(req) });
   res.json(lead);
 }
 
@@ -318,7 +356,24 @@ export async function stats(req: Request, res: Response) {
     prisma.callLog.count({ where: { ...callW, channel: { in: ['whatsapp', 'email'] }, status: 'sent' } }),
   ]);
   const settings = await getSettings();
+  // Live calling right now (not filtered by the dashboard's dates).
+  const since = indiaDate(indiaDay(), 0);
+  const live: Prisma.CallLogWhereInput = { channel: 'voice', mode: 'live', createdAt: { gte: since } };
+  const reasons = autoReasons(settings);
+  const [eligibleNow, activeNow, completedToday, failedToday, blockedToday, visitRequests] = await Promise.all([
+    reasons.length && !settings.testMode
+      ? prisma.lead.count({ where: { nextFollowUpAt: { lte: new Date() }, followUpReason: { in: reasons }, optedOut: false, dnd: false, consentCall: true, status: { notIn: ['DoNotCall', 'NotInterested', 'Converted'] } } })
+      : Promise.resolve(0),
+    activeLiveCalls(),
+    prisma.callLog.count({ where: { ...live, status: 'completed' } }),
+    prisma.callLog.count({ where: { ...live, status: { in: ['no_answer', 'busy', 'failed'] } } }),
+    prisma.callLog.count({ where: { ...live, status: 'blocked' } }),
+    // Wanted a visit or consultation but has no booked time yet (the team fixes it).
+    prisma.lead.count({ where: { wantsConsultation: true, optedOut: false, status: { notIn: ['Converted', 'NotInterested', 'DoNotCall'] }, appointments: { none: { status: { in: ['confirmed', 'completed'] } } } } }),
+  ]);
   res.json({
+    live: { eligibleNow, activeNow, completedToday, failedToday, blockedToday, maxConcurrentCalls: settings.maxConcurrentCalls, autoNewLeads: settings.autoCallNewLeads, autoFollowUps: settings.autoFollowUps },
+    visitRequests,
     totalLeads, callsAttempted: attempted, callsConnected: connected, missedCalls: missed, qualifiedLeads: qualified,
     hotLeads: hot, warmLeads: warm, coldLeads: cold, appointmentsBooked: appointments, followUpPending, followUpDue, converted, messagesSent: messages,
     conversionRate: totalLeads ? Math.round((converted / totalLeads) * 1000) / 10 : 0,
@@ -350,6 +405,7 @@ const settingsSchema = z.object({
   coldFollowUpDays: z.number().int().min(1).max(365),
   afterConsultationDays: z.number().int().min(1).max(30),
   maxCallsPerLeadPerDay: z.number().int().min(1).max(5),
+  maxConcurrentCalls: z.number().int().min(1).max(20),
   recordCalls: z.boolean(),
   retentionDays: z.number().int().min(0).max(3650),
   appointmentDays: days,

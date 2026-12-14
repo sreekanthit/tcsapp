@@ -13,13 +13,15 @@
  *   hot_human            HOT lead                                    → shown to the sales team (no AI call)
  *
  * Never: customers who opted out, said not interested, are on DND, or have no
- * consent. The engine only dials when Test mode is OFF and "Automatic follow-up
- * calls" is ON in AI Calling Setup, and every call passes the compliance checks.
+ * consent. The engine only dials when Test mode is OFF. "Call new leads
+ * automatically" lets it make first calls to new leads; "Automatic follow-up
+ * calls" lets it make all the other AI follow-ups. Every call passes the
+ * compliance checks, and at most "calls at the same time" live calls run at once.
  */
 import type { Lead } from '@prisma/client';
 import { prisma } from '../services/prisma.js';
 import { addDays, addHours, getSettings, type Settings } from './util.js';
-import { canContact, nextCallingWindow } from './compliance.js';
+import { activeLiveCalls, canContact, nextCallingWindow } from './compliance.js';
 
 export const AI_FOLLOW_UPS = ['callback', 'no_answer_retry', 'after_consultation', 'warm', 'cold', 'new_lead'];
 
@@ -82,6 +84,11 @@ export function planAfterNoAnswer(lead: Lead, settings: Settings, now = new Date
 /* Background engine                                                   */
 /* ------------------------------------------------------------------ */
 
+/** Which automatic calls are switched on: first calls to new leads, the other follow-ups, or both. */
+export function autoReasons(settings: Settings) {
+  return AI_FOLLOW_UPS.filter((r) => (r === 'new_lead' ? settings.autoCallNewLeads : settings.autoFollowUps));
+}
+
 let timer: NodeJS.Timeout | null = null;
 let running = false;
 let lastCleanup = 0;
@@ -103,11 +110,15 @@ async function tick(dial: (lead: Lead, triggeredBy: string) => Promise<unknown>)
       lastCleanup = Date.now();
       await cleanupOldRecordings(settings);
     }
-    if (settings.testMode || !settings.autoFollowUps) return;
+    const reasons = autoReasons(settings);
+    if (settings.testMode || !reasons.length) return;
+    // Concurrency: only start as many calls as there are free lines.
+    const free = Math.max(0, settings.maxConcurrentCalls - (await activeLiveCalls()));
+    if (!free) return;
     const due = await prisma.lead.findMany({
-      where: { nextFollowUpAt: { lte: new Date() }, followUpReason: { in: AI_FOLLOW_UPS }, optedOut: false, dnd: false, consentCall: true, status: { notIn: ['DoNotCall', 'NotInterested', 'Converted'] } },
+      where: { nextFollowUpAt: { lte: new Date() }, followUpReason: { in: reasons }, optedOut: false, dnd: false, consentCall: true, status: { notIn: ['DoNotCall', 'NotInterested', 'Converted'] } },
       orderBy: { nextFollowUpAt: 'asc' },
-      take: 5,
+      take: Math.min(5, free),
     });
     for (const lead of due) {
       const decision = await canContact(lead, 'voice', settings);

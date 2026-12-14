@@ -1,3 +1,27 @@
+# What's new: AI voice calling guide set up (14 Dec 2026)
+
+## How to update
+
+`npm --prefix server run db:deploy` adds the consent history table and one setting
+("AI calls at the same time"). No new packages. Full notes: `docs/AI-CALLING.md` section 9.
+
+## What changed
+
+1. **New leads are called by themselves** when **Call new leads automatically** is on, even if
+   **Automatic follow-up calls** is off (before, the first call waited for both switches).
+   A lead whose call consent is added later by the team also gets its first call.
+2. **AI calls at the same time** (AI Calling Setup, default 2), and a customer who is already on
+   a call is never dialled again.
+3. **Consent history** for every lead: the words agreed to, the source (website form, Facebook /
+   Instagram form, AI call, team, WhatsApp STOP, email link), the time and who recorded it.
+   Web forms can send `consentText`. **Customer asked to stop** in the lead history window
+   stops everything and records why.
+4. **Starting price off calls until approved:** the AI says ₹1,450 per sq.ft only when
+   **Say the starting price on calls** is on in the knowledge base (off by default).
+5. **Live calling today** on the Calls dashboard: due now, on a call, completed, not answered,
+   stopped by checks, and visit requests (wanted a visit, no time booked yet).
+6. `server/.env` also accepts the variable names from the guide.
+
 # What's new: Billing & Invoices – payment reminders, invoices, client agreement (14 Dec 2026)
 
 ## How to update

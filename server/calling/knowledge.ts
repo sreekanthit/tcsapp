@@ -14,6 +14,12 @@ export interface KnowledgeBase {
   officeAddress: string;
   services: string[];
   startingPricePerSqft: number;
+  /**
+   * The AI says the starting price on calls and in summaries only when this is on.
+   * Keep it off until the partners confirm what the price includes (inclusions,
+   * exclusions, GST, materials) and how long it is valid.
+   */
+  priceApproved: boolean;
   pricingNote: string;
   plywood: string;
   laminates: string;
@@ -49,6 +55,7 @@ export const DEFAULT_KNOWLEDGE: KnowledgeBase = {
     'Interior execution',
   ],
   startingPricePerSqft: 1450,
+  priceApproved: false,
   pricingNote: 'Final pricing depends on design, materials, dimensions and project requirements, and is given only after a proper project evaluation.',
   plywood: 'BWP 303 grade plywood.',
   laminates: '',
@@ -70,7 +77,9 @@ export function knowledgeText(kb: KnowledgeBase) {
     `Office phone: ${v(kb.officePhone)}`,
     `Office address: ${v(kb.officeAddress)}`,
     `Services: ${kb.services.join('; ')}`,
-    `Pricing: starts at Rs ${kb.startingPricePerSqft.toLocaleString('en-IN')} per sq.ft. ${kb.pricingNote}`,
+    kb.priceApproved
+      ? `Pricing: starts at Rs ${kb.startingPricePerSqft.toLocaleString('en-IN')} per sq.ft. ${kb.pricingNote}`
+      : `Pricing: NOT APPROVED for calls. Never say any price, rate per sq.ft or package amount. Say that our designer shares pricing after understanding the requirements. ${kb.pricingNote}`,
     `Plywood: ${v(kb.plywood)}`,
     `Laminates: ${v(kb.laminates)}`,
     `Hardware: ${v(kb.hardware)}`,

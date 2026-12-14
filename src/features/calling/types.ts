@@ -136,6 +136,8 @@ export interface KnowledgeBase {
   officePhone: string;
   services: string[];
   startingPricePerSqft: number;
+  /** The AI says the starting price only when this is on. */
+  priceApproved?: boolean;
   pricingNote: string;
   plywood: string;
   laminates: string;
@@ -163,6 +165,8 @@ export interface CallingSettings {
   coldFollowUpDays: number;
   afterConsultationDays: number;
   maxCallsPerLeadPerDay: number;
+  /** At most this many live AI calls at the same time. */
+  maxConcurrentCalls: number;
   recordCalls: boolean;
   retentionDays: number;
   appointmentDays: number[];
@@ -181,7 +185,35 @@ export interface CallingSettings {
   knowledgeBase: KnowledgeBase;
 }
 
+/** One entry of a lead's consent history. */
+export interface ConsentRecord {
+  id: string;
+  channel: 'call' | 'whatsapp' | 'email' | 'offers';
+  granted: boolean;
+  source: string;
+  wording: string | null;
+  purpose: string | null;
+  recordedBy: string | null;
+  createdAt: string;
+}
+
+export interface LiveCallingStats {
+  /** Leads whose automatic call is due now (consent given, not opted out, not DND). */
+  eligibleNow: number;
+  /** Live calls being placed, ringing or talking. */
+  activeNow: number;
+  completedToday: number;
+  failedToday: number;
+  blockedToday: number;
+  maxConcurrentCalls: number;
+  autoNewLeads: boolean;
+  autoFollowUps: boolean;
+}
+
 export interface Stats {
+  live?: LiveCallingStats;
+  /** Wanted a visit or consultation, but no time is booked yet. */
+  visitRequests?: number;
   totalLeads: number;
   callsAttempted: number;
   callsConnected: number;

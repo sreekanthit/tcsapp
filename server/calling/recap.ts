@@ -49,7 +49,7 @@ const L = {
   },
 } satisfies Record<string, T>;
 
-export function customerRecap(c: Collected, lang: Lang, o: { appointmentAt?: string; callbackAt?: string; handover?: boolean; pricePerSqft: number }): string {
+export function customerRecap(c: Collected, lang: Lang, o: { appointmentAt?: string; callbackAt?: string; handover?: boolean; pricePerSqft?: number | null }): string {
   const parts: string[] = [];
   const home = [c.bhk, v(c.propertyType, lang), c.sizeSqft ? `${c.sizeSqft} sq.ft` : '', c.location].filter(Boolean).join(', ');
   if (home) parts.push(`${L.home[lang]}: ${home}.`);
@@ -59,6 +59,7 @@ export function customerRecap(c: Collected, lang: Lang, o: { appointmentAt?: str
   if (o.appointmentAt) parts.push(`${L.consult[lang]}: ${formatIndia(new Date(o.appointmentAt), lang)}.`);
   else if (o.callbackAt) parts.push(`${L.callback[lang]}: ${formatIndia(new Date(o.callbackAt), lang)}.`);
   if (o.handover) parts.push(L.team[lang]);
-  if (parts.length) parts.push(L.price[lang].replace('{price}', o.pricePerSqft.toLocaleString('en-IN')));
+  // The starting price goes in only once the partners have approved it (knowledge base).
+  if (parts.length && o.pricePerSqft) parts.push(L.price[lang].replace('{price}', o.pricePerSqft.toLocaleString('en-IN')));
   return parts.join('\n');
 }

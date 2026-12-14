@@ -3,7 +3,7 @@
  * stop with a clear message instead of pretending.
  */
 import { getMode } from '../../services/api';
-import type { Appointment, CallLog, CallingSettings, CheckResult, Lang, Lead, Offer, OfferPreview, Providers, SiteUpdate, Stats, TurnReply } from './types';
+import type { Appointment, CallLog, CallingSettings, CheckResult, ConsentRecord, Lang, Lead, Offer, OfferPreview, Providers, SiteUpdate, Stats, TurnReply } from './types';
 
 export class CallingError extends Error {
   constructor(message: string, public status = 0, public body?: unknown) {
@@ -43,6 +43,8 @@ export const callingApi = {
   deleteLead: (id: string) => req<void>(`/leads/${id}`, { method: 'DELETE' }),
   leadForCustomer: (customerId: string) => req<Lead>(`/leads/from-customer/${customerId}`, { method: 'POST' }),
   check: (id: string, channel: 'voice' | 'whatsapp' | 'email') => req<CheckResult>(`/leads/${id}/check?channel=${channel}`),
+  consents: (id: string) => req<ConsentRecord[]>(`/leads/${id}/consents`),
+  optOut: (id: string, wording: string) => req<Lead>(`/leads/${id}/opt-out`, { method: 'POST', body: JSON.stringify({ wording }) }),
   startTestCall: (id: string, language: Lang | null, practice: boolean) =>
     req<{ allowed: boolean; reason?: string; checks: CheckResult['checks']; callId?: string; reply?: string; language?: Lang; brain?: string }>(`/leads/${id}/call`, { method: 'POST', body: JSON.stringify({ mode: 'test', language, practice }) }),
   startLiveCall: (id: string) => req<{ call: CallLog; allowed: boolean; reason?: string; error?: string }>(`/leads/${id}/call`, { method: 'POST', body: JSON.stringify({ mode: 'live' }) }),

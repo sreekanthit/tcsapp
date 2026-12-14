@@ -7,6 +7,7 @@
  *  - Number is on the Do Not Disturb (NCPR) list         → blocked
  *  - Outside calling hours or days (India time)          → blocked (can be scheduled)
  *  - Too many calls today, or too many unanswered calls  → blocked
+ *  - A live call to this customer is already going on    → blocked (no double calls)
  *
  * Test-mode calls in the browser still run these checks (so you can see what
  * would happen), but the person testing can choose to continue as a practice call.
@@ -16,7 +17,7 @@ import { prisma } from '../services/prisma.js';
 import { indiaClock, indiaDay, indiaDate, type Settings } from './util.js';
 
 export interface Check {
-  id: 'optout' | 'consent' | 'dnd' | 'hours' | 'days' | 'daily_limit' | 'unanswered' | 'phone' | 'email' | 'offers' | 'offer_gap' | 'declined';
+  id: 'optout' | 'consent' | 'dnd' | 'hours' | 'days' | 'daily_limit' | 'unanswered' | 'phone' | 'email' | 'offers' | 'offer_gap' | 'declined' | 'active_call';
   ok: boolean;
   message: string;
 }
@@ -64,6 +65,8 @@ export async function canContact(lead: Lead, channel: 'voice' | 'whatsapp' | 'sm
     const today = await prisma.callLog.count({ where: { leadId: lead.id, channel: 'voice', mode: 'live', createdAt: { gte: since }, status: { not: 'blocked' } } });
     add('daily_limit', today < settings.maxCallsPerLeadPerDay, `${today} of ${settings.maxCallsPerLeadPerDay} calls used today`);
     add('unanswered', lead.unansweredCalls < settings.maxUnansweredCalls, `${lead.unansweredCalls} of ${settings.maxUnansweredCalls} unanswered calls`);
+    const active = await activeLiveCalls(lead.id, now);
+    add('active_call', active === 0, active ? 'A call to this customer is already going on' : 'No call to this customer is going on');
   }
 
   const failed = checks.find((c) => !c.ok);
@@ -83,4 +86,15 @@ export function nextCallingWindow(settings: Settings, now = new Date()): Date {
     if (now < end) return now;
   }
   return new Date(now.getTime() + 86400_000);
+}
+
+/**
+ * Live calls that are being placed, ringing or talking right now (optionally for one lead).
+ * A call stuck in one of these states for over 30 minutes is not counted, so one lost
+ * status update from Exotel cannot block calling for ever.
+ */
+export function activeLiveCalls(leadId?: string, now = new Date()) {
+  return prisma.callLog.count({
+    where: { ...(leadId ? { leadId } : {}), channel: 'voice', mode: 'live', status: { in: ['queued', 'ringing', 'in_progress'] }, createdAt: { gte: new Date(now.getTime() - 30 * 60_000) } },
+  });
 }

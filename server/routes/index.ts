@@ -18,6 +18,8 @@
  *  AI calling (see docs/AI-CALLING.md):
  *  GET/POST/PUT/DELETE /leads         leads (delete: admin); POST /leads/from-customer/:customerId
  *  GET /leads/:id/check               consent / DND / calling-hours checks
+ *  GET /leads/:id/consents            consent history (wording, source, who recorded it)
+ *  POST /leads/:id/opt-out            customer asked not to be contacted (stops everything, recorded)
  *  POST /leads/:id/call               start a test call (browser) or a live call
  *  POST /leads/:id/message            WhatsApp follow-up or appointment message
  *  POST /calls/:id/turn, /calls/:id/end   test-call turns
@@ -114,6 +116,8 @@ api.get('/leads/:id', h(calling.getLead));
 api.put('/leads/:id', h(calling.updateLead));
 api.delete('/leads/:id', requireAdmin, h(calling.removeLead));
 api.get('/leads/:id/check', h(calling.checkLead));
+api.get('/leads/:id/consents', h(calling.listConsents));
+api.post('/leads/:id/opt-out', h(calling.optOutLead));
 api.post('/leads/:id/call', h(calling.startCall));
 api.post('/leads/:id/message', h(calling.sendMessage));
 api.post('/leads/:id/appointments', h(calling.createAppointment));

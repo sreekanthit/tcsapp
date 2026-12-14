@@ -74,6 +74,30 @@ export default function CallsDashboardPage() {
           {stats?.salesTeam.length ? sel('assignedTo', 'Sales executive', Object.fromEntries(stats.salesTeam.map((n) => [n, n]))) : null}
         </Stack>
       </Card>
+      {stats?.live && (
+        <Card sx={{ p: 2, mb: 2 }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }} justifyContent="space-between" sx={{ mb: 1 }}>
+            <Typography variant="subtitle1" fontWeight={600}>Live calling today</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {stats.testMode
+                ? 'Test mode: no real calls are placed'
+                : `${stats.live.autoNewLeads ? 'New leads: on' : 'New leads: off'} · ${stats.live.autoFollowUps ? 'Follow-ups: on' : 'Follow-ups: off'} · up to ${stats.live.maxConcurrentCalls} at a time`}
+            </Typography>
+          </Stack>
+          <Grid container spacing={2}>
+            {[
+              ['Due to call now', stats.live.eligibleNow, 'Agreed to calls, not opted out'],
+              ['On a call now', stats.live.activeNow, `Limit ${stats.live.maxConcurrentCalls}`],
+              ['Completed today', stats.live.completedToday],
+              ['Not answered or failed', stats.live.failedToday],
+              ['Stopped by checks', stats.live.blockedToday, 'Consent, DND, hours or limits'],
+              ['Visit requests', stats.visitRequests ?? 0, 'Wanted a visit, no time booked yet'],
+            ].map(([l, val, hint]) => (
+              <Grid item xs={6} sm={4} md={2} key={String(l)}><Kpi label={String(l)} value={val as number} hint={hint as string | undefined} /></Grid>
+            ))}
+          </Grid>
+        </Card>
+      )}
       {stats && (
         <Grid container spacing={2} sx={{ mb: 2 }}>
           {[

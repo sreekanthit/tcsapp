@@ -19,7 +19,7 @@ import { FollowUpDialog } from '../features/calling/FollowUpDialog';
 import { CallDetailDialog } from '../features/calling/CallDetailDialog';
 import { CHANNEL_LABEL, FOLLOW_UP_LABEL, fmtDateTime, KIND_LABEL, LANG_LABEL, OUTCOME_LABEL, SCORE_COLOR, SOURCE_LABEL, STATUS_LABEL, v, VALUE_LABEL } from '../features/calling/labels';
 import { getMode } from '../services/api';
-import type { Lead } from '../features/calling/types';
+import type { ConsentRecord, Lead } from '../features/calling/types';
 
 const opts = (o: Record<string, string>) => Object.entries(o).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>);
 const PICK = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, VALUE_LABEL[k]]));
@@ -133,17 +133,45 @@ export default function LeadsPage() {
 
       <FollowUpDialog lead={follow} open={!!follow} onClose={() => { setFollow(null); void load(); }} onChanged={changed} />
       <LeadDialog lead={edit} onClose={() => setEdit(null)} onSaved={(l) => { setEdit(null); notify('Lead saved', 'success'); void load(); void l; }} />
-      <HistoryDialog lead={history} onClose={() => setHistory(null)} onOpen={setCallId} />
+      <HistoryDialog lead={history} onClose={() => setHistory(null)} onOpen={setCallId} onChanged={() => { setHistory(null); notify('Recorded: this customer will not be called or messaged again', 'success'); void load(); }} />
       <CallDetailDialog callId={callId} onClose={() => setCallId(null)} />
     </>
   );
 }
 
-function HistoryDialog({ lead, onClose, onOpen }: { lead: Lead | null; onClose: () => void; onOpen: (id: string) => void }) {
+const CONSENT_CHANNEL: Record<string, string> = { call: 'Calls', whatsapp: 'WhatsApp / SMS', email: 'Email', offers: 'Offers' };
+const CONSENT_SOURCE: Record<string, string> = {
+  website_form: 'Website form', meta_form: 'Facebook / Instagram form', staff: 'Team', ai_call: 'AI call', test_call: 'Test call',
+  whatsapp_reply: 'WhatsApp reply', email_link: 'Email link', import: 'Import',
+};
+
+function HistoryDialog({ lead, onClose, onOpen, onChanged }: { lead: Lead | null; onClose: () => void; onOpen: (id: string) => void; onChanged: () => void }) {
+  const [consents, setConsents] = useState<ConsentRecord[] | null>(null);
+  const [stopOpen, setStopOpen] = useState(false);
+  const [stopWords, setStopWords] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setConsents(null);
+    setStopOpen(false);
+    setStopWords('');
+    setError('');
+    if (lead?.id && getMode() === 'server') callingApi.consents(lead.id).then(setConsents).catch(() => setConsents([]));
+  }, [lead?.id]);
+  const optOut = async () => {
+    if (!lead) return;
+    setError('');
+    try {
+      await callingApi.optOut(lead.id, stopWords.trim());
+      onChanged();
+    } catch (e) {
+      setError((e as CallingError).message);
+    }
+  };
   return (
     <Dialog open={!!lead} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{lead?.name}: calls, messages and appointments</DialogTitle>
       <DialogContent dividers>
+        {lead?.appointments?.length === 0 && lead.wantsConsultation && <Alert severity="info" sx={{ mb: 1 }}>Wants a visit or consultation, but no time is booked yet.</Alert>}
         {lead?.appointments?.map((a) => (
           <Alert key={a.id} severity={a.status === 'cancelled' ? 'warning' : 'success'} sx={{ mb: 1 }}>
             Consultation {fmtDateTime(a.startsAt)} · {a.status}{a.createdVia === 'test_call' ? ' · booked on a test call' : ''}
@@ -163,8 +191,37 @@ function HistoryDialog({ lead, onClose, onOpen }: { lead: Lead | null; onClose: 
           ))}
           {!lead?.calls?.length && <Typography color="text.secondary">No calls or messages yet.</Typography>}
         </Stack>
+        <Typography variant="subtitle2" sx={{ mt: 2, mb: 0.5 }}>Consent history</Typography>
+        {consents === null && getMode() === 'server' && <Typography variant="body2" color="text.secondary">Loading…</Typography>}
+        {consents?.length === 0 && <Typography variant="body2" color="text.secondary">No consent recorded yet.</Typography>}
+        <Stack spacing={0.75}>
+          {consents?.map((c) => (
+            <Card key={c.id} variant="outlined" sx={{ p: 1 }}>
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Chip size="small" color={c.granted ? 'success' : 'error'} label={`${CONSENT_CHANNEL[c.channel] ?? c.channel}: ${c.granted ? 'agreed' : 'withdrawn'}`} />
+                <Typography variant="caption">{CONSENT_SOURCE[c.source] ?? c.source}{c.recordedBy && !['customer', 'ai'].includes(c.recordedBy) ? ` · recorded by ${c.recordedBy}` : ''}</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>{fmtDateTime(c.createdAt)}</Typography>
+              </Stack>
+              {c.wording && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{c.wording}</Typography>}
+            </Card>
+          ))}
+        </Stack>
+        {lead && !lead.optedOut && stopOpen && (
+          <Card variant="outlined" sx={{ p: 1.5, mt: 2 }}>
+            <Typography variant="body2" gutterBottom>This stops every call, WhatsApp message, email and offer to this customer, and saves it in the consent history.</Typography>
+            <TextField fullWidth size="small" multiline minRows={2} label="How did the customer ask?" placeholder="e.g. Called the office on 14 Dec and said please don't call again" value={stopWords} onChange={(e) => setStopWords(e.target.value)} />
+            {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
+            <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 1 }}>
+              <Button onClick={() => setStopOpen(false)}>Cancel</Button>
+              <Button color="error" variant="contained" disabled={stopWords.trim().length < 3} onClick={optOut}>Stop all contact</Button>
+            </Stack>
+          </Card>
+        )}
       </DialogContent>
-      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+      <DialogActions>
+        {lead && !lead.optedOut && !stopOpen && getMode() === 'server' && <Button color="error" onClick={() => setStopOpen(true)} sx={{ mr: 'auto' }}>Customer asked to stop</Button>}
+        <Button onClick={onClose}>Close</Button>
+      </DialogActions>
     </Dialog>
   );
 }

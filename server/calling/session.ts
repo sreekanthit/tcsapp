@@ -14,6 +14,7 @@ import { bookSlot } from './appointments.js';
 import { planAfterCall } from './followUp.js';
 import { sendLeadMessage } from './messages.js';
 import { customerRecap } from './recap.js';
+import { recordConsentChanges } from './consent.js';
 import type { Lang } from './prompts.js';
 import { scoreLead } from './scoring.js';
 import { formatIndia, getSettings, indiaClock, type Settings } from './util.js';
@@ -178,6 +179,29 @@ export class CallSession {
     return log;
   }
 
+  /**
+   * Evidence for the consent history: the question the AI asked and the customer's
+   * answer, in their words. Kept even when the customer refused recording, because
+   * it is the proof of what they agreed to (or that they asked us to stop).
+   */
+  private consentWording(optOut: boolean) {
+    const t = this.transcript;
+    const when = formatIndia(this.startedAt, 'en');
+    const said = (i: number) => {
+      const answer = t.slice(i + 1).find((e) => e.role === 'customer');
+      return `AI asked: "${t[i].text.slice(0, 300)}" Customer answered: "${(answer?.text ?? '').slice(0, 300)}"`;
+    };
+    if (!optOut) {
+      // The consent question and, if asked, the offers question (the last two such turns).
+      // Only questions the customer then answered (not the AI's closing line).
+      const isAsk = (i: number) => t[i].role === 'ai' && /[?？]/.test(t[i].text) && t[i + 1]?.role === 'customer' && /whatsapp|వాట్సాప్|व्हाट्सऐप|व्हाट्सएप|offer|ఆఫర్|ऑफ़र|call you|కాల్ చేయ|कॉल कर/i.test(t[i].text);
+      const asked = t.map((_, i) => (isAsk(i) ? i : -1)).filter((i) => i >= 0).slice(-2);
+      if (asked.length) return `${this.mode === 'live' ? 'AI call' : 'Test call'} on ${when}. ${asked.map(said).join(' Then ')}`;
+    }
+    const last = [...t].reverse().find((e) => e.role === 'customer');
+    return `${this.mode === 'live' ? 'AI call' : 'Test call'} on ${when}. Customer said: "${(last?.text ?? '').slice(0, 300)}"`;
+  }
+
   private async saveToLead(outcome: string, summary: string, nextAction: string) {
     const lead = await prisma.lead.findUnique({ where: { id: this.lead.id } });
     if (!lead) return;
@@ -234,6 +258,11 @@ export class CallSession {
       data.followUpReason = next.followUpReason;
     }
     const updated = await prisma.lead.update({ where: { id: lead.id }, data });
+    await recordConsentChanges(lead.id, lead, updated, {
+      source: this.mode === 'live' ? 'ai_call' : 'test_call',
+      wording: this.consentWording(outcome === 'opted_out'),
+      recordedBy: 'ai',
+    });
 
     // Keep the linked customer record up to date (only fills empty fields).
     if (updated.customerId && c.location) {
@@ -249,7 +278,7 @@ export class CallSession {
     const summaryWanted = this.settings.sendCallSummary && spoke && !['opted_out', 'not_interested', 'incomplete', 'no_answer'].includes(outcome);
     try {
       if (summaryWanted && (updated.consentWhatsapp || (updated.consentEmail && updated.email))) {
-        const recap = customerRecap(c, lang, { appointmentAt: appt?.startsAt, callbackAt: this.state.callbackAt, handover: outcome === 'handover', pricePerSqft: this.settings.knowledgeBase.startingPricePerSqft });
+        const recap = customerRecap(c, lang, { appointmentAt: appt?.startsAt, callbackAt: this.state.callbackAt, handover: outcome === 'handover', pricePerSqft: this.settings.knowledgeBase.priceApproved ? this.settings.knowledgeBase.startingPricePerSqft : null });
         if (recap) {
           const r = await sendLeadMessage(updated, this.settings, { kind: 'call_summary', language: lang, detail: recap, triggeredBy: 'auto' });
           if (appt && r.log.status === 'sent' && r.sent) await prisma.appointment.update({ where: { id: appt.id }, data: { confirmationSent: true } });

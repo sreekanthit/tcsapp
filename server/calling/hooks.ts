@@ -25,6 +25,7 @@ import { handleExotelStatus } from './dialer.js';
 import { unsubscribeToken } from './messages.js';
 import { docToken } from './billing.js';
 import { agreementHtml, invoiceHtml } from './billingDocs.js';
+import { recordConsentChanges, type ConsentSource } from './consent.js';
 import { getActivePricing } from '../controllers/pricingController.js';
 
 type RawReq = Request & { rawBody?: Buffer };
@@ -63,14 +64,15 @@ function requireMeta(req: RawReq) {
 const truthy = (v: unknown) => v === true || ['true', 'yes', 'y', '1', 'on', 'agree', 'agreed'].includes(String(v ?? '').trim().toLowerCase());
 
 /** Creates the lead, or adds to the existing one with the same phone number. */
-async function upsertLead(input: { name: string; phone: string; email?: string | null; source: string; sourceRef?: string | null; location?: string | null; bhk?: string | null; notes?: string; consentCall: boolean; consentWhatsapp: boolean; consentEmail?: boolean; consentOffers?: boolean; consentNote: string; language?: string | null }) {
+async function upsertLead(input: { name: string; phone: string; email?: string | null; source: string; sourceRef?: string | null; location?: string | null; bhk?: string | null; notes?: string; consentCall: boolean; consentWhatsapp: boolean; consentEmail?: boolean; consentOffers?: boolean; consentNote: string; language?: string | null; consentSource: ConsentSource; consentWording?: string | null }) {
   const phone = normalizePhone(input.phone);
   if (!phone) throw new HttpError(400, 'Invalid phone number');
   const existing = await prisma.lead.findUnique({ where: { phone } });
   const settings = await getSettings();
+  const consentMeta = { source: input.consentSource, wording: input.consentWording ?? input.consentNote, recordedBy: 'customer' };
   if (existing) {
     // Duplicate: keep one lead, add the new enquiry to its notes. Never turn consent back on for someone who opted out.
-    return prisma.lead.update({
+    const updated = await prisma.lead.update({
       where: { id: existing.id },
       data: {
         notes: `${existing.notes}\n${new Date().toISOString().slice(0, 10)} New enquiry again from ${input.source}.${input.notes ? ' ' + input.notes : ''}`.trim().slice(0, 4000),
@@ -81,10 +83,12 @@ async function upsertLead(input: { name: string; phone: string; email?: string |
         location: existing.location ?? input.location ?? null,
       },
     });
+    await recordConsentChanges(updated.id, existing, updated, consentMeta);
+    return updated;
   }
   const sc = scoreLead({ location: input.location, bhk: input.bhk });
   const auto = settings.autoCallNewLeads && !settings.testMode && input.consentCall ? { nextFollowUpAt: new Date(), followUpReason: 'new_lead' } : {};
-  return prisma.lead.create({
+  const created = await prisma.lead.create({
     data: {
       name: input.name.slice(0, 120) || 'Website enquiry', phone, email: input.email ?? null, source: input.source, sourceRef: input.sourceRef ?? null,
       location: input.location ?? null, bhk: input.bhk ?? null, notes: input.notes ?? '', language: input.language ?? null,
@@ -93,6 +97,8 @@ async function upsertLead(input: { name: string; phone: string; email?: string |
       score: sc.score, scoreValue: sc.value, ...auto,
     },
   });
+  await recordConsentChanges(created.id, null, created, consentMeta);
+  return created;
 }
 
 const webLead = z.object({
@@ -108,6 +114,8 @@ const webLead = z.object({
   consentWhatsapp: z.unknown().optional(),
   consentEmail: z.unknown().optional(),
   consentOffers: z.unknown().optional(),
+  /** The exact consent sentence shown next to the tick boxes on the form (saved as evidence). */
+  consentText: z.string().trim().max(1000).optional(),
 });
 
 hooks.post(
@@ -118,6 +126,8 @@ hooks.post(
     const lead = await upsertLead({
       ...b, notes: b.message, consentCall: truthy(b.consentCall), consentWhatsapp: truthy(b.consentWhatsapp), consentEmail: truthy(b.consentEmail), consentOffers: truthy(b.consentOffers),
       consentNote: `Consent from the ${b.source} form on ${new Date().toISOString().slice(0, 10)}`,
+      consentSource: b.source === 'import' ? 'import' : b.source === 'manual' ? 'staff' : 'website_form',
+      consentWording: b.consentText ? `Form text: "${b.consentText}"` : `Ticked on the ${b.source} form (the form did not send its consent wording)`,
     });
     res.status(201).json({ id: lead.id });
   }),
@@ -147,6 +157,8 @@ hooks.post(
           const r = await fetch(`https://graph.facebook.com/${callingEnv.meta.apiVersion}/${encodeURIComponent(id)}?fields=field_data,platform,created_time&access_token=${encodeURIComponent(callingEnv.meta.pageAccessToken)}`);
           const j = (await r.json()) as { field_data?: { name: string; values: string[] }[]; platform?: string };
           const f = (k: RegExp) => j.field_data?.find((x) => k.test(x.name))?.values?.[0] ?? '';
+          const consentQ = /call.*consent|consent.*call|can_we_call|whatsapp|email.*(consent|updates)|(consent|updates).*email|offer|promot|marketing/i;
+          const answers = (j.field_data ?? []).filter((x) => consentQ.test(x.name)).map((x) => `${x.name} = ${x.values?.[0] ?? ''}`);
           await upsertLead({
             name: f(/full_name|^name$/i), phone: f(/phone/i), email: f(/email/i) || null,
             source: j.platform === 'ig' ? 'instagram' : 'facebook', sourceRef: id, location: f(/city|location|area/i) || null, bhk: f(/bhk/i) || null,
@@ -156,6 +168,8 @@ hooks.post(
             consentEmail: truthy(f(/email.*(consent|updates)|(consent|updates).*email/i)),
             consentOffers: truthy(f(/offer|promot|marketing/i)),
             consentNote: `Consent from the Meta lead form on ${new Date().toISOString().slice(0, 10)}`,
+            consentSource: 'meta_form',
+            consentWording: answers.length ? `Lead form answers: ${answers.join('; ')}` : 'The lead form had no consent question',
           });
         } catch (err) {
           console.warn('[calling] Meta lead not saved:', (err as Error).message);
@@ -184,7 +198,11 @@ hooks.post(
           const body = (m.text?.body ?? '').trim();
           const stop = /^(stop|unsubscribe|opt.?out|వద్దు|बंद|रोकें)\b/i.test(body);
           await prisma.callLog.create({ data: { leadId: lead.id, direction: 'inbound', channel: 'whatsapp', mode: 'live', provider: 'whatsapp', status: 'completed', outcome: stop ? 'opted_out' : 'message_received', messageText: body.slice(0, 1000), triggeredBy: 'inbound', startedAt: new Date(), endedAt: new Date() } });
-          if (stop) await prisma.lead.update({ where: { id: lead.id }, data: { optedOut: true, optedOutAt: new Date(), consentCall: false, consentWhatsapp: false, consentEmail: false, consentOffers: false, status: 'DoNotCall', nextFollowUpAt: null, followUpReason: null } });
+          if (stop) {
+            const off = { consentCall: false, consentWhatsapp: false, consentEmail: false, consentOffers: false };
+            await prisma.lead.update({ where: { id: lead.id }, data: { optedOut: true, optedOutAt: new Date(), ...off, status: 'DoNotCall', nextFollowUpAt: null, followUpReason: null } });
+            await recordConsentChanges(lead.id, lead, off, { source: 'whatsapp_reply', wording: `Replied on WhatsApp: "${body.slice(0, 200)}"`, recordedBy: 'customer' });
+          }
           else await prisma.lead.update({ where: { id: lead.id }, data: { nextAction: 'Customer replied on WhatsApp – read and answer.', nextFollowUpAt: new Date(), followUpReason: 'human_callback' } });
         }
       }
@@ -235,6 +253,7 @@ hooks.get(
     const lead = good ? await prisma.lead.findUnique({ where: { id } }) : null;
     if (lead) {
       await prisma.lead.update({ where: { id }, data: { consentEmail: false, consentOffers: false, notes: `${lead.notes}\nUnsubscribed from emails and offers on ${new Date().toISOString().slice(0, 10)} (email link).`.trim() } });
+      await recordConsentChanges(id, lead, { consentEmail: false, consentOffers: false }, { source: 'email_link', wording: 'Clicked the unsubscribe link in an email', recordedBy: 'customer' });
       await prisma.callLog.create({ data: { leadId: id, direction: 'inbound', channel: 'email', mode: 'live', provider: 'link', status: 'completed', outcome: 'opted_out', messageText: 'Unsubscribed from emails and offers', triggeredBy: 'inbound', startedAt: new Date(), endedAt: new Date() } });
     }
     res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>The Cubik Spaces</h2><p>${lead ? 'You will not get more emails or offers from us.' : 'This link is not valid.'}</p></body>`);
