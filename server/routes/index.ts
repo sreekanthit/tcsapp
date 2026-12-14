@@ -31,6 +31,17 @@
  *  GET/POST /leads/:id/site-updates   site updates; saving one messages the client (WhatsApp / email)
  *  /offers, /offers/:id/preview, /offers/:id/send (send: admin)   offers to leads who agreed to them
  *
+ *  Operations (see docs/OPERATIONS.md):
+ *  GET /team                          active team members (for chat mentions and attendance)
+ *  GET /ops/projects, GET/PATCH /ops/projects/:id, PUT /ops/projects/:id/milestones   site projects, plan
+ *  GET /ops/finance                   payments, receivables, payables, TDS, approvals
+ *  POST /ops/projects/:id/expenses, PATCH/DELETE (admin) /ops/expenses/:id   site expenses
+ *  GET/POST /ops/vendors, PATCH/DELETE (admin) /ops/vendors/:id
+ *  GET/POST /ops/purchases, PATCH /ops/purchases/:id (approve: admin), POST /ops/purchases/:id/pay, DELETE (admin)
+ *  GET /ops/chat, GET/POST /ops/chat/:id   team chat per project; GET /ops/whatsapp   WhatsApp inbox
+ *  GET /ops/attendance, GET /ops/attendance/me, POST /ops/attendance/check-in|check-out|visit,
+ *  PUT /ops/attendance/:userId/:day (admin)
+ *
  *  Billing (see docs/BILLING.md):
  *  GET/POST /billing/orders, GET/PATCH/DELETE (admin) /billing/orders/:id   orders with a payment schedule
  *  PATCH /billing/orders/:id/consent    client agreed to payment messages on WhatsApp / email
@@ -50,6 +61,7 @@ import * as auth from '../controllers/authController.js';
 import * as calling from '../controllers/callingController.js';
 import * as offers from '../controllers/offersController.js';
 import * as insights from '../controllers/insightsController.js';
+import * as ops from '../controllers/opsController.js';
 import * as billing from '../controllers/billingController.js';
 import * as customers from '../controllers/customersController.js';
 import * as floorPlans from '../controllers/floorPlansController.js';
@@ -147,6 +159,35 @@ api.post('/offers/:id/preview', h(offers.previewOffer));
 api.post('/offers/:id/send', requireAdmin, h(offers.sendOffer));
 
 // Billing: orders, payment schedule, invoices, payment reminders, client agreement
+api.get('/team', h(ops.team));
+api.get('/ops/projects', h(ops.listProjects));
+api.get('/ops/projects/:id', h(ops.getProject));
+api.patch('/ops/projects/:id', h(ops.updateProject));
+api.put('/ops/projects/:id/milestones', h(ops.saveMilestones));
+api.post('/ops/projects/:id/expenses', h(ops.createExpense));
+api.patch('/ops/expenses/:id', h(ops.updateExpense));
+api.delete('/ops/expenses/:id', requireAdmin, h(ops.removeExpense));
+api.get('/ops/finance', h(ops.finance));
+api.get('/ops/vendors', h(ops.listVendors));
+api.post('/ops/vendors', h(ops.createVendor));
+api.patch('/ops/vendors/:id', h(ops.updateVendor));
+api.delete('/ops/vendors/:id', requireAdmin, h(ops.removeVendor));
+api.get('/ops/purchases', h(ops.listPurchases));
+api.post('/ops/purchases', h(ops.createPurchase));
+api.patch('/ops/purchases/:id', h(ops.updatePurchase));
+api.post('/ops/purchases/:id/pay', h(ops.payPurchase));
+api.delete('/ops/purchases/:id', requireAdmin, h(ops.removePurchase));
+api.get('/ops/chat', h(ops.chatThreads));
+api.get('/ops/chat/:id', h(ops.chatMessages));
+api.post('/ops/chat/:id', h(ops.postChat));
+api.get('/ops/whatsapp', h(ops.whatsappInbox));
+api.get('/ops/attendance', h(ops.attendanceDay));
+api.get('/ops/attendance/me', h(ops.myAttendance));
+api.post('/ops/attendance/check-in', h(ops.checkIn));
+api.post('/ops/attendance/check-out', h(ops.checkOut));
+api.post('/ops/attendance/visit', h(ops.addVisit));
+api.put('/ops/attendance/:userId/:day', requireAdmin, h(ops.setAttendance));
+
 api.get('/billing/orders', h(billing.listOrders));
 api.post('/billing/orders', h(billing.createOrder));
 api.get('/billing/orders/:id', h(billing.getOrder));

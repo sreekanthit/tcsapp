@@ -315,25 +315,25 @@ model PricingRule {
 // ---------------------------------------------------------------------
 
 model Quotation {
-  id              String          @id @default(cuid())
-  number          String          @unique // CS-2026-0001
-  status          QuotationStatus @default(Estimated)
-  subtotal        Decimal         @db.Decimal(12, 2)
-  installation    Decimal         @db.Decimal(12, 2)
-  discount        Decimal         @db.Decimal(12, 2)
-  taxable         Decimal         @db.Decimal(12, 2)
-  gst             Decimal         @db.Decimal(12, 2)
-  total           Decimal         @db.Decimal(12, 2)
-  breakdown       Json // line items exactly as shown on the PDF
-  configSnapshot  Json // the design at the time of quoting
-  kitchenSnapshot Json? // the kitchen design at the time of quoting (kitchen projects)
-  rooms           Json? // full-house quotation: every room with its design and price
-  houseDiscountPercent Decimal? @db.Decimal(5, 2) // extra discount on the whole house
-  pdfUrl          String?
-  validUntil      DateTime
-  approvedAt      DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  id                   String          @id @default(cuid())
+  number               String          @unique // CS-2026-0001
+  status               QuotationStatus @default(Estimated)
+  subtotal             Decimal         @db.Decimal(12, 2)
+  installation         Decimal         @db.Decimal(12, 2)
+  discount             Decimal         @db.Decimal(12, 2)
+  taxable              Decimal         @db.Decimal(12, 2)
+  gst                  Decimal         @db.Decimal(12, 2)
+  total                Decimal         @db.Decimal(12, 2)
+  breakdown            Json // line items exactly as shown on the PDF
+  configSnapshot       Json // the design at the time of quoting
+  kitchenSnapshot      Json? // the kitchen design at the time of quoting (kitchen projects)
+  rooms                Json? // full-house quotation: every room with its design and price
+  houseDiscountPercent Decimal?        @db.Decimal(5, 2) // extra discount on the whole house
+  pdfUrl               String?
+  validUntil           DateTime
+  approvedAt           DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
   projectId     String
   project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -379,65 +379,65 @@ model FloorPlan {
 /// A sales lead: from ads, the website, WhatsApp, an incoming call or a customer.
 /// Phone numbers are stored as +91XXXXXXXXXX.
 model Lead {
-  id               String    @id @default(cuid())
-  name             String
-  phone            String    @unique
-  email            String?
+  id                String    @id @default(cuid())
+  name              String
+  phone             String    @unique
+  email             String?
   /// facebook | instagram | website | whatsapp | manual | customer | inbound_call | import
-  source           String    @default("manual")
-  sourceRef        String?
-  customerId       String?   @unique
+  source            String    @default("manual")
+  sourceRef         String?
+  customerId        String?   @unique
   /// New | Contacted | Qualified | Appointment | Converted | NotInterested | DoNotCall
-  status           String    @default("New")
+  status            String    @default("New")
   /// HOT | WARM | COLD
-  score            String    @default("COLD")
-  scoreValue       Int       @default(0)
+  score             String    @default("COLD")
+  scoreValue        Int       @default(0)
   /// en | te | hi (null until known)
-  language         String?
+  language          String?
   /// new_apartment | existing_house | villa | independent_house | other
-  propertyType     String?
-  isNewPurchase    Boolean?
-  sizeSqft         Int?
-  bhk              String?
-  location         String?
-  community        String?
-  siteAvailable    Boolean?
+  propertyType      String?
+  isNewPurchase     Boolean?
+  sizeSqft          Int?
+  bhk               String?
+  location          String?
+  community         String?
+  siteAvailable     Boolean?
   /// immediate | 1_3_months | 3_6_months | later | unknown
-  startTimeline    String?
+  startTimeline     String?
   /// below_5L | 5_10L | 10_15L | 15_20L | above_20L | not_decided
-  budgetRange      String?
-  services         String[]  @default([])
-  comparing        Boolean?
+  budgetRange       String?
+  services          String[]  @default([])
+  comparing         Boolean?
   wantsConsultation Boolean?
-  assignedTo       String?
+  assignedTo        String?
   // ----- consent and contact preferences -----
-  consentCall      Boolean   @default(false)
-  consentWhatsapp  Boolean   @default(false)
-  consentNote      String?
-  consentAt        DateTime?
+  consentCall       Boolean   @default(false)
+  consentWhatsapp   Boolean   @default(false)
+  consentNote       String?
+  consentAt         DateTime?
   /// Agreed to updates by email (call summaries, appointment details)
-  consentEmail     Boolean   @default(false)
+  consentEmail      Boolean   @default(false)
   /// Agreed to receive offers and promotions (marketing). Separate from call / update consent.
-  consentOffers    Boolean   @default(false)
-  offersConsentAt  DateTime?
-  lastOfferAt      DateTime?
+  consentOffers     Boolean   @default(false)
+  offersConsentAt   DateTime?
+  lastOfferAt       DateTime?
   /// Number is on the national Do Not Disturb list (NCPR)
-  dnd              Boolean   @default(false)
-  optedOut         Boolean   @default(false)
-  optedOutAt       DateTime?
+  dnd               Boolean   @default(false)
+  optedOut          Boolean   @default(false)
+  optedOutAt        DateTime?
   preferredCallTime String?
   // ----- follow-up -----
-  nextFollowUpAt   DateTime?
-  followUpReason   String?
-  unansweredCalls  Int       @default(0)
-  totalCalls       Int       @default(0)
-  lastContactedAt  DateTime?
-  summary          String    @default("")
-  nextAction       String?
-  notes            String    @default("")
-  convertedAt      DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  nextFollowUpAt    DateTime?
+  followUpReason    String?
+  unansweredCalls   Int       @default(0)
+  totalCalls        Int       @default(0)
+  lastContactedAt   DateTime?
+  summary           String    @default("")
+  nextAction        String?
+  notes             String    @default("")
+  convertedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   calls        CallLog[]
   appointments Appointment[]
@@ -450,45 +450,45 @@ model Lead {
 
 /// One call or message with a lead (AI voice call, WhatsApp or SMS).
 model CallLog {
-  id              String    @id @default(cuid())
-  leadId          String
-  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  id               String    @id @default(cuid())
+  leadId           String
+  lead             Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
   /// outbound | inbound
-  direction       String    @default("outbound")
+  direction        String    @default("outbound")
   /// voice | whatsapp | sms | email
-  channel         String    @default("voice")
+  channel          String    @default("voice")
   /// What a message was: follow_up | appointment | call_summary | offer (null for calls)
-  kind            String?
+  kind             String?
   /// The offer this message belongs to
-  offerId         String?
+  offerId          String?
   /// test | live
-  mode            String    @default("test")
-  provider        String    @default("simulator")
-  providerCallId  String?
+  mode             String    @default("test")
+  provider         String    @default("simulator")
+  providerCallId   String?
   /// queued | blocked | ringing | in_progress | completed | no_answer | busy | failed | sent
-  status          String    @default("queued")
+  status           String    @default("queued")
   /// qualified | callback | appointment | not_interested | opted_out | handover | no_answer | incomplete | message_sent | blocked
-  outcome         String?
-  language        String?
-  startedAt       DateTime?
-  endedAt         DateTime?
-  durationSec     Int?
-  recordingUrl    String?
+  outcome          String?
+  language         String?
+  startedAt        DateTime?
+  endedAt          DateTime?
+  durationSec      Int?
+  recordingUrl     String?
   recordingConsent Boolean?
   /// [{ role: 'ai' | 'customer' | 'system', text, at, lang }]
-  transcript      Json      @default("[]")
-  summary         String?
+  transcript       Json      @default("[]")
+  summary          String?
   /// positive | neutral | negative
-  sentiment       String?
-  nextAction      String?
-  extracted       Json?
-  handoverReason  String?
-  blockedReason   String?
-  messageText     String?
+  sentiment        String?
+  nextAction       String?
+  extracted        Json?
+  handoverReason   String?
+  blockedReason    String?
+  messageText      String?
   /// user id, or "auto" for the follow-up engine, or "inbound"
-  triggeredBy     String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  triggeredBy      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([leadId])
   @@index([providerCallId])
@@ -545,83 +545,83 @@ model Appointment {
 
 /// One row (id "default") with the AI calling rules and the knowledge base.
 model CallingSettings {
-  id                    String   @id @default("default")
-  testMode              Boolean  @default(true)
-  autoCallNewLeads      Boolean  @default(false)
-  autoFollowUps         Boolean  @default(false)
+  id                      String   @id @default("default")
+  testMode                Boolean  @default(true)
+  autoCallNewLeads        Boolean  @default(false)
+  autoFollowUps           Boolean  @default(false)
   /// Calls are placed only between these hours, India time (24h clock, end hour not included)
-  callStartHour         Int      @default(10)
-  callEndHour           Int      @default(19)
+  callStartHour           Int      @default(10)
+  callEndHour             Int      @default(19)
   /// 0 = Sunday … 6 = Saturday
-  callDays              Int[]    @default([1, 2, 3, 4, 5, 6])
-  maxUnansweredCalls    Int      @default(3)
-  retryAfterHours       Int      @default(4)
-  warmFollowUpDays      Int      @default(7)
-  coldFollowUpDays      Int      @default(30)
-  afterConsultationDays Int      @default(2)
-  maxCallsPerLeadPerDay Int      @default(2)
+  callDays                Int[]    @default([1, 2, 3, 4, 5, 6])
+  maxUnansweredCalls      Int      @default(3)
+  retryAfterHours         Int      @default(4)
+  warmFollowUpDays        Int      @default(7)
+  coldFollowUpDays        Int      @default(30)
+  afterConsultationDays   Int      @default(2)
+  maxCallsPerLeadPerDay   Int      @default(2)
   /// At most this many live AI calls at the same time (all leads together)
-  maxConcurrentCalls    Int      @default(2)
-  recordCalls           Boolean  @default(true)
-  retentionDays         Int      @default(180)
-  appointmentDays       Int[]    @default([1, 2, 3, 4, 5, 6])
-  appointmentStartHour  Int      @default(10)
-  appointmentEndHour    Int      @default(19)
-  appointmentSlotMin    Int      @default(60)
-  appointmentsPerSlot   Int      @default(1)
+  maxConcurrentCalls      Int      @default(2)
+  recordCalls             Boolean  @default(true)
+  retentionDays           Int      @default(180)
+  appointmentDays         Int[]    @default([1, 2, 3, 4, 5, 6])
+  appointmentStartHour    Int      @default(10)
+  appointmentEndHour      Int      @default(19)
+  appointmentSlotMin      Int      @default(60)
+  appointmentsPerSlot     Int      @default(1)
   /// [{ name, phone }] people a call can be handed over to
-  salesTeam             Json     @default("[]")
-  knowledgeBase         Json     @default("{}")
+  salesTeam               Json     @default("[]")
+  knowledgeBase           Json     @default("{}")
   /// After a call, send the customer a short summary (WhatsApp, or email if no WhatsApp consent)
-  sendCallSummary       Boolean  @default(true)
-  autoBillReminders       Boolean @default(true) // payment reminders go by themselves (only when live)
-  billReminderDaysBefore  Int     @default(3) // one reminder this many days before a payment is due
-  billOverdueEveryDays    Int     @default(3) // then every N days while it is overdue
-  billMaxOverdueReminders Int     @default(3) // at most this many overdue reminders per payment
+  sendCallSummary         Boolean  @default(true)
+  autoBillReminders       Boolean  @default(true) // payment reminders go by themselves (only when live)
+  billReminderDaysBefore  Int      @default(3) // one reminder this many days before a payment is due
+  billOverdueEveryDays    Int      @default(3) // then every N days while it is overdue
+  billMaxOverdueReminders Int      @default(3) // at most this many overdue reminders per payment
   /// At most one offer per lead in this many days
-  offerMinGapDays       Int      @default(7)
-  updatedAt             DateTime @updatedAt
+  offerMinGapDays         Int      @default(7)
+  updatedAt               DateTime @updatedAt
 
   @@map("calling_settings")
 }
 
 /// An offer or promotion sent by WhatsApp or email to leads who agreed to receive offers.
 model Offer {
-  id          String    @id @default(cuid())
-  title       String
+  id        String    @id @default(cuid())
+  title     String
   /// Offer text per language: { en, te?, hi? }. Missing languages use English.
-  text        Json      @default("{}")
+  text      Json      @default("{}")
   /// whatsapp | email | both
-  channel     String    @default("whatsapp")
+  channel   String    @default("whatsapp")
   /// Who gets it: { statuses?: string[], sources?: string[], languages?: string[], scores?: string[], createdFrom?: 'YYYY-MM-DD', createdTo?: 'YYYY-MM-DD' }
-  audience    Json      @default("{}")
+  audience  Json      @default("{}")
   /// draft | sent
-  status      String    @default("draft")
+  status    String    @default("draft")
   /// { sent, test, blocked, byReason: { reason: count } }
-  result      Json?
-  createdBy   String?
-  sentAt      DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  result    Json?
+  createdBy String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@map("offers")
 }
 
 /// What happened at the client's site on a day. Saving it can message the client (WhatsApp or email).
 model SiteUpdate {
-  id         String   @id @default(cuid())
-  leadId     String
+  id            String   @id @default(cuid())
+  leadId        String
   /// The day of the work at site (India date, YYYY-MM-DD)
-  day        String
-  text       String
+  day           String
+  text          String
   /// Ready, in progress, delayed… free text the team picks
-  stage      String?
-  createdBy  String?
+  stage         String?
+  createdBy     String?
   /// The message log (CallLog) of the WhatsApp / email that went to the client
-  messageId  String?
+  messageId     String?
   /// sent | test | blocked | not_sent
   messageStatus String?
-  createdAt  DateTime @default(now())
+  createdAt     DateTime @default(now())
 
   @@index([leadId])
   @@map("site_updates")
@@ -644,6 +644,11 @@ model BillingOrder {
   siteAddress String?
   notes       String    @default("")
   remindersOn Boolean   @default(true)
+  /// Site project: planned handover day, stage and who runs it
+  endDate     DateTime?
+  /// design | production | installation | handover | completed
+  stage       String    @default("design")
+  owner       String?
   createdBy   String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -656,6 +661,10 @@ model BillingOrder {
   instalments PaymentInstalment[]
   payments    Payment[]
   agreements  Agreement[]
+  purchases   PurchaseOrder[]
+  expenses    Expense[]
+  milestones  Milestone[]
+  chat        ChatMessage[]
 
   @@index([customerId])
   @@map("billing_orders")
@@ -722,4 +731,149 @@ model Agreement {
 
   @@index([orderId])
   @@map("agreements")
+}
+
+// ---------------------------------------------------------------------
+// Operations: procurement, site expenses, project plan, team chat, attendance
+// ---------------------------------------------------------------------
+
+model Vendor {
+  id        String   @id @default(cuid())
+  name      String
+  /// plywood, hardware, lighting, laminates, labour…
+  category  String?
+  phone     String?
+  email     String?
+  gstin     String?
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+
+  orders   PurchaseOrder[]
+  expenses Expense[]
+
+  @@map("vendors")
+}
+
+/// A purchase order to a vendor, for one site project (or the workshop when orderId is empty).
+model PurchaseOrder {
+  id           String    @id @default(cuid())
+  number       String    @unique // TCS-PO-2026-0001
+  title        String
+  /// [{ name, qty, unit, rate }]
+  items        Json      @default("[]")
+  amount       Decimal   @db.Decimal(12, 2)
+  paidAmount   Decimal   @default(0) @db.Decimal(12, 2)
+  tdsAmount    Decimal   @default(0) @db.Decimal(12, 2)
+  /// requested | approved | ordered | accepted | processing | delivered | cancelled
+  state        String    @default("requested")
+  deliveryDate DateTime?
+  deliveredAt  DateTime?
+  approvedBy   String?
+  notes        String    @default("")
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  vendorId String
+  vendor   Vendor        @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  orderId  String?
+  order    BillingOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([vendorId])
+  @@map("purchase_orders")
+}
+
+/// Other money going out for a site project: labour, transport, site costs.
+model Expense {
+  id         String    @id @default(cuid())
+  title      String
+  /// labour | transport | site | design | other
+  category   String    @default("other")
+  amount     Decimal   @db.Decimal(12, 2)
+  paidAmount Decimal   @default(0) @db.Decimal(12, 2)
+  tdsAmount  Decimal   @default(0) @db.Decimal(12, 2)
+  dueDate    DateTime?
+  paidAt     DateTime?
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+
+  orderId  String
+  order    BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vendorId String?
+  vendor   Vendor?      @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("expenses")
+}
+
+/// One step of a site project's plan (design sign-off, factory, delivery, installation…).
+model Milestone {
+  id           String    @id @default(cuid())
+  position     Int
+  title        String
+  plannedStart DateTime?
+  plannedEnd   DateTime?
+  weight       Int       @default(1)
+  /// pending | in_progress | done
+  status       String    @default("pending")
+  doneAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  orderId String
+  order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("milestones")
+}
+
+/// Team chat, one conversation per site project.
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String?
+  userName  String
+  body      String
+  /// user ids mentioned with @
+  mentions  String[] @default([])
+  createdAt DateTime @default(now())
+
+  orderId String
+  order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("chat_messages")
+}
+
+model ChatRead {
+  userId     String
+  orderId    String
+  lastReadAt DateTime
+
+  @@id([userId, orderId])
+  @@map("chat_reads")
+}
+
+/// One person's day: check in / out, where they worked, visits.
+model Attendance {
+  id           String    @id @default(cuid())
+  userId       String
+  /// India date, YYYY-MM-DD
+  day          String
+  /// present | absent | leave | wfh
+  status       String    @default("present")
+  checkInAt    DateTime?
+  checkOutAt   DateTime?
+  /// office | site | visit | home
+  place        String?
+  placeNote    String?
+  visits       Int       @default(0)
+  visitMinutes Int       @default(0)
+  note         String?
+  updatedBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, day])
+  @@index([day])
+  @@map("attendance")
 }

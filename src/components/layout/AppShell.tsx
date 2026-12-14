@@ -29,6 +29,9 @@ import CallsIcon from '@mui/icons-material/InsightsOutlined';
 import OffersIcon from '@mui/icons-material/LocalOfferOutlined';
 import BillingIcon from '@mui/icons-material/ReceiptLongOutlined';
 import CallSetupIcon from '@mui/icons-material/SupportAgentOutlined';
+import SiteIcon from '@mui/icons-material/EngineeringOutlined';
+import FinanceIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
+import ProcureIcon from '@mui/icons-material/LocalShippingOutlined';
 import { Logo } from './Logo';
 import NewIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import { openWhatsNew } from '../common/WhatsNewDialog';
@@ -73,6 +76,14 @@ const GROUPS: { title?: string; items: NavItem[] }[] = [
       { to: '/house', label: 'Full House Quote', icon: <HouseIcon /> },
       { to: '/quotations', label: 'Quotations', icon: <QuoteIcon /> },
       { to: '/billing', label: 'Billing & Invoices', icon: <BillingIcon /> },
+    ],
+  },
+  {
+    title: 'Operations',
+    items: [
+      { to: '/finance', label: 'Payments', icon: <FinanceIcon />, badge: 'New' },
+      { to: '/site-projects', label: 'Site Projects', icon: <SiteIcon /> },
+      { to: '/procurement', label: 'Procurement', icon: <ProcureIcon /> },
     ],
   },
   {

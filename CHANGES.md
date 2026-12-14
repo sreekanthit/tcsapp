@@ -1,4 +1,35 @@
-# What's new: updates show at once, smaller What's new note (14 Dec 2026)
+# What's new: Payments dashboard, site projects and procurement (14 Dec 2026)
+
+## How to update
+
+This update adds new database tables, so run one extra command. Close the desktop app and any
+server window, then in the project folder:
+
+1. `git pull`
+2. `npm --prefix server install` (makes the database code for the new tables)
+3. `npm --prefix server run db:deploy` (adds the tables: vendors, purchase orders, expenses,
+   milestones, team chat, attendance)
+4. `npm run build`, then open the app. The menu shows **Version 1.10.0**.
+
+## What changed
+
+1. **Payments** (Operations menu): one row per client order from Billing & Invoices with
+   project value, funds received, total receivables (instalments due by today), receivable
+   dues, estimated expenses (purchase orders + site expenses), paid out, total payables,
+   payables due, cash and expected P&L. Download as CSV. Tabs: Receivables, Payables (pay a
+   vendor or mark an expense paid), TDS deductions by vendor, Approvals (admin approves or
+   rejects purchase requests).
+2. **Site projects**: every confirmed order is a site project. Summary with the money strip,
+   planned vs actual progress, milestones (a standard interior plan in one click), cash flow
+   chart, procurement summary, site updates, documents and team chat with @mentions. Tabs for
+   Plan, Procurement, Expenses, Documents and Team chat. Stage, owner, start and handover
+   dates are set with the pencil.
+3. **Procurement**: Requests, Orders (cards for total, accepted, late and payment status;
+   order state can be changed in the table), Deliveries, Inventory (items received from
+   delivered orders) and Vendors. Order numbers look like TCS-PO-2026-0001.
+4. Coming next: Team chat page with a WhatsApp inbox, and live attendance.
+
+# Earlier: updates show at once, smaller What's new note (14 Dec 2026)
 
 ## How to update
 

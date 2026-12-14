@@ -72,11 +72,12 @@ export function amountInWords(n: number): string {
 
 /* ---------------- Numbers (TCS-INV-2026-0001) ---------------- */
 
-type NumberKind = 'ORD' | 'INV' | 'AGR';
+export type NumberKind = 'ORD' | 'INV' | 'AGR' | 'PO';
 
 async function lastNumber(kind: NumberKind, prefix: string) {
   const where = { number: { startsWith: prefix } };
   if (kind === 'ORD') return (await prisma.billingOrder.findFirst({ where, orderBy: { number: 'desc' }, select: { number: true } }))?.number;
+  if (kind === 'PO') return (await prisma.purchaseOrder.findFirst({ where, orderBy: { number: 'desc' }, select: { number: true } }))?.number;
   if (kind === 'AGR') return (await prisma.agreement.findFirst({ where, orderBy: { number: 'desc' }, select: { number: true } }))?.number;
   return (await prisma.payment.findFirst({ where: { invoiceNumber: { startsWith: prefix } }, orderBy: { invoiceNumber: 'desc' }, select: { invoiceNumber: true } }))?.invoiceNumber;
 }

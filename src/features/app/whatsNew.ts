@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.10.0',
+    date: '14 Dec 2026',
+    title: 'Payments dashboard, site projects and procurement',
+    items: [
+      'Payments (Operations menu): every client order from Billing & Invoices with project value, funds received, receivables, dues, expenses, paid out, vendor dues, cash and expected P&L. Tabs for Receivables, Payables, TDS and Approvals.',
+      'Site projects: each confirmed order gets a summary with planned vs actual progress, milestones, cash flow, purchases, expenses, documents and team chat with @mentions.',
+      'Procurement: purchase requests, orders with payment and delivery state, deliveries, inventory received and vendors. Team members raise requests; an admin approves them.',
+    ],
+  },
+  {
     version: '1.9.1',
     date: '14 Dec 2026',
     title: 'Smaller What\'s new note, updates show at once',
