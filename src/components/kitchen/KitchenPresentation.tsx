@@ -10,6 +10,7 @@ import { useKitchenPrice } from '../../hooks/useKitchen';
 import { Logo } from '../layout/Logo';
 import { MaterialSwatch } from '../materials/MaterialSwatch';
 import { formatINR } from '../../utils/format';
+import { useShowDesignPrices } from '../../features/app/designPrices';
 
 export function KitchenPresentation() {
   const dispatch = useAppDispatch();
@@ -17,6 +18,7 @@ export function KitchenPresentation() {
   const materials = useAppSelector((s) => s.materials.items);
   const customer = useAppSelector((s) => s.customers.items.find((c) => c.id === customerId));
   const price = useKitchenPrice();
+  const showPrices = useShowDesignPrices();
   const find = (id: string) => materials.find((m) => m.id === id);
   const rows = [
     { label: 'Bottom units', m: find(config.baseMaterialId) },
@@ -62,11 +64,13 @@ export function KitchenPresentation() {
           ))}
         </Stack>
       </Box>
-      <Box sx={{ position: 'absolute', right: 24, bottom: 24, bgcolor: '#2b2a28', color: '#fff', borderRadius: 4, p: 3, minWidth: 260, boxShadow: '0 20px 50px rgba(30,20,10,0.25)' }}>
+      {showPrices && (
+        <Box sx={{ position: 'absolute', right: 24, bottom: 24, bgcolor: '#2b2a28', color: '#fff', borderRadius: 4, p: 3, minWidth: 260, boxShadow: '0 20px 50px rgba(30,20,10,0.25)' }}>
         <Typography variant="overline" sx={{ color: '#d9c7a7' }}>Estimated amount</Typography>
         <Typography sx={{ fontFamily: '"Cormorant Garamond", serif', fontSize: 40, fontWeight: 700, lineHeight: 1.1 }}>{formatINR(price.total)}</Typography>
         <Typography variant="caption" sx={{ opacity: 0.7 }}>Including GST & installation · Estimate, subject to site measurement</Typography>
       </Box>
+      )}
       <Button variant="contained" startIcon={<EditIcon />} onClick={() => dispatch(kitchenActions.setMode('edit'))} sx={{ position: 'absolute', right: 24, top: 90, bgcolor: 'rgba(43,42,40,0.85)' }}>
         Back to editing
       </Button>

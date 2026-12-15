@@ -12,6 +12,7 @@ import { usePrice } from '../../hooks/usePrice';
 import { Logo } from '../layout/Logo';
 import { MaterialSwatch } from '../materials/MaterialSwatch';
 import { formatINR, ftIn } from '../../utils/format';
+import { useShowDesignPrices } from '../../features/app/designPrices';
 
 export function PresentationOverlay() {
   const dispatch = useAppDispatch();
@@ -20,6 +21,7 @@ export function PresentationOverlay() {
   const customer = useAppSelector((s) => s.customers.items.find((c) => c.id === customerId));
   const accessories = useAppSelector((s) => s.pricing.rules.accessories);
   const price = usePrice();
+  const showPrices = useShowDesignPrices();
 
   const ext = materials.find((m) => m.id === config.externalMaterialId);
   const int = materials.find((m) => m.id === config.internalMaterialId);
@@ -79,11 +81,13 @@ export function PresentationOverlay() {
       </Box>
 
       {/* Price card */}
-      <Box sx={{ position: 'absolute', right: 24, bottom: 24, bgcolor: '#2b2a28', color: '#fff', borderRadius: 4, p: 3, minWidth: 260, boxShadow: '0 20px 50px rgba(30,20,10,0.25)' }}>
+      {showPrices && (
+        <Box sx={{ position: 'absolute', right: 24, bottom: 24, bgcolor: '#2b2a28', color: '#fff', borderRadius: 4, p: 3, minWidth: 260, boxShadow: '0 20px 50px rgba(30,20,10,0.25)' }}>
         <Typography variant="overline" sx={{ color: '#d9c7a7' }}>Estimated amount</Typography>
         <Typography sx={{ fontFamily: '"Cormorant Garamond", serif', fontSize: 40, fontWeight: 700, lineHeight: 1.1 }}>{formatINR(price.total)}</Typography>
         <Typography variant="caption" sx={{ opacity: 0.7 }}>Including GST & installation · Estimate, subject to site measurement</Typography>
       </Box>
+      )}
 
       {/* Back to editing */}
       <Button variant="contained" startIcon={<EditIcon />} onClick={() => dispatch(designerActions.setMode('edit'))} sx={{ position: 'absolute', right: 24, top: 90, bgcolor: 'rgba(43,42,40,0.85)' }}>

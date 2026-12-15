@@ -21,6 +21,7 @@ import { CustomerPicker } from '../customers/CustomerPicker';
 import { QuotationDialog } from '../quotation/QuotationDialog';
 import { Logo } from '../layout/Logo';
 import { useNotify } from '../common/Notifier';
+import { useShowDesignPrices } from '../../features/app/designPrices';
 
 export function KitchenTopBar({ tablet, onToggleLeft, onToggleRight }: { tablet: boolean; onToggleLeft: () => void; onToggleRight: () => void }) {
   const dispatch = useAppDispatch();
@@ -33,6 +34,7 @@ export function KitchenTopBar({ tablet, onToggleLeft, onToggleRight }: { tablet:
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<null | 'save' | 'assign'>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const showPrices = useShowDesignPrices();
 
   const doSave = async (customerId?: string) => {
     setSaving(true);
@@ -80,9 +82,11 @@ export function KitchenTopBar({ tablet, onToggleLeft, onToggleRight }: { tablet:
       <Button variant="outlined" color="inherit" startIcon={<PresentIcon />} onClick={() => dispatch(kitchenActions.setMode('presentation'))} sx={{ borderColor: 'divider', minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Customer presentation'}
       </Button>
-      <Button variant="contained" startIcon={<QuoteIcon />} onClick={() => setQuoteOpen(true)} sx={{ minWidth: small ? 0 : undefined }}>
+      {showPrices && (
+        <Button variant="contained" startIcon={<QuoteIcon />} onClick={() => setQuoteOpen(true)} sx={{ minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Generate quotation'}
       </Button>
+      )}
       {tablet && (
         <Tooltip title="Box, laminates, price">
           <IconButton onClick={onToggleRight} aria-label="Open settings panel"><TuneIcon /></IconButton>

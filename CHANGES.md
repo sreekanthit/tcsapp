@@ -1,4 +1,19 @@
-# What's new: customer journey as per the specification (1.13.0, 15 Dec 2026)
+# What's new: no prices in the design tools (1.13.1, 15 Dec 2026)
+
+## How to update
+
+`git pull`, then `npm run build`. If you have not done the 1.13.0 steps below yet, do those
+instead (they include the database step).
+
+## What changed
+
+1. The older kitchen, wardrobe and floor plan tools (under More tools) no longer show the
+   estimated amount, the price breakdown or the **Generate quotation** button, in the editor or
+   in the customer presentation. Prices are made in **Quotations**, from the design code.
+2. An admin can show them again: **Settings**, then **Prices in the older design tools**. This is
+   saved on that computer.
+
+# Earlier: customer journey as per the specification (1.13.0, 15 Dec 2026)
 
 ## How to update
 

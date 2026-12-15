@@ -23,6 +23,7 @@ import { CustomerPicker } from '../customers/CustomerPicker';
 import { QuotationDialog } from '../quotation/QuotationDialog';
 import { Logo } from '../layout/Logo';
 import { useNotify } from '../common/Notifier';
+import { useShowDesignPrices } from '../../features/app/designPrices';
 
 interface Props {
   tablet: boolean;
@@ -41,6 +42,7 @@ export function DesignerTopBar({ tablet, onToggleLeft, onToggleRight }: Props) {
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<null | 'save' | 'assign'>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const showPrices = useShowDesignPrices();
 
   const doSave = async (customerId?: string) => {
     setSaving(true);
@@ -111,9 +113,11 @@ export function DesignerTopBar({ tablet, onToggleLeft, onToggleRight }: Props) {
       <Button variant="outlined" color="inherit" startIcon={<PresentIcon />} onClick={() => dispatch(designerActions.setMode('presentation'))} disabled={d.emptyRoom} sx={{ borderColor: 'divider', minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Customer presentation'}
       </Button>
-      <Button variant="contained" startIcon={<QuoteIcon />} onClick={() => setQuoteOpen(true)} disabled={d.emptyRoom} sx={{ minWidth: small ? 0 : undefined }}>
+      {showPrices && (
+        <Button variant="contained" startIcon={<QuoteIcon />} onClick={() => setQuoteOpen(true)} disabled={d.emptyRoom} sx={{ minWidth: small ? 0 : undefined }}>
         {small ? '' : 'Generate quotation'}
       </Button>
+      )}
       {tablet && (
         <Tooltip title="Dimensions, shutters, price">
           <IconButton onClick={onToggleRight} aria-label="Open settings panel"><TuneIcon /></IconButton>

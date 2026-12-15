@@ -11,11 +11,13 @@ import { designerActions } from '../../features/wardrobe/designerSlice';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
 import { useKitchenPrice } from '../../hooks/useKitchen';
 import { formatINR } from '../../utils/format';
+import { useShowDesignPrices } from '../../features/app/designPrices';
 
 export function PriceSummary({ compact = false, kitchen = false }: { compact?: boolean; kitchen?: boolean }) {
   const wardrobePrice = usePrice();
   const kitchenPrice = useKitchenPrice();
   const price = kitchen ? kitchenPrice : wardrobePrice;
+  const showPrices = useShowDesignPrices();
   const dispatch = useAppDispatch();
   const rules = useAppSelector((s) => s.pricing.rules);
   const role = useAppSelector((s) => s.auth.user?.role);
@@ -34,6 +36,10 @@ export function PriceSummary({ compact = false, kitchen = false }: { compact?: b
     setDiscErr(null);
     dispatch(kitchen ? kitchenActions.setDiscount(n) : designerActions.setDiscount(n));
   };
+
+  if (!showPrices) {
+    return <Typography variant="body2" color="text.secondary">No prices in design. Prices are made in Quotations, from the design code.</Typography>;
+  }
 
   return (
     <Box>

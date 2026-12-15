@@ -27,6 +27,7 @@ import { PriceSummary } from '../pricing/PriceSummary';
 import { ModuleGlyph } from './KitchenIcons';
 import { ACCENT, Block, FeetField, INK, Label, PropRow, Stepper, Tile, TileGrid } from './KitchenUi';
 import type { CabinetType, DrawerInsert, DrawerKind, GapUse, KitchenCabinet } from '../../types';
+import { useShowDesignPrices } from '../../features/app/designPrices';
 
 export function KitchenRightPanel() {
   const k = useAppSelector((s) => s.kitchen);
@@ -254,6 +255,7 @@ const selSx = { fontSize: 12.5, fontWeight: 600, '& .MuiSelect-select': { py: 0.
 function Summary() {
   const cfg = useAppSelector((s) => s.kitchen.config);
   const price = useKitchenPrice();
+  const showPrices = useShowDesignPrices();
   const [open, setOpen] = useState(false);
   const count = (t: string) => cfg.cabinets.filter((c) => c.tier === t && c.type !== 'gap').length;
   const drawers = cfg.cabinets.reduce((a, c) => a + c.drawers.length, 0);
@@ -264,14 +266,19 @@ function Summary() {
 
   return (
     <>
-      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', bgcolor: '#faf8f4' }}>
+      {!showPrices && (
+        <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', bgcolor: '#faf8f4' }}>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>No prices in design. Prices are made in Quotations, from the design code.</Typography>
+        </Box>
+      )}
+      {showPrices && <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', bgcolor: '#faf8f4' }}>
         <Typography sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: 'text.secondary' }}>Estimated amount</Typography>
         <Typography sx={{ fontSize: 28, fontWeight: 800, color: INK, lineHeight: 1.2, mt: 0.3 }}>{formatINR(price.total)}</Typography>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{price.discount > 0 ? `After ${formatINR(price.discount)} discount, ` : ''}{price.gst > 0 ? 'including GST and fitting' : 'including fitting'}</Typography>
         <Button fullWidth variant="outlined" color="inherit" startIcon={<ReceiptIcon />} onClick={() => setOpen(true)} sx={{ mt: 1.4, borderColor: 'divider', bgcolor: '#fff' }}>
           See the full breakdown
         </Button>
-      </Box>
+      </Box>}
 
       <Block>
         <Label>{`This ${(KIND_INFO[cfg.kind ?? 'kitchen'] ?? KIND_INFO.kitchen).short.toLowerCase()}`}</Label>
@@ -290,7 +297,7 @@ function Summary() {
             </Box>
           ))}
         </Box>
-        <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mt: 1 }}>Soft-close hinges are counted for you. Their cost is inside the unit price.</Typography>
+        <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mt: 1 }}>Soft-close hinges are counted for you.{showPrices ? ' Their cost is inside the unit price.' : ''}</Typography>
       </Block>
 
       <Block>
@@ -310,7 +317,7 @@ function Summary() {
             </Stack>
           ))}
         </Stack>
-        {(accs.length > 0 || inserts.length > 0) && <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mt: 1 }}>Their prices are listed under Accessories in the full quote.</Typography>}
+        {showPrices && (accs.length > 0 || inserts.length > 0) && <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mt: 1 }}>Their prices are listed under Accessories in the full quote.</Typography>}
       </Block>
 
       <Block sx={{ borderBottom: 0 }}>

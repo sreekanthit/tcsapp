@@ -44,6 +44,7 @@ import { Logo } from '../components/layout/Logo';
 import { planImageFromFile } from '../services/api';
 import { setReturnTo } from '../utils/returnTo';
 import { formatINR, inchesText, parseFeetInches } from '../utils/format';
+import { useShowDesignPrices } from '../features/app/designPrices';
 import { uid } from '../utils/id';
 import type { FloorPlan, Material, PlanRoom, PlanSide, Project } from '../types';
 
@@ -64,6 +65,7 @@ export default function FloorPlanPage() {
   const materials = useAppSelector((s) => s.materials.items);
 
   const [plan, setPlan] = useState<FloorPlan | null>(null);
+  const showPrices = useShowDesignPrices();
   const [tool, setTool] = useState<PlanTool>('select');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showImage, setShowImage] = useState(true);
@@ -476,7 +478,7 @@ export default function FloorPlanPage() {
               busy={busy}
               projects={projects}
               materials={materials}
-              price={(p) => roomFromProject(p, rules, materials).breakdown.total}
+              price={showPrices ? (p) => roomFromProject(p, rules, materials).breakdown.total : undefined}
               onPatch={(patch) => patchRoom(selected.id, patch)}
               onSetScaleFromWidth={(inches) => {
                 update((p) => ({ ...p, pxPerInch: selected.w / inches, calibration: undefined }));
@@ -685,7 +687,7 @@ function RoomPanel(props: {
   busy: boolean;
   projects: Project[];
   materials: Material[];
-  price: (p: Project) => number;
+  price?: (p: Project) => number;
   onPatch: (patch: Partial<PlanRoom>) => void;
   onSetScaleFromWidth: (inches: number) => void;
   onDelete: () => void;
@@ -770,7 +772,7 @@ function RoomPanel(props: {
             )}
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{p.name}</Typography>
-              <Typography variant="caption" color="text.secondary">{designLabel(d.kind)} · {formatINR(props.price(p))}</Typography>
+              <Typography variant="caption" color="text.secondary">{designLabel(d.kind)}{props.price ? ` · ${formatINR(props.price(p))}` : ''}</Typography>
             </Box>
             <Tooltip title="Open the design"><IconButton size="small" onClick={() => props.onOpen(p)}><OpenIcon fontSize="small" /></IconButton></Tooltip>
             <Tooltip title="Take off the plan (the design stays in projects)"><IconButton size="small" onClick={() => props.onUnlink(p.id)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>

@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.13.1',
+    date: '15 Dec 2026',
+    title: 'No prices in the design tools',
+    items: [
+      'The older kitchen, wardrobe and floor plan tools no longer show the estimated amount or the Generate quotation button. Prices are made in Quotations, from the design code.',
+      'An admin can show them again in Settings, under Prices in the older design tools.',
+    ],
+  },
+  {
     version: '1.13.0',
     date: '15 Dec 2026',
     title: 'Customer journey, as per the app specification',

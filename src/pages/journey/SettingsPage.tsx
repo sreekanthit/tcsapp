@@ -1,6 +1,6 @@
 /** Settings: one place for every setup screen, so the main menu stays short. */
 import type { ReactNode } from 'react';
-import { Box, Card, CardActionArea, Grid, Stack, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, FormControlLabel, Grid, Stack, Switch, Typography } from '@mui/material';
 import PaletteIcon from '@mui/icons-material/PaletteOutlined';
 import PriceIcon from '@mui/icons-material/CurrencyRupeeRounded';
 import CallSetupIcon from '@mui/icons-material/SupportAgentOutlined';
@@ -9,6 +9,7 @@ import ArrowIcon from '@mui/icons-material/ArrowForwardRounded';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../hooks/store';
 import { brand } from '../../theme';
+import { setShowDesignPrices, useShowDesignPrices } from '../../features/app/designPrices';
 
 const ITEMS: { to: string; title: string; text: string; icon: ReactNode; admin?: boolean }[] = [
   { to: '/materials', title: 'Material Catalogue', text: 'Laminates, finishes and materials used in designs', icon: <PaletteIcon /> },
@@ -20,6 +21,7 @@ const ITEMS: { to: string; title: string; text: string; icon: ReactNode; admin?:
 export default function SettingsPage() {
   const navigate = useNavigate();
   const role = useAppSelector((s) => s.auth.user?.role);
+  const showPrices = useShowDesignPrices();
   return (
     <Box>
       <Typography sx={{ fontSize: 26, fontWeight: 700, letterSpacing: -0.4 }}>Settings</Typography>
@@ -42,6 +44,15 @@ export default function SettingsPage() {
           </Grid>
         ))}
       </Grid>
+      {role === 'admin' && (
+        <Card sx={{ borderRadius: '12px', p: 2.5, mt: 2 }}>
+          <Typography sx={{ fontWeight: 650 }}>Prices in the older design tools</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            As per the spec, design screens show no prices; prices are made in Quotations from the design code. Turn this on to show the estimated amount and the Generate quotation button again in the older kitchen, wardrobe and floor plan tools on this computer.
+          </Typography>
+          <FormControlLabel control={<Switch checked={showPrices} onChange={(e) => setShowDesignPrices(e.target.checked)} />} label={showPrices ? 'Prices shown in older design tools' : 'Prices hidden in older design tools'} />
+        </Card>
+      )}
     </Box>
   );
 }
