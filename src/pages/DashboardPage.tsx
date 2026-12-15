@@ -1,6 +1,6 @@
 /**
  * Dashboard: one tab per area, each showing only its own cards and table:
- * Sales (leads insight), Payments, Site projects, Procurement, Attendance,
+ * Lead journey (first), Sales (leads insight), Payments, Site projects, Procurement, Attendance,
  * Communication and Design studio (quick actions, key numbers, recent projects).
  */
 import { useState, type ReactNode } from 'react';
@@ -25,6 +25,8 @@ import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { NewDesignDialog } from '../components/dashboard/NewDesignDialog';
 import { ProjectCard } from '../components/dashboard/ProjectCard';
 import { LeadsInsight } from '../components/dashboard/LeadsInsight';
+import { JourneyDashboard } from '../components/dashboard/JourneyDashboard';
+import JourneyIcon from '@mui/icons-material/AltRouteRounded';
 import { AttendanceOverview, CommunicationOverview, PaymentsOverview, ProcurementOverview, ProjectsOverview } from '../components/dashboard/ModuleOverviews';
 import SalesIcon from '@mui/icons-material/TrendingUpRounded';
 import PayIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
@@ -56,12 +58,12 @@ export default function DashboardPage() {
   const materials = useAppSelector((s) => s.materials.items);
   const [newOpen, setNewOpen] = useState(false);
   const [section, setSection] = useState<Area>(() => {
-    const saved = localStorage.getItem('tcs.dashboard.section');
-    return AREAS.some((a) => a.id === saved) ? (saved as Area) : 'insight';
+    const saved = localStorage.getItem('tcs.dashboard.area');
+    return AREAS.some((a) => a.id === saved) ? (saved as Area) : 'journey';
   });
   const pickSection = (v: Area) => {
     setSection(v);
-    try { localStorage.setItem('tcs.dashboard.section', v); } catch { /* private mode */ }
+    try { localStorage.setItem('tcs.dashboard.area', v); } catch { /* private mode */ }
   };
 
   const hour = new Date().getHours();
@@ -223,6 +225,7 @@ export default function DashboardPage() {
         })}
       </Box>
       <Box key={section} className="page-fade">
+        {section === 'journey' && <JourneyDashboard />}
         {section === 'insight' && <LeadsInsight />}
         {section === 'payments' && <PaymentsOverview />}
         {section === 'projects' && <ProjectsOverview />}
@@ -236,8 +239,9 @@ export default function DashboardPage() {
   );
 }
 
-type Area = 'insight' | 'payments' | 'projects' | 'procurement' | 'attendance' | 'communication' | 'studio';
+type Area = 'journey' | 'insight' | 'payments' | 'projects' | 'procurement' | 'attendance' | 'communication' | 'studio';
 const AREAS: { id: Area; label: string; title: string; sub: string; icon: ReactNode }[] = [
+  { id: 'journey', label: 'Lead Journey', title: 'Lead journey', sub: 'Funnel, today\'s follow-ups, recent activity and conversion.', icon: <JourneyIcon /> },
   { id: 'insight', label: 'Sales', title: 'Sales and leads', sub: 'Leads, sales owners and monthly goals.', icon: <SalesIcon /> },
   { id: 'studio', label: 'Design studio', title: 'Design studio', sub: 'Start a design, quotations and recent projects.', icon: <StudioIcon /> },
   { id: 'payments', label: 'Payments', title: 'Payments', sub: 'Money in from clients and money out to vendors.', icon: <PayIcon /> },

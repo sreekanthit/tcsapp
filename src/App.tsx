@@ -39,6 +39,11 @@ const FinancePage = lazy(() => import('./pages/FinancePage'));
 const ProcurementPage = lazy(() => import('./pages/ProcurementPage'));
 const TeamChatPage = lazy(() => import('./pages/TeamChatPage'));
 const AttendancePage = lazy(() => import('./pages/AttendancePage'));
+const LeadManagementPage = lazy(() => import('./pages/journey/LeadManagementPage'));
+const QuotationBuilderPage = lazy(() => import('./pages/journey/QuotationBuilderPage'));
+const FollowUpsPage = lazy(() => import('./pages/journey/FollowUpsPage'));
+const ReportsPage = lazy(() => import('./pages/journey/ReportsPage'));
+const SettingsPage = lazy(() => import('./pages/journey/SettingsPage'));
 
 export function PageLoader() {
   return (
@@ -99,7 +104,16 @@ export default function App() {
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/modules/:module" element={<ModulePage />} />
           <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />
-          <Route path="/leads" element={<LeadsPage />} />
+          <Route path="/leads" element={<LeadManagementPage />} />
+          <Route path="/consultations" element={<LeadManagementPage stage="consultation" />} />
+          <Route path="/site-visits" element={<LeadManagementPage stage="site_visit" />} />
+          <Route path="/design-studio" element={<LeadManagementPage stage="office_discussion" />} />
+          <Route path="/code-generator" element={<LeadManagementPage stage="design_code" />} />
+          <Route path="/journey-quotations" element={<QuotationBuilderPage />} />
+          <Route path="/follow-ups" element={<FollowUpsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/leads/ai" element={<LeadsPage />} />
           <Route path="/calls" element={<CallsDashboardPage />} />
           <Route path="/offers" element={<OffersPage />} />
           <Route path="/billing" element={<BillingPage />} />

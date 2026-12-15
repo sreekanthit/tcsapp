@@ -50,6 +50,20 @@
  *  GET /billing/reminders, POST /billing/reminders/send, POST /billing/instalments/:id/remind
  *  POST /billing/orders/:id/agreement, PATCH /billing/agreements/:id,
  *  POST /billing/agreements/:id/share | /signed | /cancel
+ *
+ *  Customer journey (see docs/CUSTOMER-JOURNEY.md), all under /journey:
+ *  GET /leads, GET/PATCH /leads/:id, POST /leads/:id/stage, GET /leads/:id/stage-check, POST /leads/:id/outcome
+ *  GET /consultations, POST /leads/:id/consultations, PATCH /consultations/:id,
+ *  POST /consultations/:id/schedule-visit | /request-details
+ *  GET /site-visits, POST /leads/:id/site-visits, GET/PATCH /site-visits/:id,
+ *  POST /site-visits/:id/start | /photos | /submit
+ *  GET /designs, POST /leads/:id/designs, GET/PATCH /designs/:id, POST /designs/:id/rooms,
+ *  DELETE /designs/:id/rooms/:roomId, POST /designs/:id/renders, GET /designs/:id/check,
+ *  POST /designs/:id/generate-code     the only way a design code is made
+ *  GET /codes, GET /codes/:code
+ *  GET/POST /quotations, GET/PATCH /quotations/:id, POST /quotations/:id/share | /revise | /status | /pdf
+ *  GET /follow-ups, POST /leads/:id/follow-ups, PATCH /follow-ups/:id
+ *  GET /activity, GET /summary, GET /search
  *  Webhooks without sign-in live under /api/hooks (calling/hooks.ts), including the
  *  signed invoice and agreement pages.
  */
@@ -63,6 +77,7 @@ import * as offers from '../controllers/offersController.js';
 import * as insights from '../controllers/insightsController.js';
 import * as ops from '../controllers/opsController.js';
 import * as billing from '../controllers/billingController.js';
+import * as journey from '../controllers/journeyController.js';
 import * as customers from '../controllers/customersController.js';
 import * as floorPlans from '../controllers/floorPlansController.js';
 import * as materials from '../controllers/materialsController.js';
@@ -121,6 +136,51 @@ api.post('/quotations/:id/pdf', upload.single('file'), h(quotations.uploadPdf));
 api.get('/floor-plans', h(floorPlans.list));
 api.put('/floor-plans/:customerId', h(floorPlans.put));
 api.delete('/floor-plans/:customerId', h(floorPlans.remove));
+
+// Customer journey: lead → consultation → site visit → design studio → design code → quotation → follow-up
+api.get('/journey/leads', h(journey.listLeads));
+api.get('/journey/leads/:id', h(journey.getLead));
+api.patch('/journey/leads/:id', h(journey.updateLead));
+api.post('/journey/leads/:id/stage', h(journey.moveStage));
+api.get('/journey/leads/:id/stage-check', h(journey.stageCheck));
+api.post('/journey/leads/:id/outcome', h(journey.setOutcome));
+api.get('/journey/consultations', h(journey.listConsultations));
+api.post('/journey/leads/:id/consultations', h(journey.createConsultation));
+api.patch('/journey/consultations/:id', h(journey.updateConsultation));
+api.post('/journey/consultations/:id/schedule-visit', h(journey.scheduleVisitFromConsultation));
+api.post('/journey/consultations/:id/request-details', h(journey.requestDetails));
+api.get('/journey/site-visits', h(journey.listSiteVisits));
+api.post('/journey/leads/:id/site-visits', h(journey.createSiteVisit));
+api.get('/journey/site-visits/:id', h(journey.siteVisit));
+api.patch('/journey/site-visits/:id', h(journey.updateSiteVisit));
+api.post('/journey/site-visits/:id/start', h(journey.startSiteVisit));
+api.post('/journey/site-visits/:id/photos', upload.single('file'), h(journey.uploadVisitPhoto));
+api.post('/journey/site-visits/:id/submit', h(journey.submitSiteVisit));
+api.get('/journey/designs', h(journey.listDesigns));
+api.post('/journey/leads/:id/designs', h(journey.createDesign));
+api.get('/journey/designs/:id', h(journey.design));
+api.patch('/journey/designs/:id', h(journey.updateDesign));
+api.post('/journey/designs/:id/rooms', h(journey.saveDesignRoom));
+api.delete('/journey/designs/:id/rooms/:roomId', h(journey.removeDesignRoom));
+api.post('/journey/designs/:id/renders', upload.single('file'), h(journey.uploadDesignRender));
+api.get('/journey/designs/:id/check', h(journey.checkDesign));
+api.post('/journey/designs/:id/generate-code', h(journey.generateCode));
+api.get('/journey/codes', h(journey.listCodes));
+api.get('/journey/codes/:code', h(journey.codeByValue));
+api.get('/journey/quotations', h(journey.listQuotations));
+api.post('/journey/quotations', h(journey.createQuotation));
+api.get('/journey/quotations/:id', h(journey.getQuotation));
+api.patch('/journey/quotations/:id', h(journey.updateQuotation));
+api.post('/journey/quotations/:id/share', h(journey.shareQuotation));
+api.post('/journey/quotations/:id/revise', h(journey.reviseQuotation));
+api.post('/journey/quotations/:id/status', h(journey.setQuotationStatus));
+api.post('/journey/quotations/:id/pdf', upload.single('file'), h(journey.uploadQuotationPdf));
+api.get('/journey/follow-ups', h(journey.listFollowUps));
+api.post('/journey/leads/:id/follow-ups', h(journey.createFollowUp));
+api.patch('/journey/follow-ups/:id', h(journey.updateFollowUp));
+api.get('/journey/activity', h(journey.activity));
+api.get('/journey/summary', h(journey.summary));
+api.get('/journey/search', h(journey.search));
 
 // AI calling and follow-up
 api.get('/leads', h(calling.listLeads));

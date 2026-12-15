@@ -40,6 +40,8 @@ export const theme = createTheme({
     button: { textTransform: 'none', fontWeight: 600 },
   },
   components: {
+    // Stack spacing uses CSS gap, so a Grid container inside a Stack keeps its own negative margins.
+    MuiStack: { defaultProps: { useFlexGap: true } },
     MuiCssBaseline: {
       styleOverrides: { body: { backgroundColor: '#f6f3ee' } },
     },

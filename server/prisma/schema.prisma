@@ -436,15 +436,38 @@ model Lead {
   nextAction        String?
   notes             String    @default("")
   convertedAt       DateTime?
+  // ----- customer journey (desktop app spec, Dec 15, 2026) -----
+  /// LD-2026-0001
+  leadCode          String?   @unique
+  campaign          String?
+  sourceDetail      String?
+  receivedAt        DateTime  @default(now())
+  /// High | Medium | Low
+  priority          String    @default("Medium")
+  /// lead_source | consultation | site_visit | office_discussion | design_code | quotation | follow_up
+  stage             String    @default("lead_source")
+  /// What the customer needs, in a line or two
+  requirement       String    @default("")
+  /// open | won | lost | on_hold
+  outcome           String    @default("open")
+  lostReason        String?
+  lostFeedback      String?
+  closedAt          DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  calls        CallLog[]
-  appointments Appointment[]
-  consents     ConsentRecord[]
+  calls         CallLog[]
+  appointments  Appointment[]
+  consents      ConsentRecord[]
+  consultations Consultation[]
+  siteVisits    SiteVisit[]
+  designs       Design[]
+  followUps     FollowUp[]
+  activity      ActivityLog[]
 
   @@index([status])
   @@index([nextFollowUpAt])
+  @@index([stage])
   @@map("leads")
 }
 
@@ -876,4 +899,281 @@ model Attendance {
   @@unique([userId, day])
   @@index([day])
   @@map("attendance")
+}
+
+// =====================================================================
+//  Customer journey (desktop app spec, Dec 15, 2026)
+//  Lead -> Consultation -> Site visit -> Office discussion / Design studio
+//  -> Design code (explicit action) -> Quotation (separate) -> Follow-up.
+//  Designs never hold prices. A quotation always points at a design code.
+// =====================================================================
+
+/// A customer requirement meeting (phone, video or in person).
+model Consultation {
+  id             String    @id @default(cuid())
+  leadId         String
+  lead           Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  scheduledAt    DateTime?
+  /// phone | video | in_person
+  mode           String    @default("phone")
+  participants   String    @default("")
+  consultant     String?
+  /// Pending | Scheduled | Completed | NeedsInfo
+  status         String    @default("Pending")
+  propertyType   String?
+  bedrooms       Int?
+  builtUpArea    Int?
+  /// e.g. "Possession in March 2027", "Handed over"
+  possession     String?
+  rooms          String[]  @default([])
+  style          String    @default("")
+  storage        String    @default("")
+  materials      String    @default("")
+  referenceUrls  Json      @default("[]")
+  budgetRange    String?
+  expectedStart  String?
+  decisionMakers String    @default("")
+  competitors    String    @default("")
+  objections     String    @default("")
+  outcome        String    @default("")
+  missingInfo    String    @default("")
+  nextStep       String    @default("")
+  notes          String    @default("")
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([leadId])
+  @@map("consultations")
+}
+
+/// A visit to the site to measure it.
+model SiteVisit {
+  id                   String            @id @default(cuid())
+  leadId               String
+  lead                 Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  scheduledAt          DateTime?
+  address              String            @default("")
+  engineer             String?
+  customerAvailability String            @default("")
+  /// NotScheduled | Scheduled | InProgress | Submitted
+  status               String            @default("Scheduled")
+  startedAt            DateTime?
+  submittedAt          DateTime?
+  /// electrical, plumbing, AC and other service points
+  services             Json              @default("{}")
+  /// photos, videos, sketches and the floor plan: [{ url, name, kind }]
+  photos               Json              @default("[]")
+  /// Pending | Verified | NeedsRevisit
+  verification         String            @default("Pending")
+  customerSignoff      String?
+  engineerSignoff      String?
+  revisitNeeded        Boolean           @default(false)
+  notes                String            @default("")
+  createdBy            String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  rooms                RoomMeasurement[]
+  designs              Design[]
+
+  @@index([leadId])
+  @@map("site_visits")
+}
+
+/// One room measured on a site visit. Sizes are in `unit` (ft by default).
+model RoomMeasurement {
+  id           String    @id @default(cuid())
+  siteVisitId  String
+  siteVisit    SiteVisit @relation(fields: [siteVisitId], references: [id], onDelete: Cascade)
+  position     Int       @default(0)
+  /// wardrobe | kitchen | tv_unit | pooja_unit | bedroom | living_dining | other
+  roomType     String    @default("bedroom")
+  name         String
+  width        Decimal?  @db.Decimal(8, 2)
+  height       Decimal?  @db.Decimal(8, 2)
+  depth        Decimal?  @db.Decimal(8, 2)
+  /// ft | in | mm
+  unit         String    @default("ft")
+  ceiling      Decimal?  @db.Decimal(8, 2)
+  wallLengths  String    @default("")
+  offsets      String    @default("")
+  doors        String    @default("")
+  windows      String    @default("")
+  obstructions String    @default("")
+  notes        String    @default("")
+
+  @@index([siteVisitId])
+  @@map("room_measurements")
+}
+
+/// A design version for a lead, made in the office discussion. Never holds prices.
+model Design {
+  id                 String       @id @default(cuid())
+  leadId             String
+  lead               Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  siteVisitId        String?
+  siteVisit          SiteVisit?   @relation(fields: [siteVisitId], references: [id], onDelete: SetNull)
+  version            Int          @default(1)
+  name               String       @default("")
+  /// Draft | Reviewed | ApprovalPending | Approved | Locked
+  status             String       @default("Draft")
+  meetingAt          DateTime?
+  meetingRoom        String       @default("")
+  attendees          String       @default("")
+  designer           String?
+  /// Pending | Scheduled | InProgress | Reviewed | ApprovalPending
+  discussionStatus   String       @default("Pending")
+  customerPreference String       @default("")
+  requestedChanges   String       @default("")
+  /// Pending | Approved | ChangesRequested
+  approvalStatus     String       @default("Pending")
+  nextAction         String       @default("")
+  discussionNotes    String       @default("")
+  customerFeedback   String       @default("")
+  createdBy          String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  rooms              DesignRoom[]
+  codes              DesignCode[]
+
+  @@unique([leadId, version])
+  @@index([leadId])
+  @@map("designs")
+}
+
+/// One room or space inside a design version.
+model DesignRoom {
+  id            String   @id @default(cuid())
+  designId      String
+  design        Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+  position      Int      @default(0)
+  /// wardrobe | kitchen | tv_unit | pooja_unit | bedroom | living_dining | other
+  roomType      String
+  name          String
+  /// type, layout, partitions, shutters, material, finish, hardware, accessories
+  configuration Json     @default("{}")
+  /// { width, height, depth, unit, measurementId }
+  dimensions    Json     @default("{}")
+  /// [{ url, name }]
+  renderUrls    Json     @default("[]")
+  /// Optional link to a 3D design made in the kitchen / wardrobe designer
+  projectId     String?
+  notes         String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([designId])
+  @@map("design_rooms")
+}
+
+/// A unique, never-changing reference made only by the Generate Design Code action.
+model DesignCode {
+  id            String          @id @default(cuid())
+  /// CUB-2026-000123
+  code          String          @unique
+  designId      String
+  design        Design          @relation(fields: [designId], references: [id], onDelete: Restrict)
+  leadId        String
+  designVersion Int
+  /// Generated | Superseded
+  status        String          @default("Generated")
+  /// The design and its rooms exactly as they were when the code was made
+  snapshot      Json
+  generatedBy   String
+  generatedAt   DateTime        @default(now())
+  quotations    CodeQuotation[]
+
+  @@index([leadId])
+  @@map("design_codes")
+}
+
+/// A priced quotation built from a design code. The only place prices appear.
+model CodeQuotation {
+  id               String     @id @default(cuid())
+  /// QT-2026-0001; every version of one quotation shares the number
+  number           String
+  version          Int        @default(1)
+  designCodeId     String
+  designCode       DesignCode @relation(fields: [designCodeId], references: [id], onDelete: Restrict)
+  leadId           String
+  /// Draft | Shared | Revised | Accepted | Rejected
+  status           String     @default("Draft")
+  /// [{ room, description, size, material, hardware, finish, quantity, unit, rate, amount }]
+  items            Json       @default("[]")
+  labour           Decimal    @default(0) @db.Decimal(12, 2)
+  installation     Decimal    @default(0) @db.Decimal(12, 2)
+  transport        Decimal    @default(0) @db.Decimal(12, 2)
+  discount         Decimal    @default(0) @db.Decimal(12, 2)
+  taxPercent       Decimal    @default(18) @db.Decimal(5, 2)
+  subtotal         Decimal    @default(0) @db.Decimal(12, 2)
+  tax              Decimal    @default(0) @db.Decimal(12, 2)
+  grandTotal       Decimal    @default(0) @db.Decimal(12, 2)
+  inclusions       String     @default("")
+  exclusions       String     @default("")
+  assumptions      String     @default("")
+  /// [{ label, percent }]
+  milestones       Json       @default("[]")
+  validUntil       DateTime?
+  deliveryTimeline String     @default("")
+  sharedAt         DateTime?
+  createdBy        String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([number, version])
+  @@index([designCodeId])
+  @@index([leadId])
+  @@map("code_quotations")
+}
+
+/// A follow-up task with a lead: a call, WhatsApp, email or an office meeting.
+model FollowUp {
+  id               String    @id @default(cuid())
+  leadId           String
+  lead             Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  owner            String?
+  dueAt            DateTime
+  /// phone | whatsapp | email | meeting
+  channel          String    @default("phone")
+  /// Due | Completed | Reschedule
+  status           String    @default("Due")
+  /// no_answer | interested | callback | visit_requested | quotation_discussion | negotiation
+  outcome          String?
+  notes            String    @default("")
+  objections       String    @default("")
+  competitor       String    @default("")
+  requestedChanges String    @default("")
+  decisionTimeline String    @default("")
+  /// High | Medium | Low
+  priority         String    @default("Medium")
+  escalationOwner  String?
+  completedAt      DateTime?
+  createdBy        String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([dueAt])
+  @@map("follow_ups")
+}
+
+/// Who did what and when, with the values before and after a sensitive change.
+model ActivityLog {
+  id        String   @id @default(cuid())
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId    String?
+  userName  String   @default("")
+  /// lead | consultation | site_visit | design | design_code | quotation | follow_up
+  entity    String
+  entityId  String?
+  action    String
+  summary   String   @default("")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+  @@index([createdAt])
+  @@map("activity_logs")
 }

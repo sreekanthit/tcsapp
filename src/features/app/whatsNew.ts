@@ -12,6 +12,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.13.0',
+    date: '15 Dec 2026',
+    title: 'Customer journey, as per the app specification',
+    items: [
+      'New side menu in journey order: Dashboard, Leads, Consultations, Site Visits, Design Studio, Code Generator, Quotations, Follow Ups, Projects, Clients, Reports, Settings. The older tools are under More tools.',
+      'Leads opens on Lead Management: lead sources with counts, the lead list, and the full journey of the chosen lead, step by step.',
+      'Design Studio has no prices. A design code (like CUB-2026-000123) is made only when you press Generate Design Code, and it never changes.',
+      'Quotations are built separately from a design code, with versions, terms, payment milestones and a branded PDF.',
+      'Follow Ups shows what is overdue, due today and coming up, with a full history of every lead.',
+      'New top bar with search, + Create, alerts and help. The Dashboard opens on Lead Journey.',
+    ],
+  },
+  {
     version: '1.12.2',
     date: '14 Dec 2026',
     title: 'Sales first in the menu',

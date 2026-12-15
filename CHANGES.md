@@ -1,4 +1,36 @@
-# What's new: Sales first in the menu (1.12.2, 14 Dec 2026)
+# What's new: customer journey as per the specification (1.13.0, 15 Dec 2026)
+
+## How to update
+
+1. Close the desktop app, and end any Node.js tasks in Task Manager.
+2. In the project folder:
+   - `git pull`
+   - `npm install`
+   - `npm --prefix server install`
+   - `npm --prefix server run db:deploy` (adds the journey tables and gives old leads a lead ID)
+   - `npm run build`
+3. Open the app.
+
+If `db:deploy` or `prisma generate` says a file is in use ("EPERM" or "operation not
+permitted"), close the app and any black server window, end the Node.js tasks, and run it again.
+
+## What changed
+
+1. **Side menu in journey order:** Dashboard, Leads, Consultations, Site Visits, Design Studio,
+   Code Generator, Quotations, Follow Ups, Projects, Clients, Reports, Settings. The older tools
+   are under **More tools** at the bottom.
+2. **Lead Management** (Leads): lead sources with counts, tabs, search and the lead list on the
+   left; the chosen lead's journey on the right, with stage pills 1 to 7.
+3. **Design Studio** (Office Discussion): pick a space, see the drawing or a render, set type,
+   size from the site measurement, material, finish and accessories, notes, and design versions.
+   No prices.
+4. **Code Generator:** a checklist, then one press makes a permanent code like CUB-2026-000123.
+5. **Quotations:** built separately from a code, with versions, terms, milestones and a PDF.
+6. **Follow Ups:** overdue, today and upcoming, activity history, won and lost (with a reason).
+7. **Top bar:** search, + Create, alerts, help and your name. The Dashboard opens on Lead Journey.
+8. Full notes: `docs/CUSTOMER-JOURNEY.md`.
+
+# Earlier: Sales first in the menu (1.12.2, 14 Dec 2026)
 
 ## How to update
 

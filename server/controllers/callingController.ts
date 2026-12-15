@@ -17,6 +17,7 @@ import { scoreLead } from '../calling/scoring.js';
 import { FOLLOW_UP_LABEL, autoReasons } from '../calling/followUp.js';
 import { DEFAULT_KNOWLEDGE } from '../calling/knowledge.js';
 import { recordConsentChanges } from '../calling/consent.js';
+import { nextLeadCode, logActivity } from '../services/journey.js';
 import { label } from '../calling/agent.js';
 import { getSettings, indiaDate, indiaDay, normalizePhone, addDays } from '../calling/util.js';
 import type { Lang } from '../calling/prompts.js';
@@ -35,7 +36,7 @@ export const leadSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(120),
   phone: z.string().trim().min(1, 'Phone is required'),
   email: optStr(160),
-  source: z.enum(['facebook', 'instagram', 'website', 'whatsapp', 'manual', 'customer', 'inbound_call', 'import']).default('manual'),
+  source: z.enum(['facebook', 'instagram', 'google', 'website', 'referral', 'walkin', 'other', 'whatsapp', 'manual', 'customer', 'inbound_call', 'import']).default('manual'),
   language: z.enum(['en', 'te', 'hi']).optional().nullable(),
   propertyType: optStr(40),
   isNewPurchase: optBool,
@@ -62,6 +63,12 @@ export const leadSchema = z.object({
   notes: z.string().max(4000).optional(),
   nextFollowUpAt: z.string().datetime({ offset: true }).optional().nullable(),
   followUpReason: optStr(40),
+  // customer journey
+  campaign: optStr(160),
+  sourceDetail: optStr(300),
+  receivedAt: z.string().datetime({ offset: true }).optional(),
+  priority: z.enum(['High', 'Medium', 'Low']).optional(),
+  requirement: z.string().max(2000).optional(),
 });
 
 function rescore(l: Prisma.LeadUncheckedCreateInput | Record<string, unknown>) {
@@ -76,8 +83,9 @@ function rescore(l: Prisma.LeadUncheckedCreateInput | Record<string, unknown>) {
 function leadData(input: z.infer<typeof leadSchema>, prev?: { consentCall: boolean; consentWhatsapp: boolean; consentEmail: boolean; consentOffers: boolean; optedOut: boolean }) {
   const phone = normalizePhone(input.phone);
   if (!phone) throw new HttpError(400, 'Enter a valid 10-digit Indian mobile number');
-  const { nextFollowUpAt, ...rest } = input;
+  const { nextFollowUpAt, receivedAt, ...rest } = input;
   const data: Record<string, unknown> = { ...rest, phone };
+  if (receivedAt) data.receivedAt = new Date(receivedAt);
   if (nextFollowUpAt !== undefined) data.nextFollowUpAt = nextFollowUpAt ? new Date(nextFollowUpAt) : null;
   const changed = (k: 'consentCall' | 'consentWhatsapp' | 'consentEmail') => input[k] !== undefined && input[k] !== prev?.[k];
   if ((changed('consentCall') || changed('consentWhatsapp') || changed('consentEmail')) && (input.consentCall || input.consentWhatsapp || input.consentEmail)) data.consentAt = new Date();
@@ -129,8 +137,9 @@ export async function createLead(req: Request, res: Response) {
   const sc = rescore(data);
   const settings = await getSettings();
   const auto = settings.autoCallNewLeads && !settings.testMode && input.consentCall ? { nextFollowUpAt: new Date(), followUpReason: 'new_lead' } : {};
-  const lead = await prisma.lead.create({ data: { ...(data as Prisma.LeadUncheckedCreateInput), score: sc.score, scoreValue: sc.value, consentNote: input.consentNote ?? (input.consentCall || input.consentWhatsapp || input.consentEmail || input.consentOffers ? `Recorded by ${actor(req)}` : null), ...auto } });
+  const lead = await prisma.lead.create({ data: { ...(data as Prisma.LeadUncheckedCreateInput), leadCode: await nextLeadCode(), score: sc.score, scoreValue: sc.value, consentNote: input.consentNote ?? (input.consentCall || input.consentWhatsapp || input.consentEmail || input.consentOffers ? `Recorded by ${actor(req)}` : null), ...auto } });
   await recordConsentChanges(lead.id, null, lead, { source: 'staff', wording: input.consentNote ?? 'Entered by the team (no wording given)', recordedBy: actor(req) });
+  await logActivity(req, { leadId: lead.id, entity: 'lead', entityId: lead.id, action: 'created', summary: `Lead ${lead.leadCode} added from ${lead.source}` });
   res.status(201).json(lead);
 }
 
@@ -202,7 +211,7 @@ export async function leadForCustomer(req: Request, res: Response) {
     const byPhone = await prisma.lead.findUnique({ where: { phone } });
     lead = byPhone
       ? await prisma.lead.update({ where: { id: byPhone.id }, data: { customerId: byPhone.customerId ?? customer.id } })
-      : await prisma.lead.create({ data: { name: customer.name, phone, email: customer.email, location: customer.city, source: 'customer', customerId: customer.id } });
+      : await prisma.lead.create({ data: { name: customer.name, phone, email: customer.email, location: customer.city, source: 'customer', customerId: customer.id, leadCode: await nextLeadCode() } });
   }
   res.json(lead);
 }

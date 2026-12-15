@@ -11,7 +11,7 @@ export const VALUE_LABEL: Record<string, string> = {
 };
 export const v = (k?: string | null) => (k ? VALUE_LABEL[k] ?? k : '—');
 
-export const SOURCE_LABEL: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', website: 'Website', whatsapp: 'WhatsApp', manual: 'Added by hand', customer: 'Customer', inbound_call: 'Called us', import: 'Import' };
+export const SOURCE_LABEL: Record<string, string> = { facebook: 'Facebook Ads', instagram: 'Instagram', google: 'Google Ads', website: 'Website / Form', referral: 'Referral', walkin: 'Walk-in', other: 'Other', whatsapp: 'WhatsApp', manual: 'Added by hand', customer: 'Customer', inbound_call: 'Called us', import: 'Import' };
 
 export const STATUS_LABEL: Record<string, string> = { New: 'New', Contacted: 'Contacted', Qualified: 'Qualified', Appointment: 'Appointment', Converted: 'Converted', NotInterested: 'Not interested', DoNotCall: 'Do not call' };
 
