@@ -82,6 +82,32 @@ export interface KitchenCabinet {
   doorOnly?: boolean;
 }
 
+/** What a storage unit on the wall behind the cook is for. */
+export type BacksideUse = 'pantry' | 'utility' | 'broom' | 'tall' | 'wardrobe';
+
+export interface BacksideUnit {
+  id: string;
+  use: BacksideUse;
+  /** Inches. */
+  width: number;
+  height: number;
+  depth: number;
+}
+
+/**
+ * Optional storage on the wall behind the cook (facing wall A): pantry,
+ * utility, broom, full-height or wardrobe-style units, side by side.
+ */
+export interface KitchenBackside {
+  /** Walking space between the base units and the backside units, inches. */
+  gap: number;
+  /** Where the first unit starts, from the left end of wall A, inches. */
+  start: number;
+  /** Doors towards the kitchen, or turned to open away (into the room behind). */
+  facing: 'kitchen' | 'away';
+  units: BacksideUnit[];
+}
+
 export interface KitchenTierSize {
   height: number;
   depth: number;
@@ -123,6 +149,8 @@ export interface KitchenConfig {
   loftHandle?: 'knob' | 'none';
   /** Ceiling and wall lights in the room (priced under "Lighting"). */
   lights?: RoomLight[];
+  /** Optional storage on the wall behind the cook. */
+  backside?: KitchenBackside;
 }
 
 /* ------------------------------------------------------------------ */

@@ -353,6 +353,69 @@ export interface PlanRoom {
   designs: PlanDesign[];
 }
 
+/** Something built against a wall on the plan: a wardrobe or a tall storage unit. */
+export type PlanItemKind = 'wardrobe' | 'storage';
+export type PlanWardrobeType = 'hinged' | 'sliding' | 'open' | 'walk-in';
+export type PlanStorageType = 'pantry' | 'utility' | 'broom' | 'tall' | 'wardrobe-style';
+
+/**
+ * A wardrobe (or storage unit) placed on the plan. It is fixed to one wall of
+ * a room: offset is measured along that wall from its start (the left end of a
+ * top or bottom wall, the top end of a left or right wall). Sizes in inches.
+ */
+export interface PlanItem {
+  id: string;
+  kind: PlanItemKind;
+  name: string;
+  roomId: string;
+  side: PlanSide;
+  offset: number;
+  width: number;
+  depth: number;
+  /** Main body height, without the loft. */
+  height: number;
+  /** Loft on top (0 = none). */
+  loft: number;
+  type: PlanWardrobeType | PlanStorageType;
+  /** Mirrored: hinges, drawers and the open bay on the other side. */
+  flip?: boolean;
+  /** suggested = found on the drawing and waiting for the designer to confirm it. */
+  status: 'suggested' | 'confirmed';
+  source: 'detected' | 'ai' | 'manual';
+  /** 0 to 1, how sure the finder was. */
+  confidence?: number;
+  /** Why it was flagged (what the finder was unsure about). */
+  note?: string;
+  /** The wardrobe design made from it, if any. */
+  projectId?: string;
+}
+
+/** A door or window in a wall of a room (sizes in inches, offset as for PlanItem). */
+export interface PlanOpening {
+  id: string;
+  kind: 'door' | 'window';
+  roomId: string;
+  side: PlanSide;
+  offset: number;
+  width: number;
+  /** Doors: which way the leaf opens (into the room by default). */
+  swing?: 'in' | 'out';
+  /** Doors: the hinge end (start or end of the opening, along the wall). */
+  hinge?: 'start' | 'end';
+  status?: 'suggested' | 'confirmed';
+}
+
+/** What the finder read from the drawing (kept apart from the drawing itself). */
+export interface PlanExtracted {
+  /** Words on a PDF drawing, in plan pixels. */
+  labels: { text: string; x: number; y: number; w: number; h: number }[];
+  /** A scale read from the room sizes written on the plan. */
+  scale?: { pxPerInch: number; confidence: number; from: string };
+  at?: string;
+  method?: string;
+  notes?: string[];
+}
+
 /** One floor plan per customer (their house). Sizes come from the scale. */
 export interface FloorPlan {
   id: string;
@@ -367,6 +430,13 @@ export interface FloorPlan {
   /** The line used to set the scale and its real length. */
   calibration?: { ax: number; ay: number; bx: number; by: number; inches: number };
   rooms: PlanRoom[];
+  /** Wardrobes and storage placed on the plan. */
+  items?: PlanItem[];
+  /** Doors and windows marked on the plan. */
+  openings?: PlanOpening[];
+  /** Ceiling height for the checks, inches (9' 6" slab). */
+  ceiling?: number;
+  extracted?: PlanExtracted;
   createdAt: string;
   updatedAt: string;
 }

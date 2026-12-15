@@ -12,8 +12,9 @@
  * same size on screen at any zoom.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { FloorPlan, PlanRoom, PlanSide } from '../../types';
+import type { FloorPlan, PlanItem, PlanOpening, PlanRoom, PlanSide } from '../../types';
 import { roomInches, roomKindInfo, sideInches, areaSqft, hasScale } from '../../features/plan/plan';
+import { clampToWall, conflictsFor, footprint, inward, nearestWall, snapAlong, wallLine } from '../../features/plan/items';
 import { inchesText } from '../../utils/format';
 
 export type PlanTool = 'select' | 'room' | 'scale';
@@ -41,6 +42,11 @@ interface Props {
   onScaleLine: (a: { x: number; y: number }, b: { x: number; y: number }) => void;
   onToggleSide: (side: PlanSide) => void;
   onZoom?: (z: number) => void;
+  /** Wardrobes, storage, doors and windows fixed to the walls. */
+  selectedObjId?: string | null;
+  onSelectObj?: (id: string | null) => void;
+  onChangeItem?: (item: PlanItem, done: boolean) => void;
+  onChangeOpening?: (op: PlanOpening, done: boolean) => void;
 }
 
 type Pt = { x: number; y: number };
@@ -49,7 +55,9 @@ type Drag =
   | { t: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { t: 'move'; start: Pt; orig: PlanRoom; moved: boolean }
   | { t: 'resize'; h: Handle; start: Pt; orig: PlanRoom }
-  | { t: 'draw'; start: Pt; cur: Pt };
+  | { t: 'draw'; start: Pt; cur: Pt }
+  | { t: 'obj'; kind: 'item' | 'opening'; id: string; grab: number; orig: PlanItem | PlanOpening; moved: boolean; start: Pt }
+  | { t: 'objEnd'; kind: 'item' | 'opening'; end: 'a' | 'b'; orig: PlanItem | PlanOpening };
 
 const INK = '#2b2a28';
 const GOLD = '#b08d57';
@@ -198,12 +206,14 @@ export const PlanCanvas = forwardRef<PlanCanvasHandle, Props>(function PlanCanva
     // select tool: empty space pans
     setDrag({ t: 'pan', sx: e.clientX, sy: e.clientY, cx: view.cx, cy: view.cy });
     props.onSelect(null);
+    props.onSelectObj?.(null);
   };
 
   const onRoomDown = (e: React.PointerEvent, room: PlanRoom) => {
     if (tool !== 'select' || e.button !== 0 || space) return;
     e.stopPropagation();
     props.onSelect(room.id);
+    props.onSelectObj?.(null);
     if (wallPick) return;
     setDrag({ t: 'move', start: toPlan(e), orig: room, moved: false });
     wrap.current?.setPointerCapture?.(e.pointerId);
@@ -215,10 +225,70 @@ export const PlanCanvas = forwardRef<PlanCanvasHandle, Props>(function PlanCanva
     wrap.current?.setPointerCapture?.(e.pointerId);
   };
 
+  /* ---------- wall objects ---------- */
+  const alongOf = (room: PlanRoom, side: PlanSide, p: Pt) => ((side === 'top' || side === 'bottom' ? p.x - room.x : p.y - room.y) / (plan.pxPerInch || 1));
+  const objRoom = (o: { roomId: string }) => plan.rooms.find((r) => r.id === o.roomId);
+
+  const onObjDown = (e: React.PointerEvent, kind: 'item' | 'opening', o: PlanItem | PlanOpening) => {
+    if (tool !== 'select' || e.button !== 0 || space || wallPick) return;
+    e.stopPropagation();
+    props.onSelectObj?.(o.id);
+    const room = objRoom(o);
+    if (!room) return;
+    const p = toPlan(e);
+    setDrag({ t: 'obj', kind, id: o.id, grab: alongOf(room, o.side, p) - o.offset, orig: o, moved: false, start: p });
+    wrap.current?.setPointerCapture?.(e.pointerId);
+  };
+
+  const onObjEndDown = (e: React.PointerEvent, kind: 'item' | 'opening', o: PlanItem | PlanOpening, end: 'a' | 'b') => {
+    e.stopPropagation();
+    setDrag({ t: 'objEnd', kind, end, orig: o });
+    wrap.current?.setPointerCapture?.(e.pointerId);
+  };
+
+  const emitObj = (kind: 'item' | 'opening', o: PlanItem | PlanOpening, done: boolean) => {
+    if (kind === 'item') props.onChangeItem?.(o as PlanItem, done);
+    else props.onChangeOpening?.(o as PlanOpening, done);
+  };
+
+  const moveObj = (d: Extract<Drag, { t: 'obj' }>, p: Pt) => {
+    if (!d.moved && Math.abs(p.x - d.start.x) + Math.abs(p.y - d.start.y) < 3 * k) return;
+    if (!d.moved) setDrag({ ...d, moved: true });
+    const o = d.orig;
+    const nw = nearestWall(plan, p, o.roomId);
+    if (!nw) return;
+    const sameWall = nw.room.id === o.roomId && nw.side === o.side;
+    let offset = nw.along - (sameWall ? d.grab : o.width / 2);
+    const tolIn = (9 * k) / (plan.pxPerInch || 1);
+    const moved = { ...o, roomId: nw.room.id, side: nw.side, offset } as PlanItem;
+    offset = snapAlong(plan, moved, offset, tolIn);
+    emitObj(d.kind, clampToWall(plan, nw.room, { ...moved, offset }), false);
+  };
+
+  const resizeObj = (d: Extract<Drag, { t: 'objEnd' }>, p: Pt) => {
+    const o = d.orig;
+    const room = objRoom(o);
+    if (!room) return;
+    const a = alongOf(room, o.side, p);
+    const tolIn = (9 * k) / (plan.pxPerInch || 1);
+    const cur = { ...o } as PlanItem;
+    if (d.end === 'b') {
+      const end = snapAlong(plan, { ...cur, width: 0 }, a, tolIn);
+      cur.width = Math.max(12, end - o.offset);
+    } else {
+      const start = Math.min(snapAlong(plan, { ...cur, width: 0 }, a, tolIn), o.offset + o.width - 12);
+      cur.offset = Math.max(0, start);
+      cur.width = o.offset + o.width - cur.offset;
+    }
+    emitObj(d.kind, clampToWall(plan, room, cur), false);
+  };
+
   const onMove = (e: React.PointerEvent) => {
     const p = toPlan(e);
     setHover(p);
     if (!drag) return;
+    if (drag.t === 'obj') return moveObj(drag, p);
+    if (drag.t === 'objEnd') return resizeObj(drag, p);
     if (drag.t === 'pan') {
       userMoved.current = true;
       setView((v) => ({ ...v, cx: drag.cx - (e.clientX - drag.sx) / v.z, cy: drag.cy - (e.clientY - drag.sy) / v.z }));
@@ -256,6 +326,13 @@ export const PlanCanvas = forwardRef<PlanCanvasHandle, Props>(function PlanCanva
 
   const onUp = () => {
     if (!drag) return;
+    if (drag.t === 'obj' || drag.t === 'objEnd') {
+      const list: (PlanItem | PlanOpening)[] = drag.kind === 'item' ? plan.items ?? [] : plan.openings ?? [];
+      const cur = list.find((q) => q.id === drag.orig.id);
+      if (cur && (drag.t === 'objEnd' || drag.moved)) emitObj(drag.kind, cur, true);
+      setDrag(null);
+      return;
+    }
     if (drag.t === 'draw') {
       const x = Math.min(drag.start.x, drag.cur.x);
       const y = Math.min(drag.start.y, drag.cur.y);
@@ -382,6 +459,18 @@ export const PlanCanvas = forwardRef<PlanCanvasHandle, Props>(function PlanCanva
     }
   };
 
+  /** Round handles at both ends of a selected object, to change its width. */
+  const endHandles = (kind: 'item' | 'opening', o: PlanItem | PlanOpening, A: Pt, B: Pt) => {
+    const horiz = o.side === 'top' || o.side === 'bottom';
+    return (
+      <g>
+        {([['a', A], ['b', B]] as const).map(([end, P]) => (
+          <circle key={end} data-end={end} cx={P.x} cy={P.y} r={fs(7)} fill="#fff" stroke={GOLD} strokeWidth={fs(2)} style={{ cursor: horiz ? 'ew-resize' : 'ns-resize' }} onPointerDown={(e) => onObjEndDown(e, kind, o, end)} />
+        ))}
+      </g>
+    );
+  };
+
   const draft = drag?.t === 'draw' ? drag : null;
   const draftRect = draft && {
     x: Math.min(draft.start.x, draft.cur.x),
@@ -460,6 +549,123 @@ export const PlanCanvas = forwardRef<PlanCanvasHandle, Props>(function PlanCanva
             );
           })}
 
+
+        {/* Doors and windows */}
+        {scaled &&
+          (plan.openings ?? []).map((op) => {
+            const r = objRoom(op);
+            if (!r) return null;
+            const isSel = op.id === props.selectedObjId;
+            const l = wallLine(r, op.side);
+            const horiz = op.side === 'top' || op.side === 'bottom';
+            const u: [number, number] = horiz ? [1, 0] : [0, 1];
+            const n = inward(op.side);
+            const ppi = plan.pxPerInch;
+            const A = { x: l.x1 + u[0] * op.offset * ppi, y: l.y1 + u[1] * op.offset * ppi };
+            const B = { x: A.x + u[0] * op.width * ppi, y: A.y + u[1] * op.width * ppi };
+            const t = fs(9);
+            const gap = horiz
+              ? { x: A.x, y: A.y - t / 2, w: B.x - A.x, h: t }
+              : { x: A.x - t / 2, y: A.y, w: t, h: B.y - A.y };
+            const col = isSel ? GOLD : op.status === 'suggested' ? '#d08a1e' : INK;
+            let swing: JSX.Element | null = null;
+            if (op.kind === 'door') {
+              const nn = (op.swing ?? 'in') === 'out' ? [-n[0], -n[1]] : n;
+              const H = op.hinge === 'end' ? B : A;
+              const O = op.hinge === 'end' ? A : B;
+              const w = op.width * ppi;
+              const P1 = { x: H.x + nn[0] * w, y: H.y + nn[1] * w };
+              const dx = (O.x - H.x) / w, dy = (O.y - H.y) / w;
+              const sweep = nn[0] * dy - nn[1] * dx > 0 ? 1 : 0;
+              swing = (
+                <>
+                  <line x1={H.x} y1={H.y} x2={P1.x} y2={P1.y} stroke={col} strokeWidth={fs(2)} />
+                  <path d={`M ${P1.x} ${P1.y} A ${w} ${w} 0 0 ${sweep} ${O.x} ${O.y}`} fill="none" stroke={col} strokeWidth={fs(1.2)} strokeDasharray={`${fs(4)} ${fs(3)}`} />
+                </>
+              );
+            }
+            return (
+              <g key={op.id} data-opening={op.kind} style={{ cursor: tool === 'select' ? 'grab' : undefined }} onPointerDown={(e) => onObjDown(e, 'opening', op)}>
+                <rect x={gap.x} y={gap.y} width={gap.w} height={gap.h} fill="#fff" stroke={col} strokeWidth={fs(1.2)} />
+                {op.kind === 'window' &&
+                  [-0.25, 0, 0.25].map((f) => (horiz ? <line key={f} x1={A.x} x2={B.x} y1={A.y + f * t} y2={A.y + f * t} stroke={col} strokeWidth={fs(1)} /> : <line key={f} y1={A.y} y2={B.y} x1={A.x + f * t} x2={A.x + f * t} stroke={col} strokeWidth={fs(1)} />))}
+                {swing}
+                {isSel && tool === 'select' && endHandles('opening', op, A, B)}
+              </g>
+            );
+          })}
+
+        {/* Wardrobes and storage on the walls */}
+        {scaled &&
+          (plan.items ?? []).map((it) => {
+            const r = objRoom(it);
+            if (!r) return null;
+            const f = footprint(plan, r, it);
+            const isSel = it.id === props.selectedObjId;
+            const bad = conflictsFor(plan, it).some((c) => c.level === 'error');
+            const suggested = it.status === 'suggested';
+            const fill = it.kind === 'storage' ? '#9fb7aa' : '#d4b48c';
+            const stroke = isSel ? GOLD : bad ? '#c0392b' : suggested ? '#d08a1e' : INK;
+            const horiz = it.side === 'top' || it.side === 'bottom';
+            const n = inward(it.side);
+            // front edge (the side facing into the room)
+            const front = horiz
+              ? { x1: f.x, x2: f.x + f.w, y1: it.side === 'top' ? f.y + f.h : f.y, y2: it.side === 'top' ? f.y + f.h : f.y }
+              : { y1: f.y, y2: f.y + f.h, x1: it.side === 'left' ? f.x + f.w : f.x, x2: it.side === 'left' ? f.x + f.w : f.x };
+            const back = horiz
+              ? { x1: f.x, x2: f.x + f.w, y1: it.side === 'top' ? f.y : f.y + f.h, y2: it.side === 'top' ? f.y : f.y + f.h }
+              : { y1: f.y, y2: f.y + f.h, x1: it.side === 'left' ? f.x : f.x + f.w, x2: it.side === 'left' ? f.x : f.x + f.w };
+            const len = it.width;
+            const marks: JSX.Element[] = [];
+            if (it.kind === 'storage') {
+              marks.push(<line key="x1" x1={f.x} y1={f.y} x2={f.x + f.w} y2={f.y + f.h} stroke={INK} strokeOpacity={0.5} strokeWidth={fs(1)} />);
+              marks.push(<line key="x2" x1={f.x + f.w} y1={f.y} x2={f.x} y2={f.y + f.h} stroke={INK} strokeOpacity={0.5} strokeWidth={fs(1)} />);
+            } else if (it.type === 'hinged') {
+              const doors = Math.max(1, Math.round(len / 18));
+              for (let i = 1; i < doors; i++) {
+                const t = i / doors;
+                const x = front.x1 + (front.x2 - front.x1) * t;
+                const y = front.y1 + (front.y2 - front.y1) * t;
+                const bx = back.x1 + (back.x2 - back.x1) * t;
+                const by = back.y1 + (back.y2 - back.y1) * t;
+                marks.push(<line key={`d${i}`} x1={x} y1={y} x2={bx} y2={by} stroke={INK} strokeOpacity={i % 2 ? 0.25 : 0.55} strokeWidth={fs(1)} />);
+              }
+              marks.push(<line key="fr" {...front} stroke={INK} strokeWidth={fs(2.2)} />);
+            } else if (it.type === 'sliding') {
+              const o1 = fs(4), o2 = fs(8);
+              const mk = (o: number, a: number, b: number, key: string) => (
+                <line key={key} x1={front.x1 + (front.x2 - front.x1) * a - n[0] * o} y1={front.y1 + (front.y2 - front.y1) * a - n[1] * o} x2={front.x1 + (front.x2 - front.x1) * b - n[0] * o} y2={front.y1 + (front.y2 - front.y1) * b - n[1] * o} stroke={INK} strokeWidth={fs(2)} />
+              );
+              marks.push(mk(o1, 0, 0.55, 's1'), mk(o2, 0.45, 1, 's2'));
+            } else if (it.type === 'walk-in') {
+              marks.push(<rect key="h" x={f.x} y={f.y} width={f.w} height={f.h} fill="url(#pl-hatch)" />);
+            }
+            const sw = f.w / k, sh = f.h / k;
+            const showName = Math.max(sw, sh) > 70 && Math.min(sw, sh) > 14;
+            const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+            const fr = { x: (front.x1 + front.x2) / 2, y: (front.y1 + front.y2) / 2 };
+            const A = { x: back.x1, y: back.y1 };
+            const B = { x: back.x2, y: back.y2 };
+            return (
+              <g key={it.id} data-item={it.name} style={{ cursor: tool === 'select' ? 'grab' : undefined }} onPointerDown={(e) => onObjDown(e, 'item', it)}>
+                <rect x={f.x} y={f.y} width={f.w} height={f.h} fill={fill} fillOpacity={it.type === 'open' ? 0.45 : 0.9} stroke={stroke} strokeWidth={fs(isSel ? 2.6 : 1.6)} strokeDasharray={suggested || it.type === 'open' ? `${fs(6)} ${fs(4)}` : undefined} />
+                {marks}
+                {showName && (
+                  <text x={cx} y={cy + fs(4)} textAnchor="middle" fontSize={fs(10)} fontWeight={700} fill={INK} fontFamily="Inter, sans-serif" transform={horiz ? undefined : `rotate(-90 ${cx} ${cy})`} pointerEvents="none">
+                    {it.kind === 'storage' ? 'STORAGE' : it.type === 'walk-in' ? 'WALK-IN' : 'WARDROBE'}
+                  </text>
+                )}
+                {suggested && (
+                  <g transform={`translate(${f.x + f.w} ${f.y})`} pointerEvents="none">
+                    <circle r={fs(9)} fill="#d08a1e" stroke="#fff" strokeWidth={fs(1.5)} />
+                    <text y={fs(4)} textAnchor="middle" fontSize={fs(12)} fontWeight={800} fill="#fff" fontFamily="Inter, sans-serif">?</text>
+                  </g>
+                )}
+                {(isSel || showSizes) && sw + sh > 40 && pill(fr.x + n[0] * fs(14), fr.y + n[1] * fs(14), `${inchesText(it.width)} × ${inchesText(it.depth)}`, { rotate: !horiz, strong: isSel })}
+                {isSel && tool === 'select' && endHandles('item', it, A, B)}
+              </g>
+            );
+          })}
         {plan.rooms.map((r) => (
           <g key={`l${r.id}`}>
             {roomDims(r)}
@@ -493,7 +699,7 @@ export const PlanCanvas = forwardRef<PlanCanvasHandle, Props>(function PlanCanva
           })()}
 
         {/* Resize handles */}
-        {selected && tool === 'select' && !wallPick && (
+        {selected && tool === 'select' && !wallPick && !props.selectedObjId && (
           <g>
             {(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as Handle[]).map((h) => {
               const x = h.includes('w') ? selected.x : h.includes('e') ? selected.x + selected.w : selected.x + selected.w / 2;

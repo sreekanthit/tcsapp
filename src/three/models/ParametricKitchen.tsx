@@ -10,7 +10,7 @@ import { Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { easing } from 'maath';
 import type { KitchenConfig, KitchenDrawer } from '../../types';
-import { computeKitchenLayout, kitchenCeiling, roomWalls, wallFrame, type KitchenLayout, type PlacedBox } from '../../features/kitchen/layout';
+import { BACKSIDE_WALL, computeKitchenLayout, kitchenCeiling, roomWalls, wallFrame, type KitchenLayout, type PlacedBox } from '../../features/kitchen/layout';
 import { basketWidthFor, drawerDepthFor, INSERTS, KIND_INFO, wallCount, WALL_NAMES } from '../../features/kitchen/models';
 import { inchesText } from '../../utils/format';
 import type { KitchenMaterials } from '../materials/useKitchenMaterials';
@@ -59,7 +59,7 @@ export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, select
       <Room config={config} layout={layout} evening={lightsOn} sketch={sketch} />
       <RoomLights lights={config.lights} geo={geo} on={lightsOn} />
       {layout.boxes.map((b) => (
-        <group key={b.cab.id} position={[b.position[0] * I, b.position[1] * I, b.position[2] * I]} rotation-y={b.rotationY} onPointerDown={onBoxPointerDown ? (e) => onBoxPointerDown(e, b) : undefined}>
+        <group key={b.cab.id} position={[b.position[0] * I, b.position[1] * I, b.position[2] * I]} rotation-y={b.rotationY} onPointerDown={onBoxPointerDown && b.cab.wall !== BACKSIDE_WALL ? (e) => onBoxPointerDown(e, b) : undefined}>
           <KitchenBox
             b={b}
             config={config}
@@ -68,7 +68,7 @@ export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, select
             drawersOpen={drawersOpen}
             selected={b.cab.id === selectedId}
             showLabel={showLabels || b.cab.id === selectedId}
-            onSelect={onSelect}
+            onSelect={b.cab.wall === BACKSIDE_WALL ? undefined : onSelect}
             openKey={openParts.filter((p) => p === b.cab.id || p.startsWith(`${b.cab.id}:`)).join(',')}
             onTogglePart={onTogglePart}
           />

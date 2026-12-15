@@ -911,8 +911,29 @@ export async function createQuotation(req: Request, res: Response) {
   const dc = await prisma.designCode.findUnique({ where: { code: code.toUpperCase() } });
   if (!dc) throw new HttpError(404, 'No design with this code');
   const snap = dc.snapshot as { rooms?: { name: string; roomType: string; configuration?: Record<string, unknown>; dimensions?: { width?: number; height?: number; depth?: number; unit?: string } }[] };
-  const items: Item[] = (snap.rooms ?? []).map((r) => {
+  const FT: Record<string, number> = { ft: 1, in: 1 / 12, mm: 1 / 304.8, cm: 1 / 30.48, m: 3.28084 };
+  const items: Item[] = (snap.rooms ?? []).flatMap((r) => {
     const c = r.configuration ?? {};
+    // A kitchen comes in as its own sections, each with its running feet, so each gets its own rate.
+    if (r.roomType === 'kitchen') {
+      const d = r.dimensions ?? {};
+      const f = FT[d.unit ?? 'ft'] ?? 1;
+      const rft = money((Number(d.width) || 0) * f);
+      const acc = Array.isArray(c.accessories) ? (c.accessories as string[]) : [];
+      const common = { material: String(c.material ?? ''), finish: String(c.finish ?? ''), hardware: [...acc.filter((x) => x !== 'Loft'), ...(c.handle ? [String(c.handle)] : [])].join(', '), scope: String(c.scope ?? ''), rate: 0 };
+      const line = (description: string, quantity: number, unit: string, size: string): Item => ({ room: r.name, description, size, quantity, unit, ...common });
+      const out: Item[] = [];
+      const kind = [c.type, c.layout].filter(Boolean).join(', ');
+      const size = rft ? `${rft} ft run` : '';
+      if (c.base !== false) out.push(line(`Base cabinets${kind ? ` (${kind})` : ''}`, rft || 1, rft ? 'rft' : 'unit', size));
+      if (c.middle !== false) out.push(line('Middle (wall) cabinets', rft || 1, rft ? 'rft' : 'unit', size));
+      if (acc.includes('Loft')) out.push(line(`Loft cabinets${c.loftHeight ? `, ${c.loftHeight} ${d.unit ?? 'ft'} high` : ''}`, rft || 1, rft ? 'rft' : 'unit', size));
+      const back = money((Number(c.backside) || 0) * f);
+      if (back > 0) out.push(line('Backside storage', back, 'rft', `${back} ft run`));
+      const pantry = Math.round(Number(c.pantry) || 0);
+      if (pantry > 0) out.push(line('Pantry units', pantry, 'unit', ''));
+      if (out.length) return out;
+    }
     const d = r.dimensions ?? {};
     const w = Number(d.width) || 0;
     const loftOn = (r.roomType === 'wardrobe' || r.roomType === 'kitchen') && Array.isArray(c.accessories) && (c.accessories as string[]).includes('Loft');
@@ -930,7 +951,7 @@ export async function createQuotation(req: Request, res: Response) {
       quantity: d.unit === 'ft' && w && h ? money(w * h) : 1,
       unit: d.unit === 'ft' && w && h ? 'sqft' : 'unit',
       rate: 0,
-    };
+    } as Item;
   });
   const t = totals(items, { labour: 0, installation: 0, transport: 0, discount: 0, taxPercent: 18 });
   const q = await withUniqueRetry(async () =>

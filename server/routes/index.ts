@@ -14,6 +14,7 @@
  *  POST /quotations/:id/pdf           store the quotation PDF
  *  GET /floor-plans                   every customer's floor plan
  *  PUT/DELETE /floor-plans/:customerId  save / remove a customer's plan
+ *  POST /floor-plans/analyze          read the words on a scanned plan (AI, when set up)
  *
  *  AI calling (see docs/AI-CALLING.md):
  *  GET/POST/PUT/DELETE /leads         leads (delete: admin); POST /leads/from-customer/:customerId
@@ -134,6 +135,7 @@ api.delete('/quotations/:id', requireAdmin, h(quotations.remove));
 api.post('/quotations/:id/pdf', upload.single('file'), h(quotations.uploadPdf));
 
 api.get('/floor-plans', h(floorPlans.list));
+api.post('/floor-plans/analyze', h(floorPlans.analyze));
 api.put('/floor-plans/:customerId', h(floorPlans.put));
 api.delete('/floor-plans/:customerId', h(floorPlans.remove));
 

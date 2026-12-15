@@ -322,17 +322,25 @@ export const api = {
     if (mode === 'server') return http<void>(`/floor-plans/${customerId}`, { method: 'DELETE' });
     LS.set('floorPlans', LS.get<FloorPlan[]>('floorPlans', []).filter((p) => p.customerId !== customerId));
   },
+  /** Reads the words on a scanned plan with the server's AI model (when set up). */
+  async analyzePlan(image: string, imageW: number, imageH: number): Promise<{ labels: PlanLabel[]; method: string }> {
+    if (mode !== 'server') throw new ApiError('Reading scanned plans needs the server with an AI model set up.');
+    return http(`/floor-plans/analyze`, { method: 'POST', body: JSON.stringify({ image, imageW, imageH }) });
+  },
 };
+
+export type PlanLabel = { text: string; x: number; y: number; w: number; h: number };
 
 /**
  * Turns an uploaded floor plan (photo, scan or PDF) into one image the app can
  * draw on: PDFs are rendered page 1, big photos are scaled down.
  */
-export async function planImageFromFile(file: File): Promise<{ dataUrl: string; width: number; height: number }> {
+export async function planImageFromFile(file: File): Promise<{ dataUrl: string; width: number; height: number; labels: PlanLabel[] }> {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
   if (!isPdf && !/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new ApiError('Choose a PNG, JPG or WEBP image, or a PDF.');
   if (file.size > 25 * 1024 * 1024) throw new ApiError('The file is larger than 25 MB.');
   let source: CanvasImageSource & { width: number; height: number };
+  let labels: PlanLabel[] = [];
   if (isPdf) {
     const pdfjs = await import('pdfjs-dist');
     const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
@@ -349,6 +357,21 @@ export async function planImageFromFile(file: File): Promise<{ dataUrl: string; 
     ctx.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     source = c;
+    // The words printed on the plan, in the picture's pixels (room names, sizes, wardrobe marks).
+    try {
+      const tc = await page.getTextContent();
+      for (const it of tc.items as { str?: string; transform?: number[]; width?: number }[]) {
+        const str = (it.str ?? '').trim();
+        if (!str || !it.transform) continue;
+        const t = pdfjs.Util.transform(vp.transform, it.transform) as number[];
+        const fh = Math.hypot(t[2], t[3]) || 10;
+        const w = (it.width ?? str.length * fh * 0.5) * vp.scale;
+        const vertical = Math.abs(t[1]) > Math.abs(t[0]);
+        labels.push(vertical ? { text: str, x: t[4] - fh, y: t[5] - w, w: fh, h: w } : { text: str, x: t[4], y: t[5] - fh, w, h: fh });
+      }
+    } catch {
+      labels = [];
+    }
   } else {
     const url = await fileToDataUrl(file);
     const img = new Image();
@@ -367,7 +390,8 @@ export async function planImageFromFile(file: File): Promise<{ dataUrl: string; 
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return { dataUrl: canvas.toDataURL('image/jpeg', 0.86), width: canvas.width, height: canvas.height };
+  labels = labels.map((l) => ({ ...l, x: l.x * scale, y: l.y * scale, w: l.w * scale, h: l.h * scale }));
+  return { dataUrl: canvas.toDataURL('image/jpeg', 0.86), width: canvas.width, height: canvas.height, labels };
 }
 
 /** Shrinks big photos before keeping them in the browser (demo mode). */

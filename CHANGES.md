@@ -1,4 +1,36 @@
-# What's new: doors open only in presentation, standard wardrobe and loft (1.14.2, 15 Dec 2026)
+# What's new: wardrobes on the floor plan, kitchen sections, backside storage (1.15.0, 15 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm run build`. There is no database step.
+3. Open the app (or restart the server if you run it on its own).
+
+## What changed
+
+1. **Floor plan as the canvas**: uploading a PDF plan reads room names, sizes (feet-inches, metres or mm),
+   WARDROBE and PANTRY marks, doors (D, MD) and windows (W, KW, V). Rooms, wardrobes, doors and windows are
+   placed to scale. Found items are marked with a ? and the confidence until confirmed. The original drawing
+   is kept as it is; what was read is stored separately with the plan.
+2. **Find wardrobes** button: reads the plan again. Photos and scans need the AI model set up on the
+   server (AI_LLM_PROVIDER with its key); without it, add wardrobes by hand.
+3. **Edit on the plan**: drag a wardrobe along its wall or onto another wall (it snaps to wall ends and
+   other units), drag the round ends to resize, type the offset, width, depth, height and loft, rotate,
+   flip, change type (hinged, sliding, open, walk-in), add storage units, doors and windows, remove with a
+   confirmation, and undo or redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y).
+4. **Checks**: past the wall, above the ceiling, overlapping another unit, covering a door or window,
+   front walking space under 2 ft 6 in, door swings and corner clashes.
+5. **Front view and 3D** of the selected wardrobe beside the plan. Clicking a unit in 3D selects it on
+   the plan. "Design this wardrobe in detail" opens it in the Wardrobe Designer with the same sizes.
+6. **Kitchen Designer**: Base, Overhead and Loft each have an on or off switch. New **Backside storage**
+   block: pantry, utility, broom, full-height and wardrobe-style units, each with its own size, order,
+   walking space and door direction, shown in 3D and checked for walking space and the ceiling.
+7. **Design Studio kitchen**: base and middle switches, backside storage length and pantry count. The
+   front view leaves out a section that is switched off. Still no prices in Design Studio.
+8. **Quotations**: a kitchen comes in as separate lines (base, middle, loft, backside storage, pantry
+   units) with rate 0, so each rate is filled in the quotation.
+
+# Earlier:  doors open only in presentation, standard wardrobe and loft (1.14.2, 15 Dec 2026)
 
 ## How to update
 

@@ -136,6 +136,16 @@ export const kitchenSchema = z.object({
   countertopId: z.string().max(64),
   includeCountertop: z.boolean(),
   loftHandle: z.enum(['knob', 'none']).optional(),
+  backside: z
+    .object({
+      gap: inch(18, 120),
+      start: inch(0, 600),
+      facing: z.enum(['kitchen', 'away']),
+      units: z
+        .array(z.object({ id, use: z.enum(['pantry', 'utility', 'broom', 'tall', 'wardrobe']), width: inch(12, 96), height: inch(24, 120), depth: inch(12, 30) }))
+        .max(12),
+    })
+    .optional(),
 });
 
 export const projectSchema = z.object({
@@ -264,4 +274,54 @@ export const floorPlanSchema = z.object({
       }),
     )
     .max(60),
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        kind: z.enum(['wardrobe', 'storage']),
+        name: z.string().trim().min(1).max(80),
+        roomId: z.string().min(1).max(60),
+        side: planSide,
+        offset: z.number().finite().min(0).max(10_000),
+        width: z.number().finite().min(6).max(10_000),
+        depth: z.number().finite().min(6).max(240),
+        height: z.number().finite().min(12).max(240),
+        loft: z.number().finite().min(0).max(96),
+        type: z.enum(['hinged', 'sliding', 'open', 'walk-in', 'pantry', 'utility', 'broom', 'tall', 'wardrobe-style']),
+        flip: z.boolean().optional(),
+        status: z.enum(['suggested', 'confirmed']),
+        source: z.enum(['detected', 'ai', 'manual']),
+        confidence: z.number().min(0).max(1).optional(),
+        note: z.string().max(300).optional(),
+        projectId: id.optional(),
+      }),
+    )
+    .max(120)
+    .optional(),
+  openings: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        kind: z.enum(['door', 'window']),
+        roomId: z.string().min(1).max(60),
+        side: planSide,
+        offset: z.number().finite().min(0).max(10_000),
+        width: z.number().finite().min(6).max(600),
+        swing: z.enum(['in', 'out']).optional(),
+        hinge: z.enum(['start', 'end']).optional(),
+        status: z.enum(['suggested', 'confirmed']).optional(),
+      }),
+    )
+    .max(200)
+    .optional(),
+  ceiling: z.number().finite().min(72).max(240).optional(),
+  extracted: z
+    .object({
+      labels: z.array(z.object({ text: z.string().max(120), x: px, y: px, w: px, h: px })).max(2000),
+      scale: z.object({ pxPerInch: z.number().positive().max(1_000), confidence: z.number().min(0).max(1), from: z.string().max(200) }).optional(),
+      at: z.string().max(40).optional(),
+      method: z.string().max(40).optional(),
+      notes: z.array(z.string().max(300)).max(40).optional(),
+    })
+    .optional(),
 });

@@ -27,13 +27,26 @@ import HomeIcon from '@mui/icons-material/HomeWorkOutlined';
 import CheckIcon from '@mui/icons-material/CheckCircleRounded';
 import CircleIcon from '@mui/icons-material/RadioButtonUncheckedRounded';
 import GridIcon from '@mui/icons-material/GridOnOutlined';
+import UndoIcon from '@mui/icons-material/UndoRounded';
+import RedoIcon from '@mui/icons-material/RedoRounded';
+import SearchIcon from '@mui/icons-material/TravelExploreRounded';
+import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
+import DoorIcon from '@mui/icons-material/SensorDoorOutlined';
+import WindowIcon from '@mui/icons-material/WindowOutlined';
+import StorageIcon from '@mui/icons-material/KitchenOutlined';
+import WarnIcon from '@mui/icons-material/WarningAmberRounded';
 import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { savePlan } from '../features/plan/plansSlice';
 import { saveProject } from '../features/projects/projectsSlice';
 import {
   areaSqft, DESIGN_COLOR, DESIGN_DEPTH_IN, designLabel, designOptions, emptyPlan, guessKind, hasScale, planAreaSqft, ROOM_KINDS, roomInches, roomKindInfo, shapeForSides,
-  sideInches, unitForRoom, wardrobeForWall, type DesignKind,
+  sideInches, unitForRoom, wardrobeForItem, wardrobeForWall, type DesignKind,
 } from '../features/plan/plan';
+import {
+  allConflicts, ceilingOf, conflictsFor, newOpening, newStorage, newWardrobe, pruneObjects, SIDE_LABEL, STORAGE_TYPES, typeLabel, wallLength,
+} from '../features/plan/items';
+import { detectPlan, extractedFrom } from '../features/plan/detect';
+import { ItemPanel, OpeningPanel } from '../components/plan/ItemPanel';
 import { KIND_INFO } from '../features/kitchen/models';
 import { configFromModel, WARDROBE_MODELS } from '../features/wardrobe/models';
 import { roomFromProject } from '../features/pricing/house';
@@ -41,12 +54,12 @@ import { KitchenThumb, WardrobeThumb } from '../components/kitchen/KitchenThumb'
 import { PlanCanvas, type PlanCanvasHandle, type PlanTool } from '../components/plan/PlanCanvas';
 import { useNotify } from '../components/common/Notifier';
 import { Logo } from '../components/layout/Logo';
-import { planImageFromFile } from '../services/api';
+import { api, planImageFromFile, type PlanLabel } from '../services/api';
 import { setReturnTo } from '../utils/returnTo';
 import { formatINR, inchesText, parseFeetInches } from '../utils/format';
 import { useShowDesignPrices } from '../features/app/designPrices';
 import { uid } from '../utils/id';
-import type { FloorPlan, Material, PlanRoom, PlanSide, Project } from '../types';
+import type { FloorPlan, Material, PlanItem, PlanOpening, PlanRoom, PlanSide, PlanStorageType, Project } from '../types';
 
 const SIDE_NAME: Record<PlanSide, string> = { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' };
 const SHAPE_NAME = { straight: 'Straight', 'l-shape': 'L shape', 'u-shape': 'U shape', parallel: 'Parallel' } as const;
@@ -77,6 +90,11 @@ export default function FloorPlanPage() {
   const [scaleLine, setScaleLine] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } } | null>(null);
   const [adding, setAdding] = useState<{ kind: DesignKind; sides: PlanSide[]; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selectedObjId, setSelectedObjId] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [findReport, setFindReport] = useState<string[] | null>(null);
+  const [, setHistoryTick] = useState(0);
   const canvas = useRef<PlanCanvasHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -121,13 +139,59 @@ export default function FloorPlanPage() {
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  /* ---------- undo / redo ---------- */
+  const past = useRef<FloorPlan[]>([]);
+  const future = useRef<FloorPlan[]>([]);
+  // While something is being dragged, the plan from before the drag.
+  const dragBase = useRef<FloorPlan | null>(null);
+
   const update = useCallback(
     (fn: (p: FloorPlan) => FloorPlan, save = true) => {
-      setPlan((p) => (p ? fn(p) : p));
+      const before = latest.current;
+      if (before) {
+        if (!save) {
+          if (!dragBase.current) dragBase.current = before;
+        } else {
+          past.current.push(dragBase.current ?? before);
+          if (past.current.length > 80) past.current.shift();
+          future.current = [];
+          dragBase.current = null;
+          setHistoryTick((t) => t + 1);
+        }
+      }
+      if (!before) return;
+      // Worked out at once, so a search that runs straight after sees the change.
+      const next = fn(before);
+      latest.current = next;
+      setPlan(next);
       if (save) queueSave();
     },
     [queueSave],
   );
+
+  const undo = useCallback(() => {
+    const prev = past.current.pop();
+    const cur = latest.current;
+    if (!prev || !cur) return;
+    future.current.push(cur);
+    // Keep the stored picture the server gave back.
+    const next = { ...prev, image: prev.image && prev.image.startsWith('data:') && cur.image && !cur.image.startsWith('data:') && prev.imageW === cur.imageW ? cur.image : prev.image };
+    latest.current = next;
+    setPlan(next);
+    setHistoryTick((t) => t + 1);
+    queueSave();
+  }, [queueSave]);
+
+  const redo = useCallback(() => {
+    const nextPlan = future.current.pop();
+    const cur = latest.current;
+    if (!nextPlan || !cur) return;
+    past.current.push(cur);
+    latest.current = nextPlan;
+    setPlan(nextPlan);
+    setHistoryTick((t) => t + 1);
+    queueSave();
+  }, [queueSave]);
 
   const selected = plan?.rooms.find((r) => r.id === selectedId) ?? null;
   useEffect(() => setAdding(null), [selectedId]);
@@ -137,6 +201,19 @@ export default function FloorPlanPage() {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === 'z' || e.key === 'Z')) {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (mod && (e.key === 'y' || e.key === 'Y')) {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (mod) return;
       if (e.key === 'Escape') {
         setTool('select');
         setAdding(null);
@@ -144,14 +221,15 @@ export default function FloorPlanPage() {
       } else if (e.key === 'v' || e.key === 'V') setTool('select');
       else if (e.key === 'r' || e.key === 'R') setTool('room');
       else if (e.key === 's' || e.key === 'S') setTool('scale');
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedObjId) setConfirmRemove(selectedObjId);
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-        update((p) => ({ ...p, rooms: p.rooms.filter((r) => r.id !== selectedId) }));
+        update((p) => pruneObjects({ ...p, rooms: p.rooms.filter((r) => r.id !== selectedId) }));
         setSelectedId(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, update]);
+  }, [selectedId, selectedObjId, update, undo, redo]);
 
   /* ---------- drawing upload ---------- */
   const onFile = async (file: File | undefined) => {
@@ -173,13 +251,145 @@ export default function FloorPlanPage() {
         };
       });
       setShowImage(true);
-      if (!hasScale(plan)) setTool('scale');
-      notify('Drawing added. Now set the scale from one wall you know.', 'success');
+      if (img.labels.length) {
+        // A PDF with its words: look for rooms, sizes, wardrobes, doors and windows.
+        const found = await runDetection(img.labels, 'pdf');
+        if (!found) notify('Drawing added. Now set the scale from one wall you know.', 'success');
+      } else {
+        if (!hasScale(plan)) setTool('scale');
+        notify('Drawing added. Set the scale from one wall, or use Find wardrobes to read a scan.', 'success');
+      }
     } catch (e) {
       notify((e as Error).message, 'error');
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
+  /** Runs the search and puts what it found on the plan as suggestions. */
+  const runDetection = async (labels: PlanLabel[], method: 'pdf' | 'ai'): Promise<boolean> => {
+    const cur = latest.current;
+    if (!cur) return false;
+    setDetecting(true);
+    try {
+      const res = await detectPlan(cur, labels, method);
+      const useScale = !hasScale(cur) && res.scale && res.scale.confidence >= 0.5;
+      update((p) => ({
+        ...p,
+        pxPerInch: useScale ? res.scale!.pxPerInch : p.pxPerInch,
+        rooms: [...p.rooms, ...res.rooms],
+        items: [...(p.items ?? []), ...res.items],
+        openings: [...(p.openings ?? []), ...res.openings],
+        extracted: extractedFrom(res, method),
+      }));
+      const report = [...res.notes];
+      if (useScale) report.unshift(`Scale read from ${res.scale!.from} (${Math.round(res.scale!.confidence * 100)}% sure). Check one wall with Set scale if the sizes look wrong.`);
+      else if (res.scale && hasScale(cur)) report.unshift('Your scale was kept. The sizes printed on the plan agree to within ' + Math.round(Math.abs(res.scale.pxPerInch / cur.pxPerInch - 1) * 100) + '%.');
+      setFindReport(report);
+      if (!hasScale(cur) && !useScale) setTool('scale');
+      setSelectedId(null);
+      setSelectedObjId(res.items[0]?.id ?? null);
+      return res.items.length + res.rooms.length + res.openings.length > 0 || !!useScale;
+    } catch (e) {
+      notify((e as Error).message, 'error');
+      return false;
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  /** Find wardrobes: the PDF's own words, or the AI model reads a scan. */
+  const findWardrobes = async () => {
+    const cur = latest.current;
+    if (!cur?.image) return notify('Upload the plan first.', 'warning');
+    const stored = cur.extracted?.method === 'pdf' ? cur.extracted.labels : null;
+    if (stored?.length) {
+      await runDetection(stored, 'pdf');
+      return;
+    }
+    setDetecting(true);
+    try {
+      const img = cur.image.startsWith('data:') ? cur.image : await toDataUrl(cur.image);
+      const res = await api.analyzePlan(img, cur.imageW, cur.imageH);
+      setDetecting(false);
+      await runDetection(res.labels, 'ai');
+    } catch (e) {
+      setDetecting(false);
+      setFindReport([(e as Error).message, 'You can still add wardrobes by hand: click a room, then Add wardrobe.']);
+    }
+  };
+
+  /* ---------- wardrobes, storage, doors and windows ---------- */
+  const selectedItem = plan?.items?.find((i) => i.id === selectedObjId) ?? null;
+  const selectedOpening = plan?.openings?.find((o) => o.id === selectedObjId) ?? null;
+
+  const patchItem = (it: PlanItem, save = true) => update((p) => ({ ...p, items: (p.items ?? []).map((q) => (q.id === it.id ? it : q)) }), save);
+  const patchOpening = (op: PlanOpening, save = true) => update((p) => ({ ...p, openings: (p.openings ?? []).map((q) => (q.id === op.id ? op : q)) }), save);
+
+  /** The longest wall of a room that has nothing on it yet. */
+  const freeWall = (room: PlanRoom): PlanSide => {
+    if (!plan) return 'top';
+    const sides = (['top', 'right', 'bottom', 'left'] as PlanSide[]).map((s) => {
+      const used = [...(plan.items ?? []), ...(plan.openings ?? [])].filter((o) => o.roomId === room.id && o.side === s).reduce((a, o) => a + o.width, 0);
+      return { s, free: wallLength(plan, room, s) - used };
+    });
+    return sides.sort((a, b) => b.free - a.free)[0].s;
+  };
+
+  const addItem = (room: PlanRoom, kind: 'wardrobe' | 'storage', type?: PlanStorageType) => {
+    if (!plan || !hasScale(plan)) return notify('Set the scale first.', 'warning');
+    const side = freeWall(room);
+    const it = kind === 'wardrobe' ? newWardrobe(plan, room, side) : newStorage(plan, room, side, type);
+    update((p) => ({ ...p, items: [...(p.items ?? []), it] }));
+    setSelectedObjId(it.id);
+  };
+
+  const addOpening = (room: PlanRoom, kind: 'door' | 'window') => {
+    if (!plan || !hasScale(plan)) return notify('Set the scale first.', 'warning');
+    const op = newOpening(plan, room, freeWall(room), kind);
+    update((p) => ({ ...p, openings: [...(p.openings ?? []), op] }));
+    setSelectedObjId(op.id);
+  };
+
+  const removeObj = (id: string) => {
+    update((p) => ({ ...p, items: (p.items ?? []).filter((i) => i.id !== id), openings: (p.openings ?? []).filter((o) => o.id !== id) }));
+    setSelectedObjId(null);
+    setConfirmRemove(null);
+  };
+
+  const confirmAll = () => update((p) => ({ ...p, items: (p.items ?? []).map((i) => ({ ...i, status: 'confirmed' as const })), openings: (p.openings ?? []).map((o) => ({ ...o, status: 'confirmed' as const })) }));
+
+  /** Opens the detailed wardrobe designer for a wardrobe on the plan. */
+  const openItemDesigner = async (it: PlanItem) => {
+    if (!plan || !customer) return;
+    const existing = it.projectId ? projects.find((p) => p.id === it.projectId) : undefined;
+    if (existing) return openDesign(existing);
+    const room = plan.rooms.find((r) => r.id === it.roomId);
+    if (!room) return;
+    const cfg = wardrobeForItem(plan, room, it, it.name);
+    if ('error' in cfg) return notify(cfg.error, 'warning');
+    const now = new Date().toISOString();
+    const project: Project = { id: uid('prj'), name: it.name, customerId: customer.id, roomType: 'Wardrobe', status: 'In Discussion', config: cfg, discountPercent: 0, notes: `From the floor plan: ${room.name}, ${SIDE_LABEL[it.side].toLowerCase()}`, createdAt: now, updatedAt: now };
+    setBusy(true);
+    try {
+      const res = await dispatch(saveProject({ project, isNew: true }));
+      if (saveProject.rejected.match(res)) throw new Error(res.error.message ?? 'Could not save the design');
+      const next: FloorPlan = {
+        ...plan,
+        items: (plan.items ?? []).map((q) => (q.id === it.id ? { ...q, projectId: res.payload.id, status: 'confirmed' as const } : q)),
+        rooms: plan.rooms.map((r) => (r.id === room.id ? { ...r, designs: [...r.designs, { projectId: res.payload.id, kind: 'wardrobe' as DesignKind, walls: [it.side] }] } : r)),
+      };
+      setPlan(next);
+      latest.current = next;
+      window.clearTimeout(timer.current);
+      await doSave();
+      setReturnTo(`/plan/${customer.id}`);
+      navigate(`/designer/${res.payload.id}`);
+    } catch (e) {
+      notify((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -217,7 +427,7 @@ export default function FloorPlanPage() {
   const designBands = useMemo(
     () =>
       (plan?.rooms ?? []).flatMap((r) =>
-        r.designs.filter((d) => projectOf(d.projectId)).map((d) => ({ roomId: r.id, sides: d.walls, depthIn: DESIGN_DEPTH_IN[d.kind], label: designLabel(d.kind), color: DESIGN_COLOR[d.kind] })),
+        r.designs.filter((d) => projectOf(d.projectId) && !(plan?.items ?? []).some((i) => i.projectId === d.projectId)).map((d) => ({ roomId: r.id, sides: d.walls, depthIn: DESIGN_DEPTH_IN[d.kind], label: designLabel(d.kind), color: DESIGN_COLOR[d.kind] })),
       ),
     [plan, projects], // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -387,6 +597,15 @@ export default function FloorPlanPage() {
             onScaleLine={(a, b) => setScaleLine({ a, b })}
             onToggleSide={toggleSide}
             onZoom={setZoom}
+            selectedObjId={selectedObjId}
+            onSelectObj={(id) => {
+              if (adding) return;
+              setSelectedObjId(id);
+              const o = id ? [...(plan.items ?? []), ...(plan.openings ?? [])].find((q) => q.id === id) : null;
+              if (o) setSelectedId(o.roomId);
+            }}
+            onChangeItem={(it, done) => patchItem(it, done)}
+            onChangeOpening={(op, done) => patchOpening(op, done)}
           />
 
           {/* Floating tools */}
@@ -397,6 +616,10 @@ export default function FloorPlanPage() {
                 <ToggleButton value="room"><RoomIcon fontSize="small" />Draw room</ToggleButton>
                 <ToggleButton value="scale"><ScaleIcon fontSize="small" />Set scale</ToggleButton>
               </ToggleButtonGroup>
+            </Box>
+            <Box sx={floating}>
+              <Tooltip title="Undo (Ctrl+Z)"><span><IconButton size="small" disabled={!past.current.length} onClick={undo} data-testid="plan-undo"><UndoIcon fontSize="small" /></IconButton></span></Tooltip>
+              <Tooltip title="Redo (Ctrl+Shift+Z)"><span><IconButton size="small" disabled={!future.current.length} onClick={redo} data-testid="plan-redo"><RedoIcon fontSize="small" /></IconButton></span></Tooltip>
             </Box>
             <Box sx={floating}>
               <Tooltip title="Zoom out"><IconButton size="small" onClick={() => canvas.current?.zoomBy(1 / 1.25)}><ZoomOutIcon fontSize="small" /></IconButton></Tooltip>
@@ -417,6 +640,13 @@ export default function FloorPlanPage() {
                 <IconButton size="small" onClick={() => fileInput.current?.click()}><UploadIcon fontSize="small" /></IconButton>
               </Tooltip>
             </Box>
+            {plan.image && (
+              <Box sx={floating}>
+                <Button size="small" startIcon={detecting ? <CircularProgress size={14} /> : <SearchIcon fontSize="small" />} disabled={detecting} onClick={findWardrobes} sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '10px' }} data-testid="find-wardrobes">
+                  {detecting ? 'Looking…' : 'Find wardrobes'}
+                </Button>
+              </Box>
+            )}
           </Stack>
 
           {/* Hints */}
@@ -431,7 +661,9 @@ export default function FloorPlanPage() {
                       ? 'Drag over a room on the drawing. Edges snap to the rooms next to it.'
                       : !scaled
                         ? 'Set the scale first, so every room shows its real size.'
-                        : 'Click a room to name it and design it. Drag corners to fit the walls. Space + drag to move around.'}
+                        : selectedObjId
+                          ? 'Drag it along the wall or onto another wall. Drag the round ends to change the width. Delete removes it.'
+                          : 'Click a room to name it and design it. Drag corners to fit the walls. Space + drag to move around.'}
               </Typography>
             </Box>
           )}
@@ -468,7 +700,21 @@ export default function FloorPlanPage() {
 
         {/* Side panel */}
         <Box sx={{ width: 380, flexShrink: 0, bgcolor: '#fff', borderLeft: '1px solid', borderColor: 'divider', overflowY: 'auto', display: { xs: 'none', md: 'block' } }}>
-          {selected ? (
+          {selectedItem ? (
+            <ItemPanel
+              key={selectedItem.id}
+              plan={plan}
+              item={selectedItem}
+              busy={busy}
+              onChange={(it) => patchItem(it)}
+              onRemove={() => setConfirmRemove(selectedItem.id)}
+              onSelect={(id) => setSelectedObjId(id)}
+              onOpenDesigner={selectedItem.kind === 'wardrobe' ? () => openItemDesigner(selectedItem) : undefined}
+              onClose={() => setSelectedObjId(null)}
+            />
+          ) : selectedOpening ? (
+            <OpeningPanel plan={plan} op={selectedOpening} onChange={(op) => patchOpening(op)} onRemove={() => setConfirmRemove(selectedOpening.id)} onClose={() => setSelectedObjId(null)} />
+          ) : selected ? (
             <RoomPanel
               key={selected.id}
               plan={plan}
@@ -485,9 +731,12 @@ export default function FloorPlanPage() {
                 notify(`Scale set from ${selected.name}.`, 'success');
               }}
               onDelete={() => {
-                update((p) => ({ ...p, rooms: p.rooms.filter((r) => r.id !== selected.id) }));
+                update((p) => pruneObjects({ ...p, rooms: p.rooms.filter((r) => r.id !== selected.id) }));
                 setSelectedId(null);
               }}
+              onAddItem={(kind, type) => addItem(selected, kind, type)}
+              onAddOpening={(kind) => addOpening(selected, kind)}
+              onSelectObj={setSelectedObjId}
               onStartAdding={startAdding}
               onAdding={setAdding}
               onCreate={createDesign}
@@ -507,10 +756,35 @@ export default function FloorPlanPage() {
               onDraw={() => setTool('room')}
               onUpload={() => fileInput.current?.click()}
               onRename={(name) => update((p) => ({ ...p, name }))}
+              onCeiling={(inches) => update((p) => ({ ...p, ceiling: inches }))}
+              onFind={findWardrobes}
+              detecting={detecting}
+              report={findReport}
+              onConfirmAll={confirmAll}
+              onSelectObj={(id, roomId) => {
+                setSelectedId(roomId);
+                setSelectedObjId(id);
+              }}
             />
           )}
         </Box>
       </Box>
+
+      {/* Remove a wardrobe, storage unit, door or window */}
+      <Dialog open={!!confirmRemove} onClose={() => setConfirmRemove(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Remove {(() => {
+          const it = plan.items?.find((i) => i.id === confirmRemove);
+          const op = plan.openings?.find((o) => o.id === confirmRemove);
+          return it ? it.name : op ? `this ${op.kind}` : 'it';
+        })()}?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">It comes off the plan. You can bring it back with Undo.</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmRemove(null)}>Keep it</Button>
+          <Button color="error" variant="contained" onClick={() => confirmRemove && removeObj(confirmRemove)} data-testid="confirm-remove">Remove</Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Scale dialog */}
       <ScaleDialog line={scaleLine} onCancel={() => setScaleLine(null)} onApply={applyScale} />
@@ -575,8 +849,17 @@ function PlanOverview(props: {
   onDraw: () => void;
   onUpload: () => void;
   onRename: (name: string) => void;
+  onCeiling: (inches: number) => void;
+  onFind: () => void;
+  detecting: boolean;
+  report: string[] | null;
+  onConfirmAll: () => void;
+  onSelectObj: (id: string, roomId: string) => void;
 }) {
   const { plan } = props;
+  const items = plan.items ?? [];
+  const suggested = items.filter((i) => i.status === 'suggested').length + (plan.openings ?? []).filter((o) => o.status === 'suggested').length;
+  const problems = allConflicts(plan);
   const scaled = hasScale(plan);
   const [name, setName] = useState(plan.name);
   return (
@@ -603,6 +886,55 @@ function PlanOverview(props: {
         <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={props.onScale}>Set scale</Button>}>
           Set the scale to see real sizes.
         </Alert>
+      )}
+
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
+        <Box sx={{ flex: 1 }}>
+          <SizeField label="Ceiling height" inches={ceilingOf(plan)} onCommit={props.onCeiling} />
+        </Box>
+        <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>Wardrobes and lofts are checked against it. A measured site height always wins.</Typography>
+      </Stack>
+
+      {plan.image && (
+        <Box sx={{ mb: 2.5, p: 2, borderRadius: 3, border: '1px solid', borderColor: 'divider', bgcolor: '#fcfaf6' }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography variant="subtitle2">Wardrobes on the plan</Typography>
+            <Button size="small" variant="contained" startIcon={props.detecting ? <CircularProgress size={14} color="inherit" /> : <SearchIcon />} disabled={props.detecting} onClick={props.onFind}>
+              Find wardrobes
+            </Button>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            Reads the room names, sizes and wardrobe, door and window marks on the drawing and places them for you to check.
+          </Typography>
+          {props.report && (
+            <Stack spacing={0.5} sx={{ mt: 1.25 }} data-testid="find-report">
+              {props.report.map((t, i) => <Typography key={i} variant="body2">• {t}</Typography>)}
+            </Stack>
+          )}
+          {items.length > 0 && (
+            <Stack spacing={0.5} sx={{ mt: 1.5 }}>
+              {items.map((it) => {
+                const room = plan.rooms.find((r) => r.id === it.roomId);
+                const bad = conflictsFor(plan, it).some((c) => c.level === 'error');
+                return (
+                  <Box key={it.id} onClick={() => props.onSelectObj(it.id, it.roomId)} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.75, borderRadius: 2, cursor: 'pointer', '&:hover': { bgcolor: '#f4efe6' } }}>
+                    {it.status === 'suggested' ? <WarnIcon sx={{ fontSize: 18, color: '#d08a1e' }} /> : bad ? <WarnIcon sx={{ fontSize: 18, color: 'error.main' }} /> : <CheckIcon sx={{ fontSize: 18, color: 'success.main' }} />}
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{it.name}</Typography>
+                      <Typography variant="caption" color="text.secondary">{room?.name} · {inchesText(it.width)} × {inchesText(it.depth)} · {typeLabel(it.type)}</Typography>
+                    </Box>
+                  </Box>
+                );
+              })}
+            </Stack>
+          )}
+          {suggested > 0 && (
+            <Button size="small" startIcon={<CheckIcon />} sx={{ mt: 1 }} onClick={props.onConfirmAll} data-testid="confirm-all">Confirm all {suggested} found</Button>
+          )}
+          {problems.length > 0 && (
+            <Alert severity="error" sx={{ mt: 1, py: 0 }}>{problems.length} unit{problems.length > 1 ? 's' : ''} need a fix: {problems.map((p) => p.item.name).join(', ')}</Alert>
+          )}
+        </Box>
       )}
 
       {plan.image && (
@@ -697,8 +1029,13 @@ function RoomPanel(props: {
   onOpen: (p: Project) => void;
   onUnlink: (projectId: string) => void;
   onClose: () => void;
+  onAddItem: (kind: 'wardrobe' | 'storage', type?: PlanStorageType) => void;
+  onAddOpening: (kind: 'door' | 'window') => void;
+  onSelectObj: (id: string) => void;
 }) {
   const { plan, room, adding } = props;
+  const onWalls = [...(plan.items ?? []), ...(plan.openings ?? [])].filter((o) => o.roomId === room.id);
+  const [storageType, setStorageType] = useState<PlanStorageType>('pantry');
   const scaled = hasScale(plan);
   const s = roomInches(plan, room);
   const [name, setName] = useState(room.name);
@@ -753,6 +1090,39 @@ function RoomPanel(props: {
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>No scale yet. Type this room's width from the plan and the scale is set from it.</Typography>
         </>
       )}
+
+      <Divider sx={{ my: 3 }} />
+
+      <Typography variant="subtitle2" sx={{ mb: 1 }}>On the walls</Typography>
+      {onWalls.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Nothing placed yet. Add a wardrobe, storage, door or window, then drag it into place.</Typography>}
+      <Stack spacing={0.5} sx={{ mb: 1.25 }}>
+        {onWalls.map((o) => {
+          const isItem = 'kind' in o && (o.kind === 'wardrobe' || o.kind === 'storage');
+          const bad = isItem && conflictsFor(plan, o as PlanItem).some((c) => c.level === 'error');
+          return (
+            <Box key={o.id} onClick={() => props.onSelectObj(o.id)} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.75, px: 1, borderRadius: 2, cursor: 'pointer', border: '1px solid', borderColor: 'divider', '&:hover': { borderColor: 'primary.light' } }} data-testid="wall-object">
+              {o.kind === 'door' ? <DoorIcon fontSize="small" /> : o.kind === 'window' ? <WindowIcon fontSize="small" /> : o.kind === 'storage' ? <StorageIcon fontSize="small" /> : <WardrobeIcon fontSize="small" />}
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{isItem ? (o as PlanItem).name : o.kind === 'door' ? 'Door' : 'Window'}</Typography>
+                <Typography variant="caption" color="text.secondary">{SIDE_LABEL[o.side]} · {inchesText(o.width)} wide</Typography>
+              </Box>
+              {o.status === 'suggested' && <Chip size="small" label="Check" sx={{ bgcolor: 'rgba(208,138,30,0.14)', color: '#9a5f0a' }} />}
+              {bad && <WarnIcon sx={{ fontSize: 18, color: 'error.main' }} />}
+            </Box>
+          );
+        })}
+      </Stack>
+      <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 1 }}>
+        <Button size="small" variant="outlined" startIcon={<WardrobeIcon />} disabled={!scaled} onClick={() => props.onAddItem('wardrobe')} sx={{ borderRadius: 99 }} data-testid="add-wardrobe">Add wardrobe</Button>
+        <Button size="small" variant="outlined" startIcon={<DoorIcon />} disabled={!scaled} onClick={() => props.onAddOpening('door')} sx={{ borderRadius: 99 }}>Door</Button>
+        <Button size="small" variant="outlined" startIcon={<WindowIcon />} disabled={!scaled} onClick={() => props.onAddOpening('window')} sx={{ borderRadius: 99 }}>Window</Button>
+      </Stack>
+      <Stack direction="row" spacing={1} alignItems="center">
+        <TextField select size="small" value={storageType} onChange={(e) => setStorageType(e.target.value as PlanStorageType)} sx={{ flex: 1 }}>
+          {STORAGE_TYPES.map((t) => <MenuItem key={t.id} value={t.id}>{t.label}</MenuItem>)}
+        </TextField>
+        <Button size="small" variant="outlined" startIcon={<StorageIcon />} disabled={!scaled} onClick={() => props.onAddItem('storage', storageType)} sx={{ borderRadius: 99 }}>Add storage</Button>
+      </Stack>
 
       <Divider sx={{ my: 3 }} />
 
@@ -843,3 +1213,16 @@ function RoomPanel(props: {
   );
 }
 
+
+/** A stored drawing (served from our server) as a data: URL, to send for reading. */
+async function toDataUrl(url: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('The drawing could not be loaded.');
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error('The drawing could not be loaded.'));
+    r.readAsDataURL(blob);
+  });
+}

@@ -12,6 +12,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.15.0',
+    date: '15 Dec 2026',
+    title: 'Wardrobes on the uploaded floor plan, optional kitchen sections and backside storage',
+    items: [
+      'Upload a floor plan PDF and the app reads its room names, sizes, wardrobe marks, doors and windows. It places each wardrobe on its wall to scale and marks it with a ? until you check and confirm it.',
+      'Click a wardrobe on the plan to move it along a wall or onto another wall, drag its round ends to change the width, rotate, flip, change the type or remove it. Undo and redo with Ctrl+Z and Ctrl+Y.',
+      'Each wardrobe is checked against the wall, the 9 ft 6 in ceiling, doors, windows, other units and walking space. Its front view and a 3D view of the room show beside the plan.',
+      'Kitchen: base, overhead and loft can each be switched off or on. New backside storage adds pantry, utility, broom, full-height and wardrobe-style units on the wall behind you.',
+      'Quotations now bring a kitchen in as separate lines: base, middle, loft, backside storage and pantry units, each ready for your own rate.',
+    ],
+  },
+  {
     version: '1.14.2',
     date: '15 Dec 2026',
     title: 'Doors open only in presentation, standard 7 ft wardrobe and 2 ft loft',

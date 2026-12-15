@@ -14,7 +14,7 @@
  */
 import type { KitchenAccessoryId, KitchenConfig, KitchenPricingRules, Material, PriceBreakdown, PriceLine, PricingRules } from '../../types';
 import { inchesText } from '../../utils/format';
-import { computeKitchenLayout, frontSqft, type PlacedBox } from './layout';
+import { BACKSIDE_WALL, computeKitchenLayout, frontSqft, type PlacedBox } from './layout';
 import { ACCESSORY_SPECS, accessorySize, COUNTERTOPS, INSERTS, KIND_INFO, wallCount } from './models';
 import { HANDLE_INFO, handlePrice, handleSizeText } from '../handles';
 import { DEFAULT_LIGHT_RATES, lightPriceLines, withLightDefaults } from '../lights/lights';
@@ -87,7 +87,7 @@ export function calculateKitchenPrice(cfg: KitchenConfig, rules: PricingRules, m
   const info = KIND_INFO[cfg.kind] ?? KIND_INFO.kitchen;
   const overhead = info.counter ? 'Overhead units' : 'Wall units';
   const unitLineFor = (b: PlacedBox) =>
-    b.cab.type === 'tall' ? 'Tall units' : b.cab.tier === 'base' ? 'Base units' : b.cab.tier === 'wall' ? overhead : 'Loft units';
+    b.cab.wall === BACKSIDE_WALL ? 'Backside storage' : b.cab.type === 'tall' ? 'Tall units' : b.cab.tier === 'base' ? 'Base units' : b.cab.tier === 'wall' ? overhead : 'Loft units';
 
   // Boxes with a carcass. Door-only panels and chimney doors have a door and no box.
   const isPanel = (b: PlacedBox) => (b.cab.type === 'shutter' && !!b.cab.doorOnly) || (b.cab.type === 'gap' && !!b.door);
@@ -98,7 +98,11 @@ export function calculateKitchenPrice(cfg: KitchenConfig, rules: PricingRules, m
   // 1. Boxes
   const closed = (b: (typeof boxes)[number]) => b.cab.type !== 'open';
   line('Base units', `Floor boxes, BWP plywood, ${inchesText(cfg.base.height)} high, ${inchesText(cfg.base.depth)} deep`, area((b) => b.cab.tier === 'base' && b.cab.type !== 'tall' && closed(b)), 'sq.ft', k.baseRatePerSqft);
-  line('Tall units', 'Floor to top of overhead units', area((b) => b.cab.type === 'tall'), 'sq.ft', k.tallRatePerSqft);
+  line('Tall units', 'Floor to top of overhead units', area((b) => b.cab.type === 'tall' && b.cab.wall !== BACKSIDE_WALL), 'sq.ft', k.tallRatePerSqft);
+  if (cfg.backside?.units.length) {
+    const uses = [...new Set(cfg.backside.units.map((u) => u.use))].join(', ');
+    line('Backside storage', `Full-height units on the wall behind the cook (${uses})`, area((b) => b.cab.wall === BACKSIDE_WALL), 'sq.ft', k.tallRatePerSqft);
+  }
   line(overhead, `${inchesText(cfg.wall.depth)} deep`, area((b) => b.cab.tier === 'wall' && closed(b)), 'sq.ft', k.wallRatePerSqft);
   line('Loft units', `${inchesText(cfg.loft.depth)} deep`, area((b) => b.cab.tier === 'loft' && closed(b)), 'sq.ft', k.loftRatePerSqft);
   const openArea = area((b) => !closed(b) && b.cab.tier !== 'loft');

@@ -72,3 +72,53 @@ export async function chatJson(system: string, messages: ChatMessage[], timeoutM
   }
   throw new Error('No AI model is configured (AI_LLM_PROVIDER=script).');
 }
+
+/**
+ * Reads a picture (a data: URL) and replies with one JSON object.
+ * Used to read the words on a scanned floor plan; only when asked.
+ */
+export async function visionJson(system: string, prompt: string, dataUrl: string, timeoutMs = 60000): Promise<Record<string, unknown>> {
+  const e = callingEnv;
+  if (e.llmProvider === 'openai') {
+    return withTimeout(timeoutMs, async (signal) => {
+      const res = await fetch(`${e.openai.baseUrl}/chat/completions`, {
+        method: 'POST',
+        signal,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${e.openai.apiKey}` },
+        body: JSON.stringify({
+          model: e.openai.model,
+          temperature: 0,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl, detail: 'high' } }] },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error(`OpenAI error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const json = (await res.json()) as { choices: { message: { content: string } }[] };
+      return parseJson(json.choices[0]?.message?.content ?? '{}');
+    });
+  }
+  if (e.llmProvider === 'gemini') {
+    const m = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl);
+    if (!m) throw new Error('The picture could not be read.');
+    return withTimeout(timeoutMs, async (signal) => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(e.gemini.model)}:generateContent`;
+      const res = await fetch(url, {
+        method: 'POST',
+        signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': e.gemini.apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: m[1], data: m[2] } }] }],
+          generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!res.ok) throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      return parseJson(json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '{}');
+    });
+  }
+  throw new Error('No AI model is configured.');
+}

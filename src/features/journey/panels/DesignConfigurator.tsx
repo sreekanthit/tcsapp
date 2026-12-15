@@ -235,6 +235,14 @@ export function DesignConfigurator(p: Props) {
         <>
           <SelectRow icon={<GridIcon />} label="Type" value={String(cfg.type ?? p.opts.types[0])} options={p.opts.types} disabled={locked} onChange={(v) => setCfg({ type: v })} />
           {p.layouts && <SelectRow icon={<CornerIcon />} label="Layout" value={String(cfg.layout ?? '')} options={['', ...p.layouts]} disabled={locked} onChange={(v) => setCfg({ layout: v })} />}
+          {draft.roomType === 'kitchen' && (
+            <>
+              <ToggleRow icon={<DrawerIcon />} label="Base cabinets" on={cfg.base !== false} disabled={locked} onChange={(v) => setCfg({ base: v })} />
+              <ToggleRow icon={<ShelfIcon />} label="Middle (wall) cabinets" on={cfg.middle !== false} disabled={locked} onChange={(v) => setCfg({ middle: v })} />
+              <NumRow icon={<SizeIcon />} label={`Backside storage (${unit})`} value={Number(cfg.backside ?? 0)} min={0} max={unit === 'mm' ? 9000 : unit === 'in' ? 360 : 30} disabled={locked} onChange={(v) => setCfg({ backside: v })} />
+              <NumRow icon={<GridIcon />} label="Pantry units" value={Number(cfg.pantry ?? 0)} min={0} max={6} disabled={locked} onChange={(v) => setCfg({ pantry: v })} />
+            </>
+          )}
           {p.opts.accessories.map((a) => <ToggleRow key={a} icon={<CheckDot />} label={a} on={acc.includes(a)} disabled={locked} onChange={(v) => toggleAcc(a, v)} />)}
         </>
       )}

@@ -6,7 +6,7 @@
  * Rooms are kept in the drawing's own pixels, so setting (or fixing) the
  * scale later updates every size at once.
  */
-import type { FloorPlan, KitchenConfig, KitchenShape, PlanRoom, PlanRoomKind, PlanSide, UnitKind, WardrobeConfig, WardrobeSection } from '../../types';
+import type { FloorPlan, KitchenConfig, KitchenShape, PlanItem, PlanRoom, PlanRoomKind, PlanSide, UnitKind, WardrobeConfig, WardrobeSection } from '../../types';
 import { designForWalls, KIND_INFO, KITCHEN_LIMITS } from '../kitchen/models';
 import { configFromModel, getModel, LIMITS, STD_BODY, STD_LOFT } from '../wardrobe/models';
 import { fitSectionsToWidth } from '../wardrobe/layout';
@@ -196,8 +196,33 @@ export function wardrobeForWall(plan: FloorPlan, room: PlanRoom, side: PlanSide,
   };
 }
 
+/**
+ * A detailed wardrobe design from a wardrobe placed on the plan: same width,
+ * depth, height, loft and doors, standing where it stands on its wall.
+ */
+export function wardrobeForItem(plan: FloorPlan, room: PlanRoom, item: PlanItem, name: string): WardrobeConfig | { error: string } {
+  const base = wardrobeForWall(plan, room, item.side, name);
+  if ('error' in base) return base;
+  const clamp = (v: number, l: { min: number; max: number }) => Math.max(l.min, Math.min(l.max, v));
+  const width = clamp(Math.floor((item.width * 25.4) / 10) * 10, LIMITS.width);
+  const loft = clamp(Math.round(item.loft * 25.4), LIMITS.loftHeight);
+  const height = clamp(Math.round((item.height + item.loft) * 25.4), LIMITS.height);
+  const wall = sideInches(plan, room, item.side);
+  return {
+    ...base,
+    width,
+    height,
+    loftHeight: loft,
+    depth: clamp(Math.round(item.depth * 25.4), LIMITS.depth),
+    shutterType: item.type === 'sliding' ? 'sliding' : 'hinged',
+    sections: fitSectionsToWidth(base.sections, width),
+    // Seen from inside the room, "right" runs along the top and right walls, and back along the others.
+    room: { ...base.room, width: Math.round(wall), x: Math.round((item.offset + item.width / 2 - wall / 2) * (item.side === 'top' || item.side === 'right' ? 1 : -1)) },
+  };
+}
+
 /** A new, empty plan for a customer. */
 export function emptyPlan(customerId: string, name: string): FloorPlan {
   const now = new Date().toISOString();
-  return { id: uid('plan'), customerId, name, imageW: 1600, imageH: 1100, pxPerInch: 0, rooms: [], createdAt: now, updatedAt: now };
+  return { id: uid('plan'), customerId, name, imageW: 1600, imageH: 1100, pxPerInch: 0, rooms: [], items: [], openings: [], createdAt: now, updatedAt: now };
 }

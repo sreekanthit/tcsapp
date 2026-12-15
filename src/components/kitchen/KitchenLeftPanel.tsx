@@ -23,7 +23,7 @@ import CloseIcon from '@mui/icons-material/CloseRounded';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
 import { ACCESSORY_SPECS, accessoryBlocker, COUNTERTOPS, KIND_INFO, KITCHEN_LIMITS, presetsFor, SHAPE_LABELS, WALL_NAMES, wallCount } from '../../features/kitchen/models';
-import { computeKitchenLayout, kitchenCeiling, runInfo } from '../../features/kitchen/layout';
+import { BACKSIDE_USES, backsideLabel, computeKitchenLayout, kitchenCeiling, runInfo } from '../../features/kitchen/layout';
 import { boxName, KITCHEN_MODULES, modulesFor, type ModuleIcon } from '../../features/kitchen/modules';
 import { CATEGORY_LABELS, HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
 import { inchesText, parseFeetInches } from '../../utils/format';
@@ -210,6 +210,7 @@ function UnitsStep() {
 
   return (
     <>
+      <SectionsBlock />
       <Block>
         <Label>Wall</Label>
         <PlanPicker shape={cfg.shape} walls={cfg.walls} active={wall} onPick={(w) => dispatch(kitchenActions.setActive({ wall: w }))} />
@@ -282,6 +283,8 @@ function UnitsStep() {
         </TileGrid>
       </Block>
 
+      {(cfg.kind ?? 'kitchen') === 'kitchen' && <BacksideBlock />}
+
       {layout.warnings.length > 0 && (
         <Block sx={{ borderBottom: 0 }}>
           <Stack spacing={0.8}>
@@ -292,6 +295,84 @@ function UnitsStep() {
         </Block>
       )}
     </>
+  );
+}
+
+/** Base, overhead (middle) and loft: each can be taken away or added back on its own. */
+function SectionsBlock() {
+  const dispatch = useAppDispatch();
+  const cfg = useAppSelector((s) => s.kitchen.config);
+  const names = tierNames(cfg.kind);
+  const on = (t: KitchenTier) => cfg.cabinets.some((c) => c.tier === t) && (t !== 'loft' || cfg.loft.height > 0);
+  return (
+    <Block>
+      <Label>Sections</Label>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.6 }}>Keep any mix: only base, base and overhead, all three, or none of one.</Typography>
+      {(['base', 'wall', 'loft'] as KitchenTier[]).map((t) => (
+        <Stack key={t} direction="row" alignItems="center" justifyContent="space-between" sx={{ py: 0.2 }}>
+          <Box>
+            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t === 'wall' ? `Middle (${names.wall.toLowerCase()})` : names[t]}</Typography>
+            <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
+              {on(t) ? `${cfg.cabinets.filter((c) => c.tier === t).length} boxes` : 'Not in this design'}
+            </Typography>
+          </Box>
+          <Switch size="small" checked={on(t)} onChange={(e) => dispatch(kitchenActions.setSection({ tier: t, on: e.target.checked }))} inputProps={{ 'aria-label': `${names[t]} section` }} data-testid={`section-${t}`} />
+        </Stack>
+      ))}
+    </Block>
+  );
+}
+
+/** Pantry, utility, broom, full-height and wardrobe-style units on the wall behind the cook. */
+function BacksideBlock() {
+  const dispatch = useAppDispatch();
+  const cfg = useAppSelector((s) => s.kitchen.config);
+  const bs = cfg.backside;
+  const [open, setOpen] = useState(!!bs);
+  const total = bs?.units.reduce((a, u) => a + u.width, 0) ?? 0;
+  return (
+    <Block>
+      <Label action={<Switch size="small" checked={open || !!bs} onChange={(e) => setOpen(e.target.checked)} disabled={!!bs} inputProps={{ 'aria-label': 'Backside storage' }} data-testid="backside-toggle" />}>Backside storage</Label>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Tall units on the wall behind you while cooking. Optional.</Typography>
+      <Collapse in={open || !!bs}>
+        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
+          {BACKSIDE_USES.map((u) => (
+            <Chip key={u.id} size="small" variant="outlined" label={`+ ${u.label}`} onClick={() => dispatch(kitchenActions.addBacksideUnit({ use: u.id, width: u.width, height: u.height, depth: u.depth }))} data-testid={`backside-add-${u.id}`} />
+          ))}
+        </Stack>
+        {bs && (
+          <>
+            <Stack spacing={0.8} sx={{ mt: 1.2 }}>
+              {bs.units.map((u, i) => (
+                <Box key={u.id} sx={{ p: 1, borderRadius: 2, border: 1, borderColor: 'divider' }} data-testid="backside-unit">
+                  <Stack direction="row" alignItems="center" justifyContent="space-between">
+                    <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{i + 1}. {backsideLabel(u.use)}</Typography>
+                    <Stack direction="row" spacing={0.2}>
+                      <Button size="small" color="inherit" disabled={i === 0} onClick={() => dispatch(kitchenActions.moveBacksideUnit({ id: u.id, dir: -1 }))} sx={{ minWidth: 0, px: 0.6, fontSize: 11 }}>Left</Button>
+                      <Button size="small" color="inherit" disabled={i === bs.units.length - 1} onClick={() => dispatch(kitchenActions.moveBacksideUnit({ id: u.id, dir: 1 }))} sx={{ minWidth: 0, px: 0.6, fontSize: 11 }}>Right</Button>
+                      <Tooltip title="Remove"><Button size="small" color="inherit" onClick={() => dispatch(kitchenActions.removeBacksideUnit(u.id))} sx={{ minWidth: 0, px: 0.6 }}><CloseIcon sx={{ fontSize: 16 }} /></Button></Tooltip>
+                    </Stack>
+                  </Stack>
+                  <Stack direction="row" spacing={0.6} sx={{ mt: 0.6 }}>
+                    <PropRow label="W"><FeetField value={u.width} min={12} max={96} width={64} ariaLabel="Backside unit width" onCommit={(v) => dispatch(kitchenActions.updateBacksideUnit({ id: u.id, patch: { width: v } }))} /></PropRow>
+                    <PropRow label="H"><FeetField value={u.height} min={24} max={120} width={64} ariaLabel="Backside unit height" onCommit={(v) => dispatch(kitchenActions.updateBacksideUnit({ id: u.id, patch: { height: v } }))} /></PropRow>
+                    <PropRow label="D"><FeetField value={u.depth} min={12} max={30} width={64} ariaLabel="Backside unit depth" onCommit={(v) => dispatch(kitchenActions.updateBacksideUnit({ id: u.id, patch: { depth: v } }))} /></PropRow>
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+            <Stack spacing={0.6} sx={{ mt: 1.2 }}>
+              <PropRow label="Walking space"><FeetField value={bs.gap} min={18} max={120} ariaLabel="Walking space to the backside storage" onCommit={(v) => dispatch(kitchenActions.setBackside({ gap: v }))} /></PropRow>
+              <PropRow label="Starts from left"><FeetField value={bs.start} min={0} max={600} ariaLabel="Backside storage start" onCommit={(v) => dispatch(kitchenActions.setBackside({ start: v }))} /></PropRow>
+              <PropRow label="Doors face">
+                <Segmented value={bs.facing} options={[{ value: 'kitchen', label: 'Kitchen' }, { value: 'away', label: 'Away' }]} onChange={(v) => dispatch(kitchenActions.setBackside({ facing: v as 'kitchen' | 'away' }))} />
+              </PropRow>
+            </Stack>
+            <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.8 }}>{bs.units.length} unit{bs.units.length > 1 ? 's' : ''}, {inchesText(total)} in all, on the wall facing wall A.</Typography>
+          </>
+        )}
+      </Collapse>
+    </Block>
   );
 }
 

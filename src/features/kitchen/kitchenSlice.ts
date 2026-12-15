@@ -4,7 +4,10 @@
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type {
+  BacksideUnit,
+  BacksideUse,
   CabinetType,
+  KitchenBackside,
   DrawerKind,
   DrawerInsert,
   GapUse,
@@ -228,6 +231,66 @@ const slice = createSlice({
       snapshot(s);
       if (s.config.loft.height === 0) s.config.loft.height = 22;
       copyTier(s, a.payload, 'wall', 'loft');
+    },
+    /**
+     * Turns a whole section (base, overhead or loft) on or off on every wall.
+     * Off takes its boxes away; on fills each wall with standard boxes.
+     */
+    setSection(s, a: PayloadAction<{ tier: KitchenTier; on: boolean }>) {
+      const { tier, on } = a.payload;
+      const n = wallCount(s.config.shape);
+      snapshot(s);
+      if (!on) {
+        s.config.cabinets = s.config.cabinets.filter((c) => c.tier !== tier);
+        if (tier === 'loft') s.config.loft.height = 0;
+        if (s.selectedId && !find(s, s.selectedId)) s.selectedId = null;
+        if (s.activeTier === tier) s.activeTier = tier === 'base' ? 'wall' : 'base';
+        return;
+      }
+      if (tier === 'loft' && s.config.loft.height === 0) s.config.loft.height = 24;
+      for (let w = 0; w < n; w++) {
+        const info = runInfo(s.config, w, tier);
+        for (const width of splitIntoBoxes(info.remaining)) s.config.cabinets.push(newCabinet(w, tier, width, 'shutter'));
+      }
+      s.activeTier = tier;
+    },
+    /** Backside storage: add, change, move or take away a unit; walking gap and facing. */
+    addBacksideUnit(s, a: PayloadAction<{ use: BacksideUse; width: number; height: number; depth: number }>) {
+      snapshot(s);
+      const bs = s.config.backside ?? { gap: 42, start: 0, facing: 'kitchen' as const, units: [] };
+      bs.units.push({ id: uid('bk'), ...a.payload });
+      s.config.backside = bs;
+    },
+    updateBacksideUnit(s, a: PayloadAction<{ id: string; patch: Partial<Omit<BacksideUnit, 'id'>> }>) {
+      const u = s.config.backside?.units.find((x) => x.id === a.payload.id);
+      if (!u) return;
+      snapshot(s);
+      Object.assign(u, a.payload.patch);
+      u.width = Math.max(12, Math.min(96, u.width));
+      u.depth = Math.max(12, Math.min(30, u.depth));
+      u.height = Math.max(24, Math.min(120, u.height));
+    },
+    moveBacksideUnit(s, a: PayloadAction<{ id: string; dir: -1 | 1 }>) {
+      const list = s.config.backside?.units;
+      if (!list) return;
+      const i = list.findIndex((x) => x.id === a.payload.id);
+      const j = i + a.payload.dir;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      snapshot(s);
+      [list[i], list[j]] = [list[j], list[i]];
+    },
+    removeBacksideUnit(s, a: PayloadAction<string>) {
+      if (!s.config.backside) return;
+      snapshot(s);
+      s.config.backside.units = s.config.backside.units.filter((x) => x.id !== a.payload);
+      if (!s.config.backside.units.length) delete s.config.backside;
+    },
+    setBackside(s, a: PayloadAction<Partial<Pick<KitchenBackside, 'gap' | 'start' | 'facing'>>>) {
+      if (!s.config.backside) return;
+      snapshot(s);
+      Object.assign(s.config.backside, a.payload);
+      s.config.backside.gap = Math.max(18, Math.min(120, s.config.backside.gap));
+      s.config.backside.start = Math.max(0, Math.min(600, s.config.backside.start));
     },
     clearRun(s, a: PayloadAction<{ wall: number; tier: KitchenTier }>) {
       snapshot(s);

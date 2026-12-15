@@ -392,6 +392,9 @@ const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, Numbe
 
 function kitchen({ x0, y0, w, h, W, config, acc, loft, scale }: Ctx) {
   const parts: JSX.Element[] = [];
+  // Base and middle (wall) sections can each be left out of the design.
+  const baseOn = config.base !== false;
+  const midOn = config.middle !== false;
   const floor = y0 + h;
   const at = (inch: number) => floor - (inch / 12) * scale;
   const px = (inch: number) => (inch / 12) * scale;
@@ -419,7 +422,7 @@ function kitchen({ x0, y0, w, h, W, config, acc, loft, scale }: Ctx) {
   // Overhead units.
   const wTop = at(K.wallBottom + K.wallH);
   const wH = px(K.wallH);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && midOn; i++) {
     if (tall && i === n - 1) continue;
     const ux = x0 + i * uw + 1.5;
     if (i === chimneyAt) {
@@ -435,7 +438,7 @@ function kitchen({ x0, y0, w, h, W, config, acc, loft, scale }: Ctx) {
   // Base units, counter and plinth.
   const bTop = at(K.counterTop - 1);
   const bBottom = at(K.plinth);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && baseOn; i++) {
     if (tall && i === n - 1) continue;
     const ux = x0 + i * uw + 1.5;
     const drawers = acc.includes('Tandem Drawers') && i % 2 === 1;
@@ -450,17 +453,19 @@ function kitchen({ x0, y0, w, h, W, config, acc, loft, scale }: Ctx) {
       parts.push(<rect key={`bh${i}`} x={ux + uw / 2 - 12} y={bTop + 7} width="24" height="2.5" fill="#3b342c" />);
     }
   }
-  const counterW = tall ? w - uw : w;
-  parts.push(<rect key="ct" x={x0 - 3} y={at(K.counterTop) - 1} width={counterW + (tall ? 3 : 6)} height={Math.max(5, px(1.5))} fill="#3f3a35" />);
-  parts.push(<rect key="cte" x={x0 - 3} y={at(K.counterTop) - 1} width={counterW + (tall ? 3 : 6)} height="1.5" fill="#6d6660" />);
-  parts.push(<rect key="plinth" x={x0 + 2} y={bBottom} width={counterW - 4} height={floor - bBottom} fill="#4f463c" />);
-  // Sink with tap, and hob.
-  const sx = x0 + uw * 0.35;
-  parts.push(<rect key="sink" x={sx} y={at(K.counterTop) - 3} width={uw * 1.1} height="3" fill="#b8bec2" />);
-  parts.push(<path key="tap" d={`M${sx + uw * 0.55} ${at(K.counterTop) - 3} v-14 q0 -5 6 -5 h4`} fill="none" stroke="#9aa0a5" strokeWidth="2.4" strokeLinecap="round" />);
-  const hx = x0 + counterW - uw * 1.6;
-  parts.push(<rect key="hob" x={hx} y={at(K.counterTop) - 4} width={uw * 1.2} height="3" fill="#1f1f1f" />);
-  for (let k = 0; k < 3; k++) parts.push(<rect key={`bn${k}`} x={hx + uw * (0.18 + k * 0.35)} y={at(K.counterTop) - 6} width={uw * 0.14} height="2" rx="1" fill="#3a3a3a" />);
+  if (baseOn) {
+    const counterW = tall ? w - uw : w;
+    parts.push(<rect key="ct" x={x0 - 3} y={at(K.counterTop) - 1} width={counterW + (tall ? 3 : 6)} height={Math.max(5, px(1.5))} fill="#3f3a35" />);
+    parts.push(<rect key="cte" x={x0 - 3} y={at(K.counterTop) - 1} width={counterW + (tall ? 3 : 6)} height="1.5" fill="#6d6660" />);
+    parts.push(<rect key="plinth" x={x0 + 2} y={bBottom} width={counterW - 4} height={floor - bBottom} fill="#4f463c" />);
+    // Sink with tap, and hob.
+    const sx = x0 + uw * 0.35;
+    parts.push(<rect key="sink" x={sx} y={at(K.counterTop) - 3} width={uw * 1.1} height="3" fill="#b8bec2" />);
+    parts.push(<path key="tap" d={`M${sx + uw * 0.55} ${at(K.counterTop) - 3} v-14 q0 -5 6 -5 h4`} fill="none" stroke="#9aa0a5" strokeWidth="2.4" strokeLinecap="round" />);
+    const hx = x0 + counterW - uw * 1.6;
+    parts.push(<rect key="hob" x={hx} y={at(K.counterTop) - 4} width={uw * 1.2} height="3" fill="#1f1f1f" />);
+    for (let k = 0; k < 3; k++) parts.push(<rect key={`bn${k}`} x={hx + uw * (0.18 + k * 0.35)} y={at(K.counterTop) - 6} width={uw * 0.14} height="2" rx="1" fill="#3a3a3a" />);
+  }
   // Tall unit on the right, floor to overhead top (and loft above).
   if (tall) {
     const tx = x0 + w - uw + 1.5;

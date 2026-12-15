@@ -18,6 +18,19 @@ import type { KitchenCabinet, KitchenConfig, KitchenTier } from '../../types';
 import { inchesText } from '../../utils/format';
 import { INSERTS, KIND_INFO, WALL_NAMES, wallCount } from './models';
 
+/** The wall number given to backside storage boxes (not one of the kitchen's walls). */
+export const BACKSIDE_WALL = 9;
+
+export const BACKSIDE_USES: { id: import('../../types').BacksideUse; label: string; width: number; depth: number; height: number }[] = [
+  { id: 'pantry', label: 'Pantry unit', width: 24, depth: 22, height: 84 },
+  { id: 'tall', label: 'Full-height storage', width: 30, depth: 22, height: 84 },
+  { id: 'utility', label: 'Utility cabinet', width: 30, depth: 22, height: 84 },
+  { id: 'broom', label: 'Broom storage', width: 18, depth: 18, height: 84 },
+  { id: 'wardrobe', label: 'Wardrobe-style unit', width: 36, depth: 24, height: 84 },
+];
+
+export const backsideLabel = (use: string) => BACKSIDE_USES.find((u) => u.id === use)?.label ?? 'Storage unit';
+
 export interface RunInfo {
   wall: number;
   tier: KitchenTier;
@@ -239,6 +252,53 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
     }
   }
 
+  // Backside storage: on the wall facing wall A, behind the cook.
+  const bs = cfg.backside;
+  let backZ = 0;
+  if (bs && bs.units.length) {
+    if (cfg.shape === 'parallel') warnings.push('Backside storage is for straight, L and U kitchens. A parallel kitchen already uses the wall behind the cook.');
+    else {
+      if (bs.gap < 36) warnings.push(`Only ${inchesText(bs.gap)} between the counter and the backside storage. Keep at least 3' to walk and open the doors.`);
+      const total = bs.units.reduce((s2, u) => s2 + u.width, 0);
+      const wa = cfg.walls[0] ?? 0;
+      if (bs.start + total > wa + 0.5) warnings.push(`Backside storage (${inchesText(total)}) runs ${inchesText(bs.start + total - wa)} past the end of wall A.`);
+      let x = bs.start;
+      const away = bs.facing === 'away';
+      for (const u of bs.units) {
+        const top = cfg.base.legs + u.height;
+        if (top > ceil) warnings.push(`${backsideLabel(u.use)}: its top (${inchesText(top)}) is above the ceiling (${inchesText(ceil)}).`);
+        const zBack = away ? cfg.base.depth + bs.gap : cfg.base.depth + bs.gap + u.depth;
+        backZ = Math.max(backZ, cfg.base.depth + bs.gap + u.depth);
+        const single = u.width <= 21 || u.use === 'pantry' || u.use === 'broom';
+        boxes.push({
+          cab: {
+            id: `bk-${u.id}`,
+            wall: BACKSIDE_WALL,
+            tier: 'base',
+            width: u.width,
+            type: 'tall',
+            shelves: u.use === 'broom' ? 1 : u.use === 'wardrobe' ? 2 : 5,
+            drawers: [],
+            accessories: u.use === 'pantry' ? ['pantry'] : [],
+          },
+          offset: x - bs.start,
+          width: u.width,
+          height: u.height,
+          depth: u.depth,
+          bottom: cfg.base.legs,
+          position: [x + u.width / 2, cfg.base.legs, zBack],
+          rotationY: away ? 0 : Math.PI,
+          cornerSide: null,
+          blind: 0,
+          overflow: x + u.width > wa + 0.5,
+          drawerFronts: [],
+          door: { y: 0, h: u.height, x0: -u.width / 2, x1: u.width / 2, count: single ? 1 : 2 },
+        });
+        x += u.width;
+      }
+    }
+  }
+
   // Plan bounds for the camera
   const a = cfg.walls[0] ?? 0;
   const b = cfg.walls[1] ?? 0;
@@ -250,6 +310,8 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
     bounds.maxX = Math.max(a, b);
     bounds.maxZ = cfg.base.depth * 2 + cfg.aisle;
   }
+  if (backZ > 0) bounds.maxZ = Math.max(bounds.maxZ, backZ);
+  if (bs?.units.length) bounds.height = Math.max(bounds.height, ...bs.units.map((u) => cfg.base.legs + u.height));
 
   return { boxes, runs, warnings: [...new Set(warnings)], bounds, wallTop, counterTop };
 }
@@ -296,7 +358,8 @@ export function roomWalls(cfg: KitchenConfig): RoomWall[] {
     ];
   }
   const sides = cfg.shape === 'straight' ? 0 : cfg.shape === 'l-shape' ? b : Math.max(b, c);
-  const depth = Math.max(96, sides, cfg.base.depth + 72);
+  const back = cfg.backside?.units.length ? cfg.base.depth + cfg.backside.gap + Math.max(...cfg.backside.units.map((u) => u.depth)) : 0;
+  const depth = Math.max(96, sides, cfg.base.depth + 72, back);
   return [
     { origin: [0, 0], dir: [1, 0], rotationY: 0, length: a, units: true, letter: 'A' },
     { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2, length: depth, units: cfg.shape !== 'straight', letter: 'B' },
