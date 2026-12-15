@@ -1,4 +1,32 @@
-# What's new: no prices in the design tools (1.13.1, 15 Dec 2026)
+# What's new: leads table, wardrobe configurator and pricing quotation (1.14.0, 15 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm run build`. There is no database step.
+3. Open the app (or restart the server if you run it on its own).
+
+If you have not done the 1.13.0 steps below yet, do those instead.
+
+## What changed
+
+1. **Leads** opens as a table, like the picture: leads count and leads value at the top, a Lead
+   Status filter and other filters, a coloured status you can change in each row, follow-up date
+   with a red mark when it is due, masked phone numbers, and call and WhatsApp buttons. Tick rows
+   to assign them together. The old split view is the button next to the filter.
+2. **Design Studio** is now a configurator: the design in the middle, with Internal
+   Configuration (shelves, hanging rods, drawers, shoe rack, wire baskets, pants pull-out, loft,
+   lights, corner), Dimensions (with mm, inch and feet) and Doors (number, type, layout, profile
+   colour, filling) cards joined to it by lines. Undo, redo, turn, zoom, print and share are along
+   the bottom. Where the picture shows a price, the app shows **Add to Design**, because prices
+   stay out of design.
+3. **Quotations**: an open quotation is shown full width as a Pricing Quotation document with a
+   toolbar (revise, undo, redo, add, move, delete, hide and restore columns, details, discount,
+   PDF, CSV, Excel). Each item shows its reference (K1, W1…), a picture, dimensions, finishes,
+   accessories, quantity, price, category and unit price. Click a row to edit it. The PDF has the
+   same layout, in landscape.
+
+# Earlier: no prices in the design tools (1.13.1, 15 Dec 2026)
 
 ## How to update
 

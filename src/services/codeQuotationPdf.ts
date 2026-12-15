@@ -1,6 +1,9 @@
 /**
- * Branded PDF for a quotation built from a design code (Quotation Module).
- * Standard PDF fonts have no "₹", so amounts print as "Rs.".
+ * Branded "Pricing Quotation" PDF for a quotation built from a design code,
+ * laid out like the quotation screen: info grid, then one row per item with
+ * reference, item, dimensions, finishes, accessories, quantity and prices.
+ * Landscape A4 so every column fits. Standard PDF fonts have no "₹", so
+ * amounts print as "Rs.".
  */
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
@@ -9,6 +12,7 @@ import { BRAND, companyPhone } from '../features/brand';
 import type { CompanyDetails } from '../types';
 import type { CodeQuotation } from '../features/journey/types';
 import { amountInWords } from './quotationPdf';
+import { quoteRows } from '../features/journey/quoteRows';
 
 const INK: [number, number, number] = [29, 28, 26];
 const MUTED: [number, number, number] = [123, 116, 106];
@@ -18,7 +22,8 @@ const rs = (n: number) => `Rs. ${Math.round(n).toLocaleString('en-IN')}`;
 const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : '-');
 
 export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails, terms: string[] = []): jsPDF {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  const H = doc.internal.pageSize.getHeight();
   const W = doc.internal.pageSize.getWidth();
   const M = 14;
   const lead = q.designCode?.design.lead ?? {};
@@ -38,46 +43,60 @@ export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails,
   doc.setLineWidth(0.5);
   doc.line(M, 31, W - M, 31);
 
-  doc.setFont('times', 'bold');
-  doc.setFontSize(20);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
   doc.setTextColor(...INK);
-  doc.text('Quotation', M, 42);
+  doc.text('Pricing Quotation', M, 41);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(...MUTED);
-  doc.text([`No. ${q.number}  ·  Version ${q.version}`, `Design code ${q.code ?? q.designCode?.code ?? ''}`, `Date ${date(q.sharedAt ?? q.updatedAt)}  ·  Valid until ${date(q.validUntil)}`], W - M, 38, { align: 'right' });
+  doc.text(`No. ${q.number}  ·  Version ${q.version}  ·  ${q.status}`, W - M, 41, { align: 'right' });
 
-  doc.setFillColor(...BEIGE);
-  doc.roundedRect(M, 50, W - 2 * M, 20, 2, 2, 'F');
-  doc.setTextColor(...INK);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text(lead.name ?? '', M + 4, 57);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...MUTED);
-  doc.text([[lead.bhk, lead.propertyType, lead.location].filter(Boolean).join(' · '), [lead.leadCode ? `Lead ${lead.leadCode}` : '', lead.email ?? ''].filter(Boolean).join(' · ')], M + 4, 62);
-
+  const info = (k: string) => ({ content: k, styles: { fillColor: BEIGE, textColor: MUTED, fontStyle: 'bold' as const } });
   autoTable(doc, {
-    startY: 75,
+    startY: 45,
     margin: { left: M, right: M },
-    head: [['#', 'Room / Item', 'Size', 'Material & finish', 'Qty', 'Rate', 'Amount']],
-    body: q.items.map((it, i) => [
-      String(i + 1),
-      `${it.room}${it.description ? `\n${it.description}` : ''}${it.scope ? `\n${it.scope}` : ''}`,
-      it.size || '-',
-      [it.material, it.finish, it.hardware].filter(Boolean).join(', ') || '-',
-      `${it.quantity} ${it.unit}`,
-      rs(it.rate),
-      rs(it.quantity * it.rate),
+    theme: 'grid',
+    body: [
+      [info('Project ID'), lead.leadCode ?? '-', info('Quotation Date'), date(q.sharedAt ?? q.createdAt)],
+      [info('Customer'), [lead.name, lead.location].filter(Boolean).join(', ') || '-', info('Price Expiry Date'), date(q.validUntil)],
+      [info('Design ID'), q.code ?? q.designCode?.code ?? '-', info('Total No. of Items'), String(q.items.length)],
+      [info('Designer'), q.createdBy ?? '-', info('Total Amount'), rs(q.grandTotal)],
+    ],
+    styles: { fontSize: 8.5, cellPadding: 1.8, textColor: INK, lineColor: [226, 216, 200], lineWidth: 0.15, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 38 }, 2: { cellWidth: 38 } },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const infoEnd = (doc as any).lastAutoTable?.finalY ?? 70;
+  const lines = (pairs: [string, string][]) => pairs.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n') || '-';
+  autoTable(doc, {
+    startY: infoEnd + 5,
+    margin: { left: M, right: M },
+    head: [['Sr. No', 'Reference', 'Item', 'Dimensions', 'Finishes', 'Accessories', 'Quantity', 'Price (INR)', 'Category', 'Unit Price (INR)']],
+    body: quoteRows(q.items).map((r) => [
+      String(r.index),
+      r.ref,
+      `${r.name}\n${lines([['Group', r.group], ['Model', r.model]])}`,
+      lines([['Width', r.w], ['Depth', r.d], ['Height', r.h]]) + (r.unit ? `\n(${r.unit})` : ''),
+      lines([['Shutter finish', r.shutter], ['Carcass material', r.carcass]]),
+      r.accessories ? r.accessories.split(',').map((a) => `• ${a.trim()}`).filter((a) => a.length > 2).join('\n') : '-',
+      `${r.quantity} ${r.qtyUnit}`,
+      rs(r.price),
+      r.category,
+      rs(r.unitPrice),
     ]),
-    styles: { fontSize: 8, cellPadding: 2, textColor: INK, lineColor: [231, 223, 210], lineWidth: 0.1 },
-    headStyles: { fillColor: [43, 42, 40], textColor: [255, 255, 255], fontStyle: 'bold' },
-    columnStyles: { 0: { cellWidth: 8 }, 4: { cellWidth: 18 }, 5: { halign: 'right', cellWidth: 24 }, 6: { halign: 'right', cellWidth: 26 } },
+    styles: { fontSize: 7.8, cellPadding: 2, textColor: INK, lineColor: [231, 223, 210], lineWidth: 0.1, valign: 'top' },
+    headStyles: { fillColor: [243, 238, 230], textColor: INK, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 17, fontStyle: 'bold' }, 2: { cellWidth: 52 }, 3: { cellWidth: 24 }, 4: { cellWidth: 40 }, 5: { cellWidth: 36 }, 6: { cellWidth: 16 }, 7: { halign: 'right', cellWidth: 24 }, 8: { cellWidth: 24 }, 9: { halign: 'right', cellWidth: 24 } },
   });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let y = ((doc as any).lastAutoTable?.finalY ?? 120) + 6;
+  if (y > H - 62) {
+    doc.addPage();
+    y = 20;
+  }
   const rows: [string, string][] = [
     ['Items', rs(q.items.reduce((s, it) => s + it.quantity * it.rate, 0))],
     ...(q.labour ? [['Labour', rs(q.labour)] as [string, string]] : []),
@@ -112,7 +131,7 @@ export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails,
   const section = (title: string, text: string | string[]) => {
     const lines = (Array.isArray(text) ? text : text.split('\n')).map((s) => s.trim()).filter(Boolean);
     if (!lines.length) return;
-    if (y > 260) {
+    if (y > H - 30) {
       doc.addPage();
       y = 20;
     }
@@ -126,7 +145,7 @@ export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails,
     doc.setTextColor(...MUTED);
     for (const l of lines) {
       const wrapped = doc.splitTextToSize(`• ${l}`, W - 2 * M);
-      if (y + wrapped.length * 4 > 282) {
+      if (y + wrapped.length * 4 > H - 14) {
         doc.addPage();
         y = 20;
       }
@@ -142,7 +161,7 @@ export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails,
   if (q.deliveryTimeline) section('Delivery timeline', q.deliveryTimeline);
   section('Terms & conditions', terms);
 
-  if (y > 262) {
+  if (y > H - 34) {
     doc.addPage();
     y = 20;
   }
@@ -159,8 +178,8 @@ export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails,
     doc.setPage(i);
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text(`${company.name || BRAND.name} · ${companyPhone(company.phone)} · ${q.number} v${q.version}`, M, 290);
-    doc.text(`Page ${i} of ${pages}`, W - M, 290, { align: 'right' });
+    doc.text(`${company.name || BRAND.name} · ${companyPhone(company.phone)} · ${q.number} v${q.version}`, M, H - 7);
+    doc.text(`Page ${i} of ${pages}`, W - M, H - 7, { align: 'right' });
   }
   return doc;
 }

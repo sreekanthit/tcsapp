@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.14.0',
+    date: '15 Dec 2026',
+    title: 'Leads table, wardrobe configurator and pricing quotation',
+    items: [
+      'Leads opens as a table: leads count and value at the top, status filter, a coloured status you can change in the row, follow-up dates with a red mark when due, and call and WhatsApp buttons. The split view is one click away.',
+      'Design Studio shows the design in the middle with Internal Configuration, Dimensions and Doors cards joined to it by lines. Shelves, rods, drawers, door type, layout, profile colour and filling show on the drawing. Undo, redo, turn, zoom, print and share are along the bottom. No prices.',
+      'An open quotation shows as a Pricing Quotation: project and design IDs, customer, designer, dates and totals at the top, then one row per item with reference, picture, dimensions, finishes, accessories, quantity and prices. A toolbar has undo, redo, move, hide columns, discount, PDF, CSV and Excel.',
+    ],
+  },
+  {
     version: '1.13.1',
     date: '15 Dec 2026',
     title: 'No prices in the design tools',

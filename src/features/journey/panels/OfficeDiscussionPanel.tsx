@@ -4,8 +4,7 @@
  * to the design. No prices, totals or discounts anywhere on this screen.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Grid, IconButton, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
-import ChevronIcon from '@mui/icons-material/ChevronRightRounded';
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import BackIcon from '@mui/icons-material/ChevronLeftRounded';
 import ArrowIcon from '@mui/icons-material/ArrowForwardRounded';
@@ -14,8 +13,6 @@ import PlaceIcon from '@mui/icons-material/PlaceOutlined';
 import EditIcon from '@mui/icons-material/EditOutlined';
 import DeleteIcon from '@mui/icons-material/DeleteOutlineRounded';
 import LockIcon from '@mui/icons-material/LockOutlined';
-import CubeIcon from '@mui/icons-material/ViewInArOutlined';
-import ImageIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
 import KitchenIcon from '@mui/icons-material/KitchenOutlined';
 import TvIcon from '@mui/icons-material/TvOutlined';
@@ -26,8 +23,8 @@ import ListIcon from '@mui/icons-material/ListAltOutlined';
 import { useNavigate } from 'react-router-dom';
 import { journeyApi } from '../api';
 import type { Design, DesignRoom, JLeadFull, RoomConfig, RoomMeasurement } from '../types';
-import { Empty, Panel, SectionLabel, StatusChip, fmtDateTime, fromLocalInput, gold, goldPale, goldSoft, toLocalInput } from '../ui';
-import { Elevation } from '../Elevation';
+import { Empty, Panel, StatusChip, fmtDateTime, fromLocalInput, goldPale, goldSoft, toLocalInput } from '../ui';
+import { DesignConfigurator } from './DesignConfigurator';
 import { useNotify } from '../../../components/common/Notifier';
 import { brand } from '../../../theme';
 
@@ -42,7 +39,7 @@ const SPACES = [
 ];
 
 const OPTIONS: Record<string, { title: string; types: string[]; accessories: string[] }> = {
-  wardrobe: { title: 'Wardrobe Design', types: ['Hinged', 'Sliding', 'Open', 'Walk-in'], accessories: ['Tandem Boxes', 'Profile Handles', 'Soft Close Hinges', 'Mirror', 'Loft', 'Internal Lighting', 'Trouser Pull-out', 'Jewellery Drawer'] },
+  wardrobe: { title: 'Wardrobe Design', types: ['Hinged', 'Sliding', 'Open', 'Walk-in'], accessories: ['Tandem Boxes', 'Profile Handles', 'Soft Close Hinges', 'Loft', 'Internal Lighting', 'Trouser Pull-out', 'Shoe Rack', 'Wire Baskets', 'Jewellery Drawer'] },
   kitchen: { title: 'Kitchen Design', types: ['L-shape', 'U-shape', 'Straight', 'Parallel', 'Island'], accessories: ['Tandem Drawers', 'Corner Carousel', 'Tall Unit', 'Bottle Pull-out', 'Cutlery Organiser', 'Profile Lighting', 'Chimney Provision', 'Dishwasher Provision'] },
   tv_unit: { title: 'TV Unit Design', types: ['Wall-mounted', 'Floor-standing', 'Full wall panel', 'With storage'], accessories: ['Back Panel', 'Profile Lighting', 'Glass Shelves', 'Drawers'] },
   pooja_unit: { title: 'Pooja Unit Design', types: ['Wall unit', 'Floor unit', 'Mandir room', 'Corner'], accessories: ['Jaali Doors', 'Bell Hooks', 'Drawer', 'Back-lit Panel'] },
@@ -53,38 +50,6 @@ const OPTIONS: Record<string, { title: string; types: string[]; accessories: str
 const MATERIALS = ['BWP 303 Grade', 'BWP 710 Grade', 'MR Plywood', 'HDHMR', 'MDF'];
 const FINISHES = ['Laminate', 'Acrylic', 'Veneer', 'PU Paint', 'Membrane', 'Glass'];
 const LAYOUTS: Record<string, string[]> = { wardrobe: ['Straight', 'L-shape', 'Corner'], kitchen: ['Wall + counter', 'Counter only'], tv_unit: ['Centred', 'Offset'], pooja_unit: ['Single bay', 'Double bay'] };
-
-/** Small line drawings for the configuration tiles, like the thumbnails in the design. */
-function TypeTile({ label }: { label: string }) {
-  const k = label.toLowerCase();
-  return (
-    <svg viewBox="0 0 40 34" width="40" height="34">
-      <rect x="3" y="2" width="34" height="30" rx="2" fill="#efe7da" stroke="#9c8669" />
-      {k.includes('sliding') ? (
-        <>
-          <rect x="5" y="4" width="16" height="26" fill="#ddd0bc" stroke="#9c8669" />
-          <rect x="19" y="4" width="16" height="26" fill="#e8dece" stroke="#9c8669" />
-        </>
-      ) : k.includes('open') || k.includes('walk') ? (
-        <>
-          <line x1="20" y1="2" x2="20" y2="32" stroke="#9c8669" />
-          {[10, 17, 24].map((y) => <line key={y} x1="21" y1={y} x2="37" y2={y} stroke="#9c8669" />)}
-          <line x1="6" y1="8" x2="18" y2="8" stroke="#6f6252" strokeWidth="1.5" />
-          {k.includes('walk') && <line x1="6" y1="20" x2="18" y2="20" stroke="#6f6252" strokeWidth="1.5" />}
-        </>
-      ) : k.includes('shape') || k.includes('island') || k.includes('parallel') || k.includes('straight') ? (
-        <path d={k.includes('u-') ? 'M8 6 V28 H32 V6' : k.includes('l-') ? 'M8 6 V28 H32' : k.includes('parallel') ? 'M8 8 H32 M8 26 H32' : k.includes('island') ? 'M8 6 H32 M14 20 H26' : 'M6 12 H34'} stroke="#6f6252" strokeWidth="4" fill="none" />
-      ) : (
-        <>
-          <line x1="14" y1="2" x2="14" y2="32" stroke="#9c8669" />
-          <line x1="26" y1="2" x2="26" y2="32" stroke="#9c8669" />
-          <rect x="11.5" y="13" width="1.5" height="8" fill="#3b342c" />
-          <rect x="27.5" y="13" width="1.5" height="8" fill="#3b342c" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 interface Draft {
   id?: string;
@@ -103,7 +68,7 @@ function draftFor(type: string, design: Design, measurements: RoomMeasurement[])
   return {
     roomType: type,
     name: `${o.title.replace(' Design', '')}${where ? ` – ${where}` : count ? ` ${count + 1}` : ''}`,
-    configuration: { type: o.types[0], material: MATERIALS[0], finish: FINISHES[0], accessories: type === 'wardrobe' ? ['Profile Handles', 'Soft Close Hinges'] : [] },
+    configuration: { type: o.types[0], material: MATERIALS[0], finish: FINISHES[0], accessories: type === 'wardrobe' ? ['Profile Handles', 'Soft Close Hinges'] : [], ...(type === 'wardrobe' ? { shelves: 5, rods: 2, drawers: 3, profile: 'Aluminium (Silver)' } : {}) },
     dimensions: m ? { width: m.width, height: m.height, depth: m.depth, unit: m.unit, measurementId: m.id ?? null } : { unit: 'ft' },
     notes: '',
   };
@@ -122,7 +87,12 @@ export function OfficeDiscussionPanel({ lead, onChange, onGoTo }: { lead: JLeadF
   const [busy, setBusy] = useState(false);
   const [meetingOpen, setMeetingOpen] = useState(false);
   const renderRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<'drawing' | 'render'>('drawing');
+  const [past, setPast] = useState<Draft[]>([]);
+  const [future, setFuture] = useState<Draft[]>([]);
+  /** Open a room without undo history (a new room or a saved one). */
+  const load = (d: Draft) => { setDraft(d); setPast([]); setFuture([]); };
+  /** A change the user made: it can be undone. */
+  const change = (d: Draft) => { if (draft) setPast((x) => [...x.slice(-49), draft]); setFuture([]); setDraft(d); };
 
   useEffect(() => {
     if (lead.designs.length && !lead.designs.some((d) => d.id === designId)) setDesignId(lead.designs[0].id);
@@ -132,7 +102,7 @@ export function OfficeDiscussionPanel({ lead, onChange, onGoTo }: { lead: JLeadF
   useEffect(() => {
     if (!design) return;
     const existing = design.rooms.find((r) => r.roomType === space);
-    setDraft(existing ? fromRoom(existing) : draftFor(space, design, measurements));
+    load(existing ? fromRoom(existing) : draftFor(space, design, measurements));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [space, design?.id]);
 
@@ -178,21 +148,16 @@ export function OfficeDiscussionPanel({ lead, onChange, onGoTo }: { lead: JLeadF
     }
   };
 
-  const setCfg = (patch: Partial<RoomConfig>) => setDraft((d) => (d ? { ...d, configuration: { ...d.configuration, ...patch } } : d));
-  const setDim = (k: 'width' | 'height' | 'depth', v: string) => setDraft((d) => (d ? { ...d, dimensions: { ...d.dimensions, [k]: v === '' ? null : Number(v) } } : d));
-  const toggleAcc = (a: string) => setCfg({ accessories: (draft?.configuration.accessories ?? []).includes(a) ? (draft?.configuration.accessories ?? []).filter((x) => x !== a) : [...(draft?.configuration.accessories ?? []), a] });
 
   const addToDesign = async () => {
     if (!draft) return;
     const d = await run(() => journeyApi.saveRoom(design.id, draft), draft.id ? `${draft.name} updated` : `${draft.name} added to the design`);
     if (d) {
       const saved = draft.id ? d.rooms.find((r) => r.id === draft.id) : d.rooms[d.rooms.length - 1];
-      if (saved) setDraft(fromRoom(saved));
+      if (saved) load(fromRoom(saved));
     }
   };
 
-  const unit = draft?.dimensions.unit ?? 'ft';
-  const measurementLabel = (m: RoomMeasurement) => `${m.name}: ${m.width ?? '?'} × ${m.height ?? '?'}${m.depth ? ` × ${m.depth}` : ''} ${m.unit}`;
 
   return (
     <Stack spacing={1.6}>
@@ -226,160 +191,63 @@ export function OfficeDiscussionPanel({ lead, onChange, onGoTo }: { lead: JLeadF
       )}
       {!visit || visit.status !== 'Submitted' ? <Alert severity="warning">Site measurements are not submitted yet. Sizes below are typed by hand until they are.</Alert> : null}
 
-      <Grid container spacing={1.6}>
-        {/* Spaces */}
-        <Grid item xs={12} xl={3}>
-          <Panel title={<Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>Select Space & Plan (No Quotation)</Typography>} pad={1.6} sx={{ height: '100%' }}>
-            <Stack direction={{ xs: 'row', xl: 'column' }} sx={{ flexWrap: { xs: 'wrap', xl: 'nowrap' }, gap: { xs: 0.8, xl: 0 } }}>
-              {SPACES.map((s) => {
-                const on = space === s.id;
-                return (
-                  <Stack key={s.id} direction="row" alignItems="center" spacing={1.2} role="button" tabIndex={0} onClick={() => setSpace(s.id)} onKeyDown={(e) => e.key === 'Enter' && setSpace(s.id)}
-                    sx={{ px: 1.2, py: { xs: 0.6, xl: 1 }, borderRadius: { xs: 999, xl: '8px' }, cursor: 'pointer', bgcolor: on ? goldSoft : 'transparent', border: { xs: `1px solid ${on ? '#e9cf9d' : '#ece6db'}`, xl: 'none' }, borderBottom: { xl: on ? 'none' : '1px solid #f1ece4' }, '&:hover': { bgcolor: on ? goldSoft : goldPale }, '& svg': { fontSize: 21, color: on ? '#8a6328' : '#6b645a' } }}>
-                    {s.icon}
-                    <Typography sx={{ flex: 1, fontSize: 13, fontWeight: on ? 700 : 500, whiteSpace: 'nowrap' }}>{s.label}</Typography>
-                    {counts[s.id] > 0 && <Chip size="small" label={counts[s.id]} sx={{ height: 18, fontSize: 10.5, bgcolor: on ? '#fff' : '#efe8dc' }} />}
-                    {on && <ChevronIcon sx={{ fontSize: 18, display: { xs: 'none', xl: 'block' } }} />}
-                  </Stack>
-                );
-              })}
-            </Stack>
-            {design.rooms.length > 0 && (
-              <Box sx={{ mt: 1.5 }}>
-                <SectionLabel>In this design ({design.rooms.length})</SectionLabel>
-                <Stack direction={{ xs: 'row', xl: 'column' }} sx={{ flexWrap: 'wrap', gap: 0.4 }}>
-                  {design.rooms.map((r) => (
-                    <Stack key={r.id} direction="row" alignItems="center" spacing={0.5} sx={{ pl: 1, maxWidth: { xs: 260, xl: 'none' }, borderRadius: '6px', border: { xs: '1px solid #efe9df', xl: 'none' }, bgcolor: draft?.id === r.id ? goldPale : 'transparent' }}>
-                      <Typography noWrap sx={{ flex: 1, fontSize: 12, cursor: 'pointer' }} onClick={() => { setSpace(r.roomType); setDraft(fromRoom(r)); }}>{r.name}</Typography>
-                      {!locked && <IconButton size="small" aria-label={`Remove ${r.name}`} onClick={() => run(() => journeyApi.removeRoom(design.id, r.id), `${r.name} removed`)}><DeleteIcon sx={{ fontSize: 15 }} /></IconButton>}
-                    </Stack>
-                  ))}
-                </Stack>
-              </Box>
-            )}
-          </Panel>
-        </Grid>
+      {/* Spaces: pick one, the configurator below follows it */}
+      <Panel pad={1.4}>
+        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+          <Typography sx={{ fontSize: 13.5, fontWeight: 700, mr: 0.5 }}>Space</Typography>
+          {SPACES.map((s) => {
+            const on = space === s.id;
+            return (
+              <Stack key={s.id} direction="row" alignItems="center" spacing={0.8} role="button" tabIndex={0} onClick={() => setSpace(s.id)} onKeyDown={(e) => e.key === 'Enter' && setSpace(s.id)}
+                sx={{ px: 1.3, py: 0.6, borderRadius: 999, cursor: 'pointer', bgcolor: on ? goldSoft : '#fff', border: `1px solid ${on ? '#e9cf9d' : '#ece6db'}`, '&:hover': { bgcolor: on ? goldSoft : goldPale }, '& svg': { fontSize: 19, color: on ? '#8a6328' : '#6b645a' } }}>
+                {s.icon}
+                <Typography sx={{ fontSize: 13, fontWeight: on ? 700 : 500, whiteSpace: 'nowrap' }}>{s.label}</Typography>
+                {counts[s.id] > 0 && <Chip size="small" label={counts[s.id]} sx={{ height: 18, fontSize: 10.5, bgcolor: on ? '#fff' : '#efe8dc' }} />}
+              </Stack>
+            );
+          })}
+        </Stack>
+        {design.rooms.length > 0 && (
+          <Stack direction="row" alignItems="center" spacing={0.8} flexWrap="wrap" useFlexGap sx={{ mt: 1.2 }}>
+            <Typography sx={{ fontSize: 12, color: brand.muted, mr: 0.5 }}>In this design ({design.rooms.length}):</Typography>
+            {design.rooms.map((r) => (
+              <Chip key={r.id} size="small" label={r.name} onClick={() => { setSpace(r.roomType); load(fromRoom(r)); }} onDelete={locked ? undefined : () => run(() => journeyApi.removeRoom(design.id, r.id), `${r.name} removed`)}
+                deleteIcon={<DeleteIcon />} sx={{ bgcolor: draft?.id === r.id ? goldSoft : '#f6f2ec', fontSize: 12, '& .MuiChip-deleteIcon': { fontSize: 15 } }} />
+            ))}
+          </Stack>
+        )}
+      </Panel>
 
-        {/* Preview */}
-        <Grid item xs={12} md={7} xl={5}>
-          <Panel pad={1.2} sx={{ height: '100%' }}>
-            <Box sx={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', bgcolor: '#f4efe7', aspectRatio: '4 / 3.4' }}>
-              {view === 'render' && renders.length ? (
-                <Box component="img" src={renders[renders.length - 1].url} alt={draft?.name} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              ) : draft ? (
-                <Elevation roomType={draft.roomType} config={draft.configuration} width={draft.dimensions.width} height={draft.dimensions.height} depth={draft.dimensions.depth} unit={unit} />
-              ) : null}
-              <Stack direction="row" spacing={0.8} sx={{ position: 'absolute', left: 10, bottom: 10 }}>
-                {renders.length > 0 && (
-                  <ToggleButtonGroup exclusive size="small" value={view} onChange={(_, v) => v && setView(v)} sx={{ bgcolor: 'rgba(255,255,255,0.9)' }}>
-                    <ToggleButton value="drawing">Drawing</ToggleButton>
-                    <ToggleButton value="render">Render</ToggleButton>
-                  </ToggleButtonGroup>
-                )}
-              </Stack>
-              <Stack direction="row" spacing={0.8} sx={{ position: 'absolute', right: 10, bottom: 10 }}>
-                {savedRoom && !locked && (
-                  <Tooltip title="Add a render image for this room">
-                    <IconButton size="small" sx={{ bgcolor: 'rgba(255,255,255,0.9)', '&:hover': { bgcolor: '#fff' } }} onClick={() => renderRef.current?.click()}><ImageIcon fontSize="small" /></IconButton>
-                  </Tooltip>
-                )}
-                {(draft?.roomType === 'wardrobe' || draft?.roomType === 'kitchen') && (
-                  <Tooltip title="Open the 3D designer">
-                    <IconButton size="small" sx={{ bgcolor: 'rgba(255,255,255,0.9)', '&:hover': { bgcolor: '#fff' } }} onClick={() => navigate(draft.roomType === 'kitchen' ? '/kitchen' : '/designer')}><CubeIcon fontSize="small" /></IconButton>
-                  </Tooltip>
-                )}
-              </Stack>
-              <input ref={renderRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (file && savedRoom) {
-                  await run(() => journeyApi.uploadRender(design.id, savedRoom.id, file), 'Render added');
-                  setView('render');
-                }
-              }} />
-            </Box>
-          </Panel>
-        </Grid>
-
-        {/* Configuration */}
-        <Grid item xs={12} md={5} xl={4}>
-          <Panel pad={1.6} sx={{ height: '100%' }}>
-            {draft && (
-              <Stack spacing={1.3}>
-                <TextField variant="standard" value={draft.name} disabled={locked} onChange={(e) => setDraft({ ...draft, name: e.target.value })} InputProps={{ disableUnderline: locked, sx: { fontSize: 15.5, fontWeight: 700 } }} />
-                {draft.roomType !== 'other' ? (
-                  <Box>
-                    <SectionLabel>Configuration</SectionLabel>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(4, opts.types.length)}, 1fr)`, gap: 0.8 }}>
-                      {opts.types.map((t) => {
-                        const on = draft.configuration.type === t;
-                        return (
-                          <Stack key={t} alignItems="center" spacing={0.3} role="button" tabIndex={0} onClick={() => !locked && setCfg({ type: t })} onKeyDown={(e) => e.key === 'Enter' && !locked && setCfg({ type: t })}
-                            sx={{ py: 0.8, px: 0.3, borderRadius: '8px', border: '1.5px solid', borderColor: on ? gold : '#e8e1d5', bgcolor: on ? goldPale : '#fafaf8', cursor: locked ? 'default' : 'pointer', textAlign: 'center' }}>
-                            <TypeTile label={t} />
-                            <Typography sx={{ fontSize: 10.5, fontWeight: on ? 700 : 500, lineHeight: 1.1 }}>{t}</Typography>
-                          </Stack>
-                        );
-                      })}
-                    </Box>
-                  </Box>
-                ) : (
-                  <TextField size="small" label="What is needed" multiline minRows={2} disabled={locked} value={draft.configuration.scope as string ?? ''} onChange={(e) => setCfg({ scope: e.target.value })} />
-                )}
-                <Box>
-                  <SectionLabel>Size <Box component="span" sx={{ fontWeight: 400, color: brand.muted, fontSize: 11 }}>(as per site measurement)</Box></SectionLabel>
-                  {measurements.length > 0 && (
-                    <TextField select size="small" fullWidth value={draft.dimensions.measurementId ?? ''} disabled={locked} sx={{ mb: 1 }} SelectProps={{ displayEmpty: true }} onChange={(e) => {
-                      const m = measurements.find((x) => x.id === e.target.value);
-                      setDraft({ ...draft, dimensions: m ? { width: m.width, height: m.height, depth: m.depth, unit: m.unit, measurementId: m.id ?? null } : { ...draft.dimensions, measurementId: null } });
-                    }}>
-                      <MenuItem value="">Typed by hand</MenuItem>
-                      {measurements.map((m) => <MenuItem key={m.id} value={m.id}>{measurementLabel(m)}</MenuItem>)}
-                    </TextField>
-                  )}
-                  <Stack direction="row" spacing={0.8}>
-                    {(['width', 'height', 'depth'] as const).map((k) => (
-                      <TextField key={k} size="small" type="number" label={`${k[0].toUpperCase()}${k.slice(1)}`} disabled={locked} inputProps={{ step: 0.1, min: 0 }} InputProps={{ endAdornment: <Box component="span" sx={{ fontSize: 11, color: brand.muted, ml: 0.3 }}>{unit}</Box> }} value={draft.dimensions[k] ?? ''} onChange={(e) => setDim(k, e.target.value)} />
-                    ))}
-                  </Stack>
-                </Box>
-                <Stack direction="row" spacing={0.8}>
-                  <TextField select size="small" fullWidth label="Material" disabled={locked} value={draft.configuration.material ?? ''} onChange={(e) => setCfg({ material: e.target.value })}>
-                    {MATERIALS.map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-                  </TextField>
-                  <TextField select size="small" fullWidth label="Finish" disabled={locked} value={draft.configuration.finish ?? ''} onChange={(e) => setCfg({ finish: e.target.value })}>
-                    {FINISHES.map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-                  </TextField>
-                </Stack>
-                {LAYOUTS[draft.roomType] && (
-                  <Stack direction="row" spacing={0.8}>
-                    <TextField select size="small" fullWidth label="Layout" disabled={locked} value={draft.configuration.layout ?? ''} onChange={(e) => setCfg({ layout: e.target.value })}>
-                      <MenuItem value="">—</MenuItem>
-                      {LAYOUTS[draft.roomType].map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-                    </TextField>
-                    <TextField size="small" fullWidth label={draft.roomType === 'wardrobe' ? 'Shutters' : 'Partitions'} disabled={locked} value={(draft.roomType === 'wardrobe' ? draft.configuration.shutters : draft.configuration.partitions) ?? ''} onChange={(e) => setCfg(draft.roomType === 'wardrobe' ? { shutters: e.target.value } : { partitions: e.target.value })} />
-                  </Stack>
-                )}
-                {opts.accessories.length > 0 && (
-                  <Box>
-                    <SectionLabel sx={{ mb: 0.2 }}>Accessories</SectionLabel>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-                      {opts.accessories.map((a) => (
-                        <FormControlLabel key={a} disabled={locked} sx={{ mr: 0, '& .MuiFormControlLabel-label': { fontSize: 12 } }} control={<Checkbox size="small" sx={{ py: 0.3 }} checked={(draft.configuration.accessories ?? []).includes(a)} onChange={() => toggleAcc(a)} />} label={a} />
-                      ))}
-                    </Box>
-                  </Box>
-                )}
-                {!locked && (
-                  <Button variant="contained" startIcon={<AddIcon />} disabled={busy || !draft.name.trim()} onClick={addToDesign} sx={{ alignSelf: 'flex-start' }}>
-                    {draft.id ? 'Update in Design' : 'Add to Design'}
-                  </Button>
-                )}
-              </Stack>
-            )}
-          </Panel>
-        </Grid>
-      </Grid>
+      {draft && (
+        <DesignConfigurator
+          draft={draft}
+          opts={opts}
+          materials={MATERIALS}
+          finishes={FINISHES}
+          layouts={LAYOUTS[draft.roomType]}
+          measurements={measurements}
+          locked={locked}
+          busy={busy}
+          canUndo={past.length > 0}
+          canRedo={future.length > 0}
+          code={design.codes[0]?.code}
+          renders={renders}
+          onChange={change}
+          onUndo={() => { if (!past.length || !draft) return; setFuture((f) => [draft, ...f]); setDraft(past[past.length - 1]); setPast((x) => x.slice(0, -1)); }}
+          onRedo={() => { if (!future.length || !draft) return; setPast((x) => [...x, draft]); setDraft(future[0]); setFuture((f) => f.slice(1)); }}
+          onReset={() => change(savedRoom ? fromRoom(savedRoom) : draftFor(draft.roomType, design, measurements))}
+          onSave={addToDesign}
+          onBack={() => onGoTo('site_visit')}
+          onOpen3D={draft.roomType === 'wardrobe' || draft.roomType === 'kitchen' ? () => navigate(draft.roomType === 'kitchen' ? '/kitchen' : '/designer') : undefined}
+          onAddRender={savedRoom && !locked ? () => renderRef.current?.click() : undefined}
+          notify={notify}
+        />
+      )}
+      <input ref={renderRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file && savedRoom) await run(() => journeyApi.uploadRender(design.id, savedRoom.id, file), 'Render added. Press Render at the bottom to see it.');
+      }} />
 
       <Panel title="Discussion Notes" icon={<NotesIcon />} pad={1.6}>
         <Stack direction="row" spacing={1.5} alignItems="flex-start">

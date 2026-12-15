@@ -21,22 +21,45 @@ interface Props {
   height?: number | null;
   depth?: number | null;
   unit?: string;
+  /** Light studio look (no wall or floor), used by the Design Studio configurator. */
+  studio?: boolean;
+  svgRef?: React.Ref<SVGSVGElement>;
 }
 
-export function Elevation({ roomType, config, width, height, depth, unit = 'ft' }: Props) {
-  const W = Math.max(2, Number(width) || defaults[roomType]?.[0] || 8);
-  const H = Math.max(1.5, Number(height) || defaults[roomType]?.[1] || 7);
-  const [face, edge] = FINISH[config.finish ?? 'Laminate'] ?? FINISH.Laminate;
-  // Fit the unit into a 520 × 400 drawing area.
+/** Where the unit sits in the 560 × 420 drawing, so callers can place markers on it. */
+export function elevationBox(roomType: string, config: RoomConfig, width?: number | null, height?: number | null) {
+  const W = Math.max(2, toFt(width, config.unitHint as string) || defaults[roomType]?.[0] || 8);
+  const H = Math.max(1.5, toFt(height, config.unitHint as string) || defaults[roomType]?.[1] || 7);
   const scale = Math.min(440 / W, 300 / H);
   const w = W * scale;
   const h = H * scale;
   const x0 = (560 - w) / 2;
   const floor = 372;
   const y0 = floor - h;
+  const loft = roomType === 'wardrobe' && (config.accessories ?? []).includes('Loft') ? Math.min(h * 0.22, 70) : 0;
+  const open = roomType === 'wardrobe' && config.type !== 'Open' && config.type !== 'Walk-in';
+  const cutW = open ? Math.max(48, w * 0.28) : 0;
+  return { W, H, w, h, x0, y0, floor, loft, cutW };
+}
+
+/** Sizes in mm or inches are drawn in feet, so the drawing keeps its proportions. */
+function toFt(v: number | null | undefined, unit?: string) {
+  const n = Number(v) || 0;
+  if (!n) return 0;
+  if (unit === 'mm') return n / 304.8;
+  if (unit === 'in') return n / 12;
+  return n;
+}
+
+export function Elevation({ roomType, config, width, height, depth, unit = 'ft', studio, svgRef }: Props) {
+  const box = elevationBox(roomType, { ...config, unitHint: unit }, width, height);
+  const { W, H, w, h, x0, y0, floor } = box;
+  const showW = Number(width) || (unit === 'mm' ? Math.round(W * 304.8) : unit === 'in' ? W * 12 : W);
+  const showH = Number(height) || (unit === 'mm' ? Math.round(H * 304.8) : unit === 'in' ? H * 12 : H);
+  const [face, edge] = FINISH[config.finish ?? 'Laminate'] ?? FINISH.Laminate;
   const acc = config.accessories ?? [];
   return (
-    <svg viewBox="0 0 560 420" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Front view of the design">
+    <svg ref={svgRef} viewBox="0 0 560 420" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Front view of the design" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="wall" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#f4efe7" />
@@ -63,24 +86,33 @@ export function Elevation({ roomType, config, width, height, depth, unit = 'ft' 
           <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#5a4630" floodOpacity="0.22" />
         </filter>
       </defs>
-      <rect width="560" height="420" fill="url(#wall)" />
-      <rect y={floor} width="560" height={420 - floor} fill="url(#floor)" />
-      {[60, 180, 300, 420, 540].map((x) => <line key={x} x1={x} y1={floor} x2={x - 30} y2="420" stroke="#a88f6e" strokeOpacity="0.35" />)}
-      {[140, 280, 420].map((x) => <circle key={x} cx={x} cy="8" r="3" fill="#fff8e6" />)}
-      <g filter="url(#shadow)">{draw(roomType, { x0, y0, w, h, W, H, config, acc })}</g>
+      {studio ? (
+        <>
+          <ellipse cx="280" cy={floor + 4} rx={Math.min(270, w / 2 + 70)} ry="26" fill="none" stroke="#b9b2a8" strokeDasharray="5 5" />
+          <ellipse cx="280" cy={floor + 2} rx={w / 2 + 6} ry="10" fill="#5a4630" opacity="0.18" />
+        </>
+      ) : (
+        <>
+          <rect width="560" height="420" fill="url(#wall)" />
+          <rect y={floor} width="560" height={420 - floor} fill="url(#floor)" />
+          {[60, 180, 300, 420, 540].map((x) => <line key={x} x1={x} y1={floor} x2={x - 30} y2="420" stroke="#a88f6e" strokeOpacity="0.35" />)}
+          {[140, 280, 420].map((x) => <circle key={x} cx={x} cy="8" r="3" fill="#fff8e6" />)}
+        </>
+      )}
+      <g filter="url(#shadow)">{draw(roomType, { x0, y0, w, h, W, H, config, acc, cutW: box.cutW, loft: box.loft })}</g>
       {/* size marks */}
       <g fontFamily="Inter, Segoe UI, sans-serif" fontSize="12" fill="#5c5348">
         <line x1={x0} y1={floor + 18} x2={x0 + w} y2={floor + 18} stroke="#5c5348" markerStart="url(#a)" />
         <line x1={x0} y1={floor + 12} x2={x0} y2={floor + 24} stroke="#5c5348" />
         <line x1={x0 + w} y1={floor + 12} x2={x0 + w} y2={floor + 24} stroke="#5c5348" />
         <rect x={x0 + w / 2 - 34} y={floor + 10} width="68" height="16" rx="4" fill="#fffaf0" />
-        <text x={x0 + w / 2} y={floor + 22} textAnchor="middle" fontWeight="600">W {fmt(W)} {unit}</text>
+        <text x={x0 + w / 2} y={floor + 22} textAnchor="middle" fontWeight="600">W {fmt(showW)} {unit}</text>
         <line x1={x0 - 18} y1={y0} x2={x0 - 18} y2={floor} stroke="#5c5348" />
         <line x1={x0 - 24} y1={y0} x2={x0 - 12} y2={y0} stroke="#5c5348" />
         <line x1={x0 - 24} y1={floor} x2={x0 - 12} y2={floor} stroke="#5c5348" />
         <g transform={`translate(${x0 - 22} ${(y0 + floor) / 2}) rotate(-90)`}>
           <rect x="-34" y="-12" width="68" height="16" rx="4" fill="#fffaf0" />
-          <text textAnchor="middle" fontWeight="600">H {fmt(H)} {unit}</text>
+          <text textAnchor="middle" fontWeight="600">H {fmt(showH)} {unit}</text>
         </g>
         {depth ? <text x={x0 + w} y={y0 - 8} textAnchor="end" fill="#7b746a">Depth {fmt(Number(depth))} {unit}</text> : null}
       </g>
@@ -100,6 +132,8 @@ interface Ctx {
   H: number;
   config: RoomConfig;
   acc: string[];
+  cutW: number;
+  loft: number;
 }
 
 function draw(type: string, c: Ctx) {
@@ -114,11 +148,88 @@ function handle(x: number, y: number, len: number, profile: boolean, key: string
   return profile ? <rect key={key} x={x - 1.5} y={y} width="3" height={len} rx="1.5" fill="#3b342c" /> : <circle key={key} cx={x} cy={y + len / 2} r="3.2" fill="#3b342c" />;
 }
 
-function wardrobe({ x0, y0, w, h, W, config, acc }: Ctx) {
+const PROFILE: Record<string, string> = {
+  'Aluminium (Silver)': '#a9adb1',
+  'Matte Black': '#2b2b2b',
+  Champagne: '#c9a76a',
+  'Rose Gold': '#c08a7a',
+  'Wood Grain': '#8a6a48',
+};
+const CLOTHES = ['#e9e3d9', '#c9b79f', '#8d9aa5', '#d8cbb8', '#6f7f71', '#b8a184', '#efeae2', '#9fa7ad'];
+
+/** The open part on the left: shelves, hanging rods, drawers and the extras picked in Internal Configuration. */
+function wardrobeInside(c: Ctx, x: number, top: number, cw: number, ch: number) {
+  const cfg = c.config;
+  const shelves = clamp(Number(cfg.shelves ?? 5), 0, 10);
+  const rods = clamp(Number(cfg.rods ?? 2), 0, 3);
+  const drawers = clamp(Number(cfg.drawers ?? 3), 0, 6);
+  const shoe = c.acc.includes('Shoe Rack');
+  const baskets = c.acc.includes('Wire Baskets');
+  const pants = c.acc.includes('Trouser Pull-out');
+  const lit = c.acc.includes('Internal Lighting');
+  const parts: JSX.Element[] = [<rect key="in" x={x} y={top} width={cw} height={ch} fill="#efe6d8" />];
+  if (lit) parts.push(<rect key="lit" x={x} y={top} width={cw} height={ch * 0.7} fill="url(#glow)" />);
+  // Bottom zone: drawers, then shoe rack or baskets.
+  const drawerH = Math.min(ch * 0.09, 26);
+  const bottomExtras = (shoe ? 1 : 0) + (baskets ? 1 : 0);
+  let y = top + ch;
+  for (let i = 0; i < bottomExtras; i++) {
+    y -= drawerH;
+    const isShoe = shoe && i === 0;
+    parts.push(<rect key={`bx${i}`} x={x + 2} y={y + 1} width={cw - 4} height={drawerH - 2} fill="#e3d8c6" />);
+    if (isShoe) {
+      parts.push(<line key={`sl${i}`} x1={x + 3} y1={y + drawerH - 3} x2={x + cw - 3} y2={y + 4} stroke="#8f7a5f" strokeWidth="1.5" />);
+      for (let k = 0; k < 3; k++) parts.push(<ellipse key={`sh${i}${k}`} cx={x + 10 + k * ((cw - 20) / 2.4)} cy={y + drawerH - 6 - k * 3} rx="6" ry="2.6" fill={['#3c3a37', '#a5826a', '#7c8a96'][k]} />);
+    } else {
+      for (let k = 1; k < 6; k++) parts.push(<line key={`wb${i}${k}`} x1={x + 2 + (k * (cw - 4)) / 6} y1={y + 2} x2={x + 2 + (k * (cw - 4)) / 6} y2={y + drawerH - 2} stroke="#9a9fa3" strokeWidth="0.8" />);
+      parts.push(<rect key={`wbf${i}`} x={x + 2} y={y + 1} width={cw - 4} height={drawerH - 2} fill="none" stroke="#9a9fa3" strokeWidth="1" />);
+    }
+  }
+  for (let i = 0; i < drawers; i++) {
+    y -= drawerH;
+    parts.push(<rect key={`dr${i}`} x={x + 2} y={y + 1} width={cw - 4} height={drawerH - 2} rx="1.5" fill="url(#face)" stroke="#a89377" strokeWidth="0.7" />);
+    parts.push(<rect key={`drh${i}`} x={x + cw / 2 - 9} y={y + drawerH / 2 - 1} width="18" height="2.4" rx="1" fill="#6f655a" />);
+  }
+  const bottomEdge = y;
+  // Top zone: shelves with folded clothes; middle zone: rods with hanging clothes.
+  const avail = bottomEdge - top;
+  const hangZone = rods ? Math.min(avail * 0.62, rods * 70) : 0;
+  const shelfZone = avail - hangZone;
+  const sh = shelves ? shelfZone / (shelves + (rods ? 0 : 0)) : 0;
+  for (let i = 0; i < shelves; i++) {
+    const sy = top + (i + 1) * sh;
+    parts.push(<rect key={`s${i}`} x={x} y={sy - 2} width={cw} height="3" fill="#cdbfa9" />);
+    const stack = Math.max(1, Math.min(3, Math.floor((sh - 6) / 6)));
+    for (let k = 0; k < stack; k++) parts.push(<rect key={`f${i}${k}`} x={x + 6} y={sy - 4 - (k + 1) * 5.2} width={cw * 0.55} height="4.6" rx="1.2" fill={CLOTHES[(i * 3 + k) % CLOTHES.length]} />);
+    if (sh > 18) parts.push(<rect key={`bx2${i}`} x={x + cw * 0.68} y={sy - 12} width={cw * 0.24} height="10" rx="1" fill="#d8c3a2" />);
+  }
+  const rodGap = rods ? hangZone / rods : 0;
+  for (let r = 0; r < rods; r++) {
+    const ry = top + shelfZone + r * rodGap + 8;
+    parts.push(<line key={`rod${r}`} x1={x + 2} y1={ry} x2={x + cw - 2} y2={ry} stroke="#8c8f93" strokeWidth="2.6" strokeLinecap="round" />);
+    const n = Math.max(3, Math.floor((cw - 8) / 7));
+    const len = Math.min(rodGap - 14, 62);
+    for (let k = 0; k < n; k++) {
+      const hx = x + 5 + k * ((cw - 10) / n);
+      parts.push(<path key={`hg${r}${k}`} d={`M${hx + 2} ${ry} l0 3 M${hx - 1} ${ry + 5} h6 l-1 ${len * (k % 3 === 0 ? 0.6 : 1)} h-4 z`} fill={CLOTHES[(k + r * 2) % CLOTHES.length]} stroke="#6f6252" strokeWidth="0.3" />);
+    }
+    if (r < rods - 1 && rodGap > 30) parts.push(<rect key={`rs${r}`} x={x} y={ry + rodGap - 12} width={cw} height="3" fill="#cdbfa9" />);
+  }
+  if (pants) {
+    const py = bottomEdge - 18;
+    parts.push(<rect key="pr" x={x + 4} y={py} width={cw - 8} height="12" rx="2" fill="none" stroke="#8c8f93" strokeWidth="1.2" />);
+    for (let k = 0; k < 5; k++) parts.push(<line key={`pr${k}`} x1={x + 8 + k * ((cw - 16) / 4)} y1={py + 2} x2={x + 8 + k * ((cw - 16) / 4)} y2={py + 10} stroke={CLOTHES[k + 2]} strokeWidth="2.2" />);
+  }
+  // Side panel shade so the open bay reads as inside the carcass.
+  parts.push(<rect key="shade" x={x} y={top} width="5" height={ch} fill="#000" opacity="0.08" />);
+  return parts;
+}
+
+function wardrobe(c: Ctx) {
+  const { x0, y0, w, h, W, config, acc, loft, cutW } = c;
   const type = config.type ?? 'Hinged';
-  const loft = acc.includes('Loft') ? Math.min(h * 0.22, 70) : 0;
-  const profile = acc.includes('Profile Handles') || (config.handle ?? '').toLowerCase().includes('profile');
-  const lit = acc.includes('Internal Lighting');
+  const profileColor = PROFILE[config.profile as string] ?? '#a9adb1';
+  const handleProfile = acc.includes('Profile Handles') || (config.handle ?? '').toLowerCase().includes('profile');
   const bodyY = y0 + loft;
   const bodyH = h - loft;
   const parts: JSX.Element[] = [<rect key="frame" x={x0} y={y0} width={w} height={h} fill="#8f7a5f" rx="3" />];
@@ -129,45 +240,47 @@ function wardrobe({ x0, y0, w, h, W, config, acc }: Ctx) {
   if (type === 'Open' || type === 'Walk-in') {
     const bays = Math.max(2, Math.round(W / 2.5));
     const bw = (w - 6) / bays;
-    for (let b = 0; b < bays; b++) {
-      const bx = x0 + 3 + b * bw;
-      parts.push(<rect key={`b${b}`} x={bx} y={bodyY + 3} width={bw - 3} height={bodyH - 6} fill="#efe6d8" />);
-      if (lit) parts.push(<rect key={`g${b}`} x={bx} y={bodyY + 3} width={bw - 3} height={bodyH * 0.6} fill="url(#glow)" />);
-      if (b % 2 === 0) {
-        parts.push(<line key={`r${b}`} x1={bx + 6} y1={bodyY + 22} x2={bx + bw - 9} y2={bodyY + 22} stroke="#6f6252" strokeWidth="3" strokeLinecap="round" />);
-        for (let k = 0; k < 4; k++) parts.push(<rect key={`c${b}${k}`} x={bx + 10 + k * ((bw - 26) / 4)} y={bodyY + 24} width={(bw - 26) / 5} height={bodyH * 0.42} rx="3" fill={['#7c8a96', '#c7b299', '#5d6b5e', '#a5826a'][k]} opacity="0.75" />);
-        parts.push(<rect key={`d${b}`} x={bx + 4} y={bodyY + bodyH * 0.72} width={bw - 11} height={bodyH * 0.12} fill="url(#face)" stroke="#a89377" strokeWidth="0.6" />);
-      } else {
-        for (let s = 1; s < 6; s++) parts.push(<rect key={`s${b}${s}`} x={bx} y={bodyY + 3 + (s * (bodyH - 6)) / 6} width={bw - 3} height="3" fill="#cdbfa9" />);
-        for (let s = 0; s < 5; s++) parts.push(<rect key={`f${b}${s}`} x={bx + 8} y={bodyY + 3 + (s * (bodyH - 6)) / 6 + (bodyH - 6) / 6 - 16} width={bw - 22} height="13" rx="2" fill={['#d8cfc2', '#b9a58c', '#8e9aa3', '#cfc2b0', '#a8957d'][s]} />);
-      }
-    }
+    for (let b = 0; b < bays; b++) parts.push(...wardrobeInside({ ...c, config: { ...config, rods: b % 2 === 0 ? config.rods ?? 1 : 0, drawers: b % 2 === 0 ? config.drawers ?? 2 : 0 } }, x0 + 3 + b * bw, bodyY + 3, bw - 3, bodyH - 6));
     return parts;
   }
+  // Open bay on the left so the customer sees the inside.
+  parts.push(...wardrobeInside(c, x0 + 3, bodyY + 3, cutW - 3, bodyH - 6));
+  const dx = x0 + cutW + 1;
+  const dw = w - cutW - 4;
+  const n = clamp(Number(config.doors) || Math.max(2, Math.round((W * (dw / w)) / (type === 'Sliding' ? 3 : 1.5))), 1, 8);
+  const layout = (config.doorLayout as string) ?? 'full';
+  const filling = config.finish ?? 'Laminate';
+  const glassy = /mirror|glass/i.test(filling);
+  const fillFor = (i: number) => (glassy ? (i % 2 === 1 || n === 1 ? 'url(#mirror)' : 'url(#face)') : 'url(#face)');
+  const splits = (px: number, py: number, pw: number, ph: number, key: string, stroke: string) => {
+    if (layout === 'two') return [<line key={`${key}a`} x1={px} y1={py + ph * 0.5} x2={px + pw} y2={py + ph * 0.5} stroke={stroke} strokeWidth="2" />];
+    if (layout === 'three') return [0.33, 0.66].map((f, k) => <line key={`${key}${k}`} x1={px} y1={py + ph * f} x2={px + pw} y2={py + ph * f} stroke={stroke} strokeWidth="2" />);
+    return [];
+  };
   if (type === 'Sliding') {
-    const n = Math.max(2, Math.min(4, Math.round(W / 3)));
-    const pw = (w - 6) / n;
-    parts.push(<rect key="track" x={x0 + 2} y={bodyY + 1} width={w - 4} height="5" fill="#5b5146" />);
+    const pw = dw / n;
+    parts.push(<rect key="track" x={dx} y={bodyY + 1} width={dw} height="5" fill="#5b5146" />);
+    parts.push(<rect key="btrack" x={dx} y={bodyY + bodyH - 6} width={dw} height="5" fill="#5b5146" />);
     for (let i = 0; i < n; i++) {
-      const px = x0 + 3 + i * pw + (i % 2 ? -4 : 4) * (i > 0 ? 1 : 0);
-      const mirror = acc.includes('Mirror') && i === Math.floor(n / 2);
-      parts.push(<rect key={`p${i}`} x={px} y={bodyY + 7} width={pw + (i % 2 ? 6 : 0)} height={bodyH - 10} fill={mirror ? 'url(#mirror)' : 'url(#face)'} stroke="#9c8669" strokeWidth="0.8" />);
-      parts.push(<rect key={`ph${i}`} x={i % 2 ? px + 6 : px + pw - 9} y={bodyY + bodyH * 0.3} width="3" height={bodyH * 0.4} rx="1.5" fill="#3b342c" />);
+      const px = dx + i * pw;
+      parts.push(<rect key={`p${i}`} x={px} y={bodyY + 6} width={pw + (i < n - 1 ? 3 : 0)} height={bodyH - 12} fill={fillFor(i)} stroke={profileColor} strokeWidth="3.2" />);
+      parts.push(...splits(px, bodyY + 6, pw, bodyH - 12, `sp${i}`, profileColor));
     }
     return parts;
   }
   // Hinged
-  const n = Math.max(2, Math.round(W / 1.5));
-  const sw = (w - 6) / n;
+  const sw = dw / n;
   for (let i = 0; i < n; i++) {
-    const sx = x0 + 3 + i * sw;
-    const mirror = acc.includes('Mirror') && i === n - 1;
-    parts.push(<rect key={`s${i}`} x={sx} y={bodyY + 3} width={sw - 2.5} height={bodyH - 6} fill={mirror ? 'url(#mirror)' : 'url(#face)'} stroke="#a89377" strokeWidth="0.7" />);
+    const sx = dx + i * sw;
+    parts.push(<rect key={`s${i}`} x={sx + 1} y={bodyY + 3} width={sw - 2.5} height={bodyH - 6} fill={glassy ? fillFor(i) : 'url(#face)'} stroke="#a89377" strokeWidth="0.7" />);
+    parts.push(...splits(sx + 1, bodyY + 3, sw - 2.5, bodyH - 6, `hs${i}`, '#a89377'));
     const hx = i % 2 === 0 ? sx + sw - 9 : sx + 6.5;
-    parts.push(handle(hx, bodyY + bodyH * (profile ? 0.32 : 0.45), profile ? bodyH * 0.36 : 10, profile, `h${i}`));
+    parts.push(handle(hx, bodyY + bodyH * (handleProfile ? 0.32 : 0.45), handleProfile ? bodyH * 0.36 : 10, handleProfile, `h${i}`));
   }
   return parts;
 }
+
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, Number.isFinite(n) ? n : a));
 
 function kitchen({ x0, y0, w, h, W, config, acc }: Ctx) {
   const parts: JSX.Element[] = [];

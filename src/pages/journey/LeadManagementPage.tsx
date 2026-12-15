@@ -14,11 +14,13 @@ import SearchIcon from '@mui/icons-material/SearchRounded';
 import ChevronIcon from '@mui/icons-material/ChevronRightRounded';
 import CloseIcon from '@mui/icons-material/CloseRounded';
 import PeopleIcon from '@mui/icons-material/PeopleAltOutlined';
+import TableIcon from '@mui/icons-material/TableRowsOutlined';
 import { useSearchParams } from 'react-router-dom';
 import { journeyApi } from '../../features/journey/api';
 import type { JLeadRow, Stage } from '../../features/journey/types';
 import { Empty, JOURNEY_SOURCES, JourneyHeader, LeadAvatar, Panel, STAGE_META, SourceIcon, StageChip, StatusChip, ago, fromLocalInput, goldPale, goldSoft, gold, sourceLabel, toLocalInput, useLoad } from '../../features/journey/ui';
 import { LeadWorkspace } from '../../features/journey/LeadWorkspace';
+import { LeadsTable } from '../../features/journey/LeadsTable';
 import { BUDGETS, PROPERTY_TYPES } from '../../features/journey/panels/LeadPanel';
 import { useTeam } from '../../features/journey/hooks';
 import { useNotify } from '../../components/common/Notifier';
@@ -78,8 +80,8 @@ function LeadManagement({ stage }: { stage?: Stage }) {
 
   // Open the first lead when nothing is chosen yet, as the design shows.
   useEffect(() => {
-    if (!selectedId && leads.length) setParams((p) => { p.set('lead', leads[0].id); return p; }, { replace: true });
-  }, [selectedId, leads, setParams]);
+    if (!selectedId && leads.length && (stage || params.get('view') === 'split')) setParams((p) => { p.set('lead', leads[0].id); return p; }, { replace: true });
+  }, [selectedId, leads, setParams, stage, params]);
 
   const select = (id: string) => setParams((p) => { p.set('lead', id); return p; });
   // "+ Create → New lead" in the top bar opens the Add Lead form here.
@@ -91,16 +93,55 @@ function LeadManagement({ stage }: { stage?: Stage }) {
   }, [params, setParams, stage]);
   const p = stage ? PAGE[stage] : undefined;
   const total = useMemo(() => Object.values(data?.sources ?? {}).reduce((a, b) => a + b, 0), [data]);
+  // The main Lead Management page opens as the table; the stage pages keep the split view.
+  const view = stage ? 'split' : params.get('view') === 'split' ? 'split' : 'table';
+  const setView = (v: 'split' | 'table') => setParams((x) => { if (v === 'table') { x.delete('view'); x.delete('lead'); x.delete('stage'); } else x.set('view', 'split'); return x; });
+  const [tableKey, setTableKey] = useState(0);
+  const openStage = (params.get('stage') as Stage | null) ?? stage;
+  const header = <JourneyHeader title={p?.title ?? 'Lead Management'} subtitle={p?.subtitle ?? 'Track your leads from source to project closure'} current={stage ?? 'lead_source'} />;
+  const addDialog = <AddLeadDialog open={adding} onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); void reload(); setTableKey((k) => k + 1); if (view === 'split') select(id); }} />;
+
+  if (view === 'table')
+    return (
+      <Box>
+        {header}
+        <LeadsTable reloadKey={tableKey} onAdd={() => setAdding(true)} onSplit={() => setView('split')}
+          onOpen={(id, s) => setParams((x) => { x.set('view', 'split'); x.set('lead', id); if (s) x.set('stage', s); else x.delete('stage'); return x; })} />
+        {addDialog}
+      </Box>
+    );
+
+  // Design Studio needs the whole width for the configurator, so the lead list becomes a picker on top.
+  if (stage === 'office_discussion')
+    return (
+      <Box>
+        {header}
+        <Panel pad={1.4} sx={{ mb: 2 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Customer</Typography>
+            <TextField select size="small" value={selectedId ?? ''} onChange={(e) => select(e.target.value)} sx={{ minWidth: 320 }} SelectProps={{ displayEmpty: true }}>
+              {!leads.length && <MenuItem value="">{loading ? 'Loading…' : p?.empty}</MenuItem>}
+              {leads.map((l) => <MenuItem key={l.id} value={l.id}>{l.name}{l.leadCode ? ` · ${l.leadCode}` : ''}{l.location ? ` · ${l.location}` : ''}</MenuItem>)}
+            </TextField>
+            <TextField size="small" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} sx={{ width: 220 }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+            <Typography sx={{ fontSize: 12.5, color: brand.muted }}>{leads.length} in office discussion</Typography>
+          </Stack>
+        </Panel>
+        {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
+        {selectedId ? <LeadWorkspace key={selectedId} leadId={selectedId} initialStage={stage} onLeadChanged={() => void reload()} /> : <Panel><Empty icon={<PeopleIcon />} title="Choose a customer" text={p?.empty ?? ''} /></Panel>}
+      </Box>
+    );
 
   return (
     <Box>
-      <JourneyHeader title={p?.title ?? 'Lead Management'} subtitle={p?.subtitle ?? 'Track your leads from source to project closure'} current={stage ?? 'lead_source'} />
+      {header}
       <Grid container spacing={2}>
         <Grid item xs={12} md={4} lg={3.4}>
           <Panel pad={1.8} sx={{ position: { md: 'sticky' }, top: { md: 76 } }}
             title={stage ? `${STAGE_META[stage].label} (${leads.length})` : 'Lead Sources'}
             actions={
               <Stack direction="row" spacing={0.5} alignItems="center">
+                {!stage && <Tooltip title="Table view"><IconButton size="small" onClick={() => setView('table')}><TableIcon fontSize="small" /></IconButton></Tooltip>}
                 {!stage && <Tooltip title={showSources ? 'Hide sources' : 'Show sources'}><IconButton size="small" onClick={() => setShowSources((s) => !s)}><FilterIcon fontSize="small" /></IconButton></Tooltip>}
                 {!stage && <Button size="small" variant="contained" color="secondary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>Add Lead</Button>}
               </Stack>
@@ -142,13 +183,13 @@ function LeadManagement({ stage }: { stage?: Stage }) {
         </Grid>
         <Grid item xs={12} md={8} lg={8.6}>
           {selectedId ? (
-            <LeadWorkspace key={selectedId} leadId={selectedId} initialStage={stage} onLeadChanged={() => void reload()} />
+            <LeadWorkspace key={`${selectedId}-${openStage ?? ''}`} leadId={selectedId} initialStage={openStage} onLeadChanged={() => void reload()} />
           ) : (
             <Panel><Empty icon={<PeopleIcon />} title="Choose a lead" text="Pick a lead on the left to see its journey." /></Panel>
           )}
         </Grid>
       </Grid>
-      <AddLeadDialog open={adding} onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); void reload(); select(id); }} />
+      {addDialog}
     </Box>
   );
 }

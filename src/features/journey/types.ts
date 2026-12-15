@@ -38,6 +38,9 @@ export interface JLeadRow {
   statuses: Record<Stage, string>;
   codes?: string[];
   nextFollowUpDue?: string | null;
+  /** Newest quotation total, or the customer's budget until a quotation exists. */
+  value?: number | null;
+  valueFrom?: 'quote' | 'budget' | null;
 }
 
 export interface Consultation {

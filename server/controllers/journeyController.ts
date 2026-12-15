@@ -95,9 +95,12 @@ function stagePill(l: { stage: string; outcome: string }) {
 const listInclude = {
   consultations: { select: { status: true, createdAt: true } },
   siteVisits: { select: { status: true, createdAt: true } },
-  designs: { select: { version: true, discussionStatus: true, codes: { select: { status: true, code: true, quotations: { select: { status: true, createdAt: true } } } } } },
+  designs: { select: { version: true, discussionStatus: true, codes: { select: { status: true, code: true, quotations: { select: { status: true, createdAt: true, grandTotal: true } } } } } },
   followUps: { select: { status: true, createdAt: true, dueAt: true } },
 } satisfies Prisma.LeadInclude;
+
+/** Rough lead value from the budget the customer gave, used until a quotation exists. */
+const BUDGET_VALUE: Record<string, number> = { below_5L: 300000, '5_10L': 750000, '10_15L': 1250000, '15_20L': 1750000, above_20L: 2500000 };
 
 const fullInclude = {
   consultations: { orderBy: { createdAt: 'desc' } },
@@ -114,8 +117,14 @@ const fullInclude = {
 function leadRow(l: ListLead) {
   const { consultations: _c, siteVisits: _v, designs, followUps, ...rest } = l;
   const nextDue = followUps.filter((f) => f.status !== 'Completed').sort((a, b) => +a.dueAt - +b.dueAt)[0];
+  // Lead value: the newest quotation's total, or the budget the customer gave.
+  const latestQuote = designs.flatMap((d) => d.codes.flatMap((c) => c.quotations)).filter((q) => q.status !== 'Rejected').sort((a, b) => +b.createdAt - +a.createdAt)[0];
+  const quoteValue = latestQuote ? num(latestQuote.grandTotal) : null;
+  const budgetValue = rest.budgetRange ? BUDGET_VALUE[rest.budgetRange] ?? null : null;
   return {
     ...rest,
+    value: quoteValue ?? budgetValue ?? null,
+    valueFrom: quoteValue != null ? 'quote' : budgetValue != null ? 'budget' : null,
     pill: stagePill(l),
     statuses: stageStatuses(l),
     codes: designs.flatMap((d) => d.codes.map((c) => c.code)),
@@ -899,10 +908,10 @@ export async function createQuotation(req: Request, res: Response) {
     const h = Number(d.height) || 0;
     return {
       room: r.name,
-      description: [c.type, c.layout].filter(Boolean).join(', ') || r.name,
+      description: [c.type, c.layout, c.doors ? `${c.doors} doors` : '', r.roomType === 'wardrobe' && c.shelves != null ? `${c.shelves} shelves, ${c.rods ?? 0} rods, ${c.drawers ?? 0} drawers` : '', c.corner && c.corner !== 'None' ? `${c.corner} corner` : ''].filter(Boolean).join(', ') || r.name,
       size: [d.width, d.height, d.depth].filter((x) => x !== undefined && x !== null).join(' × ') + (d.unit ? ` ${d.unit}` : ''),
       material: String(c.material ?? ''),
-      hardware: Array.isArray(c.accessories) ? (c.accessories as string[]).join(', ') : String(c.hardware ?? ''),
+      hardware: [...(Array.isArray(c.accessories) ? (c.accessories as string[]) : c.hardware ? [String(c.hardware)] : []), ...(c.profile ? [`${c.profile} profile`] : []), ...(c.handle ? [String(c.handle)] : [])].join(', '),
       finish: String(c.finish ?? ''),
       scope: String(c.scope ?? ''),
       quantity: d.unit === 'ft' && w && h ? money(w * h) : 1,
