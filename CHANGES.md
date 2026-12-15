@@ -1,4 +1,26 @@
-# What's new: overhead cabinets, loft and extra boxes in site measurements (1.14.1, 15 Dec 2026)
+# What's new: doors open only in presentation, standard wardrobe and loft (1.14.2, 15 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm run build`. There is no database step.
+3. Open the app (or restart the server if you run it on its own).
+
+## What changed
+
+1. **Kitchen Designer and Wardrobe Designer**: doors and drawers no longer open while you design or
+   make a quote. The open buttons and click to open work only in **Customer presentation**, and
+   everything closes again on **Back to editing**.
+2. **Standard sizes**: the ceiling stays fixed at 9' 6". New wardrobes start at **7 ft** with a
+   **2 ft loft** (9 ft in all), in the 3D designer, the floor plan and Design Studio. The kitchen
+   loft is 2 ft. These change only when you change them, and saved designs keep their own sizes.
+   The wardrobe height box now means the height without the loft.
+3. **Design Studio, Wardrobe Design and Kitchen Design**: the drawing is now to scale inside the
+   room, with the ceiling line, a separate loft, plinth, wood grain and shine on shutters. The
+   kitchen shows the loft, overhead row, tiles, counter, sink, hob and chimney at real heights.
+   The quotation description includes the loft size.
+
+# Earlier: overhead cabinets, loft and extra boxes in site measurements (1.14.1, 15 Dec 2026)
 
 ## How to update
 

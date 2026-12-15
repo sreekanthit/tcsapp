@@ -58,7 +58,7 @@ export const configSchema = z.object({
   modelId: z.string().max(64),
   name: z.string().max(120),
   width: z.number().int().min(600).max(4800),
-  height: z.number().int().min(900).max(2700),
+  height: z.number().int().min(900).max(2896),
   depth: z.number().int().min(350).max(750),
   loftHeight: z.number().int().min(0).max(900),
   sections: z.array(sectionSchema).min(1).max(8),

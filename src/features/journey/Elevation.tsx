@@ -26,20 +26,52 @@ interface Props {
   svgRef?: React.Ref<SVGSVGElement>;
 }
 
+/** The room's slab ceiling in feet (9' 6"); it is fixed. */
+export const CEILING_FT = 9.5;
+/** Standard wardrobe: 7 ft body with a 2 ft loft on top. */
+export const STD_WARDROBE_FT = 7;
+export const STD_LOFT_FT = 2;
+/** Kitchen heights in inches, the same as the 3D kitchen designer. */
+const K = { plinth: 4, counterTop: 35, wallBottom: 55, wallH: 28, loftH: 24 };
+
+/** Wardrobes and kitchens are drawn to scale inside a room with the 9' 6" ceiling. */
+const inRoom = (roomType: string) => roomType === 'wardrobe' || roomType === 'kitchen';
+const hasLoft = (roomType: string, config: RoomConfig) => inRoom(roomType) && (config.accessories ?? []).includes('Loft');
+
 /** Where the unit sits in the 560 × 420 drawing, so callers can place markers on it. */
 export function elevationBox(roomType: string, config: RoomConfig, width?: number | null, height?: number | null) {
-  const W = Math.max(2, toFt(width, config.unitHint as string) || defaults[roomType]?.[0] || 8);
-  const H = Math.max(1.5, toFt(height, config.unitHint as string) || defaults[roomType]?.[1] || 7);
+  const unit = config.unitHint as string;
+  const W = Math.max(2, toFt(width, unit) || defaults[roomType]?.[0] || 8);
+  const floor = 372;
+  if (inRoom(roomType)) {
+    const loftFt = hasLoft(roomType, config) ? toFt(Number(config.loftHeight) || 0, unit) || STD_LOFT_FT : 0;
+    const bodyFt = roomType === 'wardrobe' ? Math.max(1.5, toFt(height, unit) || STD_WARDROBE_FT) : (K.wallBottom + K.wallH) / 12;
+    const H = bodyFt + loftFt;
+    const scale = Math.min(430 / W, 312 / Math.max(CEILING_FT, H));
+    const w = W * scale;
+    const h = H * scale;
+    const x0 = (560 - w) / 2;
+    const y0 = floor - h;
+    const loft = loftFt * scale;
+    const open = roomType === 'wardrobe' && config.type !== 'Open' && config.type !== 'Walk-in';
+    const cutW = open ? Math.max(48, w * 0.28) : 0;
+    return { W, H, w, h, x0, y0, floor, loft, cutW, scale, bodyFt, loftFt, ceilY: floor - CEILING_FT * scale };
+  }
+  const H = Math.max(1.5, toFt(height, unit) || defaults[roomType]?.[1] || 7);
   const scale = Math.min(440 / W, 300 / H);
   const w = W * scale;
   const h = H * scale;
   const x0 = (560 - w) / 2;
-  const floor = 372;
   const y0 = floor - h;
-  const loft = roomType === 'wardrobe' && (config.accessories ?? []).includes('Loft') ? Math.min(h * 0.22, 70) : 0;
-  const open = roomType === 'wardrobe' && config.type !== 'Open' && config.type !== 'Walk-in';
-  const cutW = open ? Math.max(48, w * 0.28) : 0;
-  return { W, H, w, h, x0, y0, floor, loft, cutW };
+  return { W, H, w, h, x0, y0, floor, loft: 0, cutW: 0, scale, bodyFt: H, loftFt: 0, ceilY: 0 };
+}
+
+/** 9.5 → 9' 6" */
+export function feetInches(ft: number) {
+  const total = Math.round(ft * 12);
+  const f = Math.floor(total / 12);
+  const i = total % 12;
+  return i ? `${f}' ${i}"` : `${f}'`;
 }
 
 /** Sizes in mm or inches are drawn in feet, so the drawing keeps its proportions. */
@@ -53,9 +85,12 @@ function toFt(v: number | null | undefined, unit?: string) {
 
 export function Elevation({ roomType, config, width, height, depth, unit = 'ft', studio, svgRef }: Props) {
   const box = elevationBox(roomType, { ...config, unitHint: unit }, width, height);
-  const { W, H, w, h, x0, y0, floor } = box;
-  const showW = Number(width) || (unit === 'mm' ? Math.round(W * 304.8) : unit === 'in' ? W * 12 : W);
-  const showH = Number(height) || (unit === 'mm' ? Math.round(H * 304.8) : unit === 'in' ? H * 12 : H);
+  const { W, w, h, x0, y0, floor } = box;
+  const room = inRoom(roomType);
+  const fromFt = (ft: number) => (unit === 'mm' ? Math.round(ft * 304.8) : unit === 'in' ? Math.round(ft * 12) : ft);
+  const showW = Number(width) || fromFt(W);
+  const showH = room ? (roomType === 'wardrobe' ? Number(height) || fromFt(box.bodyFt) : fromFt(box.bodyFt)) : Number(height) || fromFt(box.H);
+  const bodyTop = y0 + box.loft;
   const [face, edge] = FINISH[config.finish ?? 'Laminate'] ?? FINISH.Laminate;
   const acc = config.accessories ?? [];
   return (
@@ -82,11 +117,36 @@ export function Elevation({ roomType, config, width, height, depth, unit = 'ft',
           <stop offset="0" stopColor="#ffe3a8" stopOpacity="0.9" />
           <stop offset="1" stopColor="#ffe3a8" stopOpacity="0" />
         </radialGradient>
+        <pattern id="grain" width="14" height="60" patternUnits="userSpaceOnUse">
+          <path d="M3 0 C4 15 2 30 3.5 60 M9 0 C10 20 8 38 9.5 60" fill="none" stroke="#6b5232" strokeOpacity="0.07" strokeWidth="1" />
+        </pattern>
+        <linearGradient id="sheen" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.16" />
+          <stop offset="0.35" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.06" />
+        </linearGradient>
+        <linearGradient id="roomwall" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#f7f3ec" />
+          <stop offset="1" stopColor="#efe8dd" />
+        </linearGradient>
+        <pattern id="tiles" width="22" height="14" patternUnits="userSpaceOnUse">
+          <rect width="22" height="14" fill="#f3efe8" />
+          <path d="M0 13.5 H22 M21.5 0 V14" stroke="#d9d1c4" strokeWidth="1" />
+        </pattern>
         <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
           <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#5a4630" floodOpacity="0.22" />
         </filter>
       </defs>
-      {studio ? (
+      {room ? (
+        <>
+          <rect x="30" y={box.ceilY} width="500" height={floor - box.ceilY} fill="url(#roomwall)" stroke="#e4dccf" />
+          <rect x="30" y={box.ceilY} width="500" height="6" fill="#e9e2d6" />
+          <line x1="22" y1={box.ceilY} x2="538" y2={box.ceilY} stroke="#9b8f80" strokeWidth="1.2" strokeDasharray="6 4" />
+          <rect x="30" y={floor - 6} width="500" height="6" fill="#d8cdbc" />
+          <rect x="18" y={floor} width="524" height="16" fill="#cbb89c" opacity="0.55" />
+          <line x1="18" y1={floor} x2="542" y2={floor} stroke="#8c7a63" strokeWidth="1.2" />
+        </>
+      ) : studio ? (
         <>
           <ellipse cx="280" cy={floor + 4} rx={Math.min(270, w / 2 + 70)} ry="26" fill="none" stroke="#b9b2a8" strokeDasharray="5 5" />
           <ellipse cx="280" cy={floor + 2} rx={w / 2 + 6} ry="10" fill="#5a4630" opacity="0.18" />
@@ -99,7 +159,7 @@ export function Elevation({ roomType, config, width, height, depth, unit = 'ft',
           {[140, 280, 420].map((x) => <circle key={x} cx={x} cy="8" r="3" fill="#fff8e6" />)}
         </>
       )}
-      <g filter="url(#shadow)">{draw(roomType, { x0, y0, w, h, W, H, config, acc, cutW: box.cutW, loft: box.loft })}</g>
+      <g filter="url(#shadow)">{draw(roomType, { x0, y0, w, h, W, H: box.H, config, acc, cutW: box.cutW, loft: box.loft, scale: box.scale })}</g>
       {/* size marks */}
       <g fontFamily="Inter, Segoe UI, sans-serif" fontSize="12" fill="#5c5348">
         <line x1={x0} y1={floor + 18} x2={x0 + w} y2={floor + 18} stroke="#5c5348" markerStart="url(#a)" />
@@ -107,14 +167,42 @@ export function Elevation({ roomType, config, width, height, depth, unit = 'ft',
         <line x1={x0 + w} y1={floor + 12} x2={x0 + w} y2={floor + 24} stroke="#5c5348" />
         <rect x={x0 + w / 2 - 34} y={floor + 10} width="68" height="16" rx="4" fill="#fffaf0" />
         <text x={x0 + w / 2} y={floor + 22} textAnchor="middle" fontWeight="600">W {fmt(showW)} {unit}</text>
-        <line x1={x0 - 18} y1={y0} x2={x0 - 18} y2={floor} stroke="#5c5348" />
-        <line x1={x0 - 24} y1={y0} x2={x0 - 12} y2={y0} stroke="#5c5348" />
-        <line x1={x0 - 24} y1={floor} x2={x0 - 12} y2={floor} stroke="#5c5348" />
-        <g transform={`translate(${x0 - 22} ${(y0 + floor) / 2}) rotate(-90)`}>
-          <rect x="-34" y="-12" width="68" height="16" rx="4" fill="#fffaf0" />
-          <text textAnchor="middle" fontWeight="600">H {fmt(showH)} {unit}</text>
-        </g>
-        {depth ? <text x={x0 + w} y={y0 - 8} textAnchor="end" fill="#7b746a">Depth {fmt(Number(depth))} {unit}</text> : null}
+        {(() => {
+          const top = room && roomType === 'wardrobe' ? bodyTop : y0;
+          const label = roomType === 'kitchen' ? `Overhead top ${feetInches(box.bodyFt)}` : `H ${fmt(showH)} ${unit}`;
+          const lw = Math.max(68, label.length * 6.6);
+          return (
+            <>
+              <line x1={x0 - 18} y1={top} x2={x0 - 18} y2={floor} stroke="#5c5348" />
+              <line x1={x0 - 24} y1={top} x2={x0 - 12} y2={top} stroke="#5c5348" />
+              <line x1={x0 - 24} y1={floor} x2={x0 - 12} y2={floor} stroke="#5c5348" />
+              <g transform={`translate(${x0 - 22} ${(top + floor) / 2}) rotate(-90)`}>
+                <rect x={-lw / 2} y="-12" width={lw} height="16" rx="4" fill="#fffaf0" />
+                <text textAnchor="middle" fontWeight="600">{label}</text>
+              </g>
+            </>
+          );
+        })()}
+        {room && box.loft > 0 && (
+          <>
+            <line x1={x0 - 18} y1={y0} x2={x0 - 18} y2={bodyTop} stroke="#b8893f" />
+            <line x1={x0 - 24} y1={y0} x2={x0 - 12} y2={y0} stroke="#b8893f" />
+            <rect x={x0 - 98} y={(y0 + bodyTop) / 2 - 9} width="72" height="16" rx="4" fill="#fbf1de" />
+            <text x={x0 - 62} y={(y0 + bodyTop) / 2 + 3} textAnchor="middle" fontWeight="600" fill="#8a6328">Loft {feetInches(box.loftFt)}</text>
+          </>
+        )}
+        {room && (
+          <>
+            <line x1={x0 + w + 22} y1={box.ceilY} x2={x0 + w + 22} y2={floor} stroke="#9b8f80" strokeDasharray="3 3" />
+            <line x1={x0 + w + 16} y1={box.ceilY} x2={x0 + w + 28} y2={box.ceilY} stroke="#9b8f80" />
+            <g transform={`translate(${x0 + w + 26} ${(box.ceilY + floor) / 2}) rotate(90)`}>
+              <rect x="-52" y="-12" width="104" height="16" rx="4" fill="#fffaf0" />
+              <text textAnchor="middle" fontWeight="600" fill="#6e655a">Ceiling {feetInches(CEILING_FT)} fixed</text>
+            </g>
+            {box.H > CEILING_FT && <text x="280" y={box.ceilY - 6} textAnchor="middle" fill="#b3261e" fontWeight="600">Taller than the 9' 6" ceiling</text>}
+          </>
+        )}
+        {depth ? <text x={x0 + w} y={(room ? box.ceilY + 18 : y0 - 8)} textAnchor="end" fill="#7b746a">Depth {fmt(Number(depth))} {unit}</text> : null}
       </g>
     </svg>
   );
@@ -134,6 +222,7 @@ interface Ctx {
   acc: string[];
   cutW: number;
   loft: number;
+  scale: number;
 }
 
 function draw(type: string, c: Ctx) {
@@ -230,12 +319,27 @@ function wardrobe(c: Ctx) {
   const type = config.type ?? 'Hinged';
   const profileColor = PROFILE[config.profile as string] ?? '#a9adb1';
   const handleProfile = acc.includes('Profile Handles') || (config.handle ?? '').toLowerCase().includes('profile');
-  const bodyY = y0 + loft;
-  const bodyH = h - loft;
-  const parts: JSX.Element[] = [<rect key="frame" x={x0} y={y0} width={w} height={h} fill="#8f7a5f" rx="3" />];
+  const gap = loft ? 3 : 0;
+  const plinth = Math.max(5, (4 / 12) * c.scale);
+  const bodyY = y0 + loft + gap;
+  const bodyH = h - loft - gap - plinth;
+  const parts: JSX.Element[] = [
+    <rect key="frame" x={x0} y={bodyY} width={w} height={bodyH} fill="#8f7a5f" rx="2" />,
+    <rect key="plinth" x={x0 + 4} y={bodyY + bodyH} width={w - 8} height={plinth} fill="#4f463c" />,
+  ];
   if (loft) {
     const n = Math.max(2, Math.round(W / 2));
-    for (let i = 0; i < n; i++) parts.push(<rect key={`l${i}`} x={x0 + 3 + (i * (w - 6)) / n} y={y0 + 3} width={(w - 6) / n - 3} height={loft - 5} fill="url(#face)" stroke="#a89377" strokeWidth="0.6" />);
+    parts.push(<rect key="lframe" x={x0} y={y0} width={w} height={loft} fill="#8f7a5f" rx="2" />);
+    for (let i = 0; i < n; i++) {
+      const lx = x0 + 3 + (i * (w - 6)) / n;
+      const lw = (w - 6) / n - 3;
+      parts.push(<rect key={`l${i}`} x={lx} y={y0 + 3} width={lw} height={loft - 6} fill="url(#face)" stroke="#a89377" strokeWidth="0.6" />);
+      parts.push(<rect key={`lg${i}`} x={lx} y={y0 + 3} width={lw} height={loft - 6} fill="url(#grain)" />);
+      parts.push(<rect key={`ls${i}`} x={lx} y={y0 + 3} width={lw} height={loft - 6} fill="url(#sheen)" />);
+      parts.push(<circle key={`lk${i}`} cx={i % 2 === 0 ? lx + lw - 7 : lx + 7} cy={y0 + loft - 10} r="2.6" fill="#3b342c" />);
+    }
+    // Shadow line between the loft and the wardrobe below.
+    parts.push(<rect key="lgap" x={x0} y={y0 + loft} width={w} height={gap} fill="#3d342b" opacity="0.55" />);
   }
   if (type === 'Open' || type === 'Walk-in') {
     const bays = Math.max(2, Math.round(W / 2.5));
@@ -264,6 +368,8 @@ function wardrobe(c: Ctx) {
     for (let i = 0; i < n; i++) {
       const px = dx + i * pw;
       parts.push(<rect key={`p${i}`} x={px} y={bodyY + 6} width={pw + (i < n - 1 ? 3 : 0)} height={bodyH - 12} fill={fillFor(i)} stroke={profileColor} strokeWidth="3.2" />);
+      if (!glassy) parts.push(<rect key={`pg${i}`} x={px} y={bodyY + 6} width={pw} height={bodyH - 12} fill="url(#grain)" />);
+      parts.push(<rect key={`pn${i}`} x={px} y={bodyY + 6} width={pw} height={bodyH - 12} fill="url(#sheen)" />);
       parts.push(...splits(px, bodyY + 6, pw, bodyH - 12, `sp${i}`, profileColor));
     }
     return parts;
@@ -273,6 +379,8 @@ function wardrobe(c: Ctx) {
   for (let i = 0; i < n; i++) {
     const sx = dx + i * sw;
     parts.push(<rect key={`s${i}`} x={sx + 1} y={bodyY + 3} width={sw - 2.5} height={bodyH - 6} fill={glassy ? fillFor(i) : 'url(#face)'} stroke="#a89377" strokeWidth="0.7" />);
+    if (!glassy) parts.push(<rect key={`sg${i}`} x={sx + 1} y={bodyY + 3} width={sw - 2.5} height={bodyH - 6} fill="url(#grain)" />);
+    parts.push(<rect key={`sn${i}`} x={sx + 1} y={bodyY + 3} width={sw - 2.5} height={bodyH - 6} fill="url(#sheen)" />);
     parts.push(...splits(sx + 1, bodyY + 3, sw - 2.5, bodyH - 6, `hs${i}`, '#a89377'));
     const hx = i % 2 === 0 ? sx + sw - 9 : sx + 6.5;
     parts.push(handle(hx, bodyY + bodyH * (handleProfile ? 0.32 : 0.45), handleProfile ? bodyH * 0.36 : 10, handleProfile, `h${i}`));
@@ -282,43 +390,85 @@ function wardrobe(c: Ctx) {
 
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, Number.isFinite(n) ? n : a));
 
-function kitchen({ x0, y0, w, h, W, config, acc }: Ctx) {
+function kitchen({ x0, y0, w, h, W, config, acc, loft, scale }: Ctx) {
   const parts: JSX.Element[] = [];
-  const baseH = h * 0.4;
-  const wallH = h * 0.28;
-  const baseY = y0 + h - baseH;
+  const floor = y0 + h;
+  const at = (inch: number) => floor - (inch / 12) * scale;
+  const px = (inch: number) => (inch / 12) * scale;
   const n = Math.max(3, Math.round(W / 2));
   const uw = w / n;
-  // wall units
+  const profileHandles = acc.includes('Profile Lighting') || (config.handle ?? '').toLowerCase().includes('profile');
+  const tall = acc.includes('Tall Unit');
+  const chimneyAt = acc.includes('Chimney Provision') ? Math.floor(n / 2) : -1;
+  const shutter = (key: string, x: number, y: number, sw: number, sh: number) => [
+    <rect key={key} x={x} y={y} width={sw} height={sh} fill="url(#face)" stroke="#a89377" strokeWidth="0.7" />,
+    <rect key={`${key}g`} x={x} y={y} width={sw} height={sh} fill="url(#grain)" />,
+    <rect key={`${key}s`} x={x} y={y} width={sw} height={sh} fill="url(#sheen)" />,
+  ];
+  // Back wall tiles between the counter and the overhead units.
+  parts.push(<rect key="tiles" x={x0} y={at(K.wallBottom)} width={w} height={at(K.counterTop) - at(K.wallBottom)} fill="url(#tiles)" />);
+  // Loft row on top.
+  if (loft) {
+    for (let i = 0; i < n; i++) {
+      if (tall && i === n - 1) continue;
+      const lx = x0 + i * uw + 1.5;
+      parts.push(...shutter(`lf${i}`, lx, y0 + 1, uw - 3, loft - 3));
+      parts.push(<circle key={`lfk${i}`} cx={lx + uw / 2 - 1.5} cy={y0 + loft - 9} r="2.4" fill="#3b342c" />);
+    }
+  }
+  // Overhead units.
+  const wTop = at(K.wallBottom + K.wallH);
+  const wH = px(K.wallH);
   for (let i = 0; i < n; i++) {
-    if (acc.includes('Chimney Provision') && i === Math.floor(n / 2)) {
-      parts.push(<polygon key={`ch${i}`} points={`${x0 + i * uw + uw * 0.2},${y0 + wallH} ${x0 + i * uw + uw * 0.8},${y0 + wallH} ${x0 + i * uw + uw * 0.62},${y0 + 8} ${x0 + i * uw + uw * 0.38},${y0 + 8}`} fill="#9aa1a6" />);
+    if (tall && i === n - 1) continue;
+    const ux = x0 + i * uw + 1.5;
+    if (i === chimneyAt) {
+      parts.push(<rect key="duct" x={ux + uw * 0.36} y={loft ? y0 + loft : wTop} width={uw * 0.28} height={at(62) - (loft ? y0 + loft : wTop)} fill="#a7adb2" />);
+      parts.push(<polygon key="hood" points={`${ux + uw * 0.1},${at(56)} ${ux + uw * 0.9 - 3},${at(56)} ${ux + uw * 0.66},${at(62)} ${ux + uw * 0.34},${at(62)}`} fill="#8e959b" />);
+      parts.push(<rect key="hoodb" x={ux + uw * 0.1} y={at(56)} width={uw * 0.8 - 3} height="3" fill="#2e3033" />);
       continue;
     }
-    parts.push(<rect key={`w${i}`} x={x0 + i * uw + 1.5} y={y0} width={uw - 3} height={wallH} fill="url(#face)" stroke="#a89377" strokeWidth="0.7" />);
-    parts.push(<rect key={`wh${i}`} x={x0 + i * uw + uw / 2 - 12} y={y0 + wallH - 7} width="24" height="2.5" rx="1" fill="#3b342c" />);
+    parts.push(...shutter(`w${i}`, ux, wTop, uw - 3, wH - 2));
+    parts.push(<rect key={`wh${i}`} x={ux + uw / 2 - 12} y={wTop + wH - 8} width="24" height="2.5" rx="1" fill="#3b342c" />);
   }
-  if (acc.includes('Profile Lighting')) parts.push(<rect key="light" x={x0} y={y0 + wallH} width={w} height={h * 0.3} fill="url(#glow)" />);
-  // backsplash and counter
-  parts.push(<rect key="bs" x={x0} y={y0 + wallH} width={w} height={baseY - y0 - wallH} fill="#efe8dc" opacity="0.6" />);
-  parts.push(<rect key="ct" x={x0 - 4} y={baseY - 6} width={w + 8} height="8" fill="#3f3a35" />);
-  // sink + hob
-  parts.push(<rect key="sink" x={x0 + uw * 0.3} y={baseY - 8} width={uw * 1.1} height="3" fill="#b8bec2" />);
-  parts.push(<rect key="hob" x={x0 + w - uw * 1.7} y={baseY - 9} width={uw * 1.2} height="3" fill="#1f1f1f" />);
+  if (acc.includes('Profile Lighting')) parts.push(<rect key="light" x={x0} y={at(K.wallBottom)} width={w} height={px(16)} fill="url(#glow)" />);
+  // Base units, counter and plinth.
+  const bTop = at(K.counterTop - 1);
+  const bBottom = at(K.plinth);
   for (let i = 0; i < n; i++) {
+    if (tall && i === n - 1) continue;
     const ux = x0 + i * uw + 1.5;
     const drawers = acc.includes('Tandem Drawers') && i % 2 === 1;
     if (drawers) {
+      const dh = (bBottom - bTop - 2) / 3;
       for (let d = 0; d < 3; d++) {
-        parts.push(<rect key={`d${i}${d}`} x={ux} y={baseY + 3 + (d * (baseH - 12)) / 3} width={uw - 3} height={(baseH - 12) / 3 - 3} fill="url(#face)" stroke="#a89377" strokeWidth="0.7" />);
-        parts.push(<rect key={`dh${i}${d}`} x={ux + uw / 2 - 12} y={baseY + 8 + (d * (baseH - 12)) / 3} width="24" height="2.5" fill="#3b342c" />);
+        parts.push(...shutter(`d${i}${d}`, ux, bTop + 2 + d * dh, uw - 3, dh - 2.5));
+        parts.push(profileHandles ? <rect key={`dh${i}${d}`} x={ux} y={bTop + 2 + d * dh} width={uw - 3} height="2" fill="#a9adb1" /> : <rect key={`dh${i}${d}`} x={ux + uw / 2 - 12} y={bTop + 6 + d * dh} width="24" height="2.5" fill="#3b342c" />);
       }
     } else {
-      parts.push(<rect key={`b${i}`} x={ux} y={baseY + 3} width={uw - 3} height={baseH - 12} fill="url(#face)" stroke="#a89377" strokeWidth="0.7" />);
-      parts.push(<rect key={`bh${i}`} x={ux + uw / 2 - 12} y={baseY + 9} width="24" height="2.5" fill="#3b342c" />);
+      parts.push(...shutter(`b${i}`, ux, bTop + 2, uw - 3, bBottom - bTop - 3));
+      parts.push(<rect key={`bh${i}`} x={ux + uw / 2 - 12} y={bTop + 7} width="24" height="2.5" fill="#3b342c" />);
     }
   }
-  parts.push(<rect key="plinth" x={x0} y={y0 + h - 9} width={w} height="9" fill="#5b5146" />);
+  const counterW = tall ? w - uw : w;
+  parts.push(<rect key="ct" x={x0 - 3} y={at(K.counterTop) - 1} width={counterW + (tall ? 3 : 6)} height={Math.max(5, px(1.5))} fill="#3f3a35" />);
+  parts.push(<rect key="cte" x={x0 - 3} y={at(K.counterTop) - 1} width={counterW + (tall ? 3 : 6)} height="1.5" fill="#6d6660" />);
+  parts.push(<rect key="plinth" x={x0 + 2} y={bBottom} width={counterW - 4} height={floor - bBottom} fill="#4f463c" />);
+  // Sink with tap, and hob.
+  const sx = x0 + uw * 0.35;
+  parts.push(<rect key="sink" x={sx} y={at(K.counterTop) - 3} width={uw * 1.1} height="3" fill="#b8bec2" />);
+  parts.push(<path key="tap" d={`M${sx + uw * 0.55} ${at(K.counterTop) - 3} v-14 q0 -5 6 -5 h4`} fill="none" stroke="#9aa0a5" strokeWidth="2.4" strokeLinecap="round" />);
+  const hx = x0 + counterW - uw * 1.6;
+  parts.push(<rect key="hob" x={hx} y={at(K.counterTop) - 4} width={uw * 1.2} height="3" fill="#1f1f1f" />);
+  for (let k = 0; k < 3; k++) parts.push(<rect key={`bn${k}`} x={hx + uw * (0.18 + k * 0.35)} y={at(K.counterTop) - 6} width={uw * 0.14} height="2" rx="1" fill="#3a3a3a" />);
+  // Tall unit on the right, floor to overhead top (and loft above).
+  if (tall) {
+    const tx = x0 + w - uw + 1.5;
+    parts.push(...shutter('tall', tx, wTop, uw - 3, bBottom - wTop - 1));
+    parts.push(<rect key="tallh" x={tx + 5} y={at(40)} width="2.6" height={px(24)} rx="1.3" fill="#3b342c" />);
+    parts.push(<rect key="tallp" x={tx + 1} y={bBottom} width={uw - 5} height={floor - bBottom} fill="#4f463c" />);
+    if (loft) parts.push(...shutter('tallloft', tx, y0 + 1, uw - 3, loft - 3));
+  }
   parts.push(<text key="lbl" x={x0 + 6} y={y0 - 8} fontSize="12" fill="#7b746a" fontFamily="Inter, sans-serif">{config.type ?? 'L-shape'} kitchen, front wall</text>);
   return parts;
 }

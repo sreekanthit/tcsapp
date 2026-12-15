@@ -33,6 +33,7 @@ import CubeIcon from '@mui/icons-material/ViewInArOutlined';
 import ImageIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import LockIcon from '@mui/icons-material/LockOutlined';
 import { boxSize } from './RoomBoxes';
+import { STD_LOFT_FT } from '../Elevation';
 import type { RoomConfig, RoomMeasurement } from '../types';
 import { Elevation, elevationBox } from '../Elevation';
 import { gold, goldPale } from '../ui';
@@ -113,12 +114,21 @@ export function DesignConfigurator(p: Props) {
   const [linesOn, setLinesOn] = useState(true);
 
   const setCfg = (patch: Partial<RoomConfig>) => p.onChange({ ...draft, configuration: { ...cfg, ...patch } });
-  const toggleAcc = (a: string, on: boolean) => setCfg({ accessories: on ? [...acc.filter((x) => x !== a), a] : acc.filter((x) => x !== a) });
+  const stdLoft = unit === 'mm' ? 610 : unit === 'in' ? 24 : STD_LOFT_FT;
+  const toggleAcc = (a: string, on: boolean) =>
+    setCfg({
+      accessories: on ? [...acc.filter((x) => x !== a), a] : acc.filter((x) => x !== a),
+      // A loft switched on starts at the standard 2 ft.
+      ...(a === 'Loft' && on && !Number(cfg.loftHeight) ? { loftHeight: stdLoft } : {}),
+    });
+  const hasLoftNow = acc.includes('Loft') && (isWardrobe || draft.roomType === 'kitchen');
+  const loftValue = Number(cfg.loftHeight) || stdLoft;
   const setDim = (k: 'width' | 'height' | 'depth', v: string) => p.onChange({ ...draft, dimensions: { ...draft.dimensions, [k]: v === '' ? null : Number(v), measurementId: null } });
   const setUnit = (u: string) => {
     const f = (UNITS[unit] ?? 1) / (UNITS[u] ?? 1);
     const conv = (v?: number | null) => (v == null ? v : Math.round(v * f * (u === 'mm' ? 1 : 10)) / (u === 'mm' ? 1 : 10));
-    p.onChange({ ...draft, dimensions: { ...draft.dimensions, unit: u, width: conv(draft.dimensions.width), height: conv(draft.dimensions.height), depth: conv(draft.dimensions.depth) } });
+    const loftHeight = cfg.loftHeight != null ? conv(Number(cfg.loftHeight)) : undefined;
+    p.onChange({ ...draft, configuration: loftHeight != null ? { ...cfg, loftHeight } : cfg, dimensions: { ...draft.dimensions, unit: u, width: conv(draft.dimensions.width), height: conv(draft.dimensions.height), depth: conv(draft.dimensions.depth) } });
   };
 
   // Place the markers on the drawing and join them to the cards.
@@ -142,7 +152,8 @@ export function DesignConfigurator(p: Props) {
     const inside = pt(box.x0 + (box.cutW ? box.cutW / 2 : box.w * 0.25), bodyY + bodyH * 0.42);
     const doors = pt(box.x0 + box.cutW + (box.w - box.cutW) * 0.62, bodyY + bodyH * 0.55);
     const corner = pt(box.x0 + box.w - 4, box.y0 + 4);
-    const base = pt(box.x0 + box.w / 2, box.floor);
+    // Sit on the plinth, clear of the width label below it.
+    const base = pt(box.x0 + box.w * 0.82, box.floor - 4);
     setSpots([inside, doors, base]);
     const edge = (el: HTMLDivElement | null, side: 'left' | 'right', yf = 0.5): [number, number] | null => {
       if (!el) return null;
@@ -170,7 +181,7 @@ export function DesignConfigurator(p: Props) {
     const text = [
       draft.name,
       [cfg.type, isWardrobe && cfg.doors ? `${cfg.doors} doors` : '', cfg.finish, cfg.material].filter(Boolean).join(' · '),
-      `Size: ${[d.width, d.height, d.depth].filter((x) => x != null).join(' × ')} ${unit}`,
+      `Size: ${[d.width, d.height, d.depth].filter((x) => x != null).join(' × ')} ${unit}${hasLoftNow ? `, loft ${loftValue} ${unit}` : ''}`,
       isWardrobe ? `Inside: ${cfg.shelves ?? 5} shelves, ${cfg.rods ?? 2} hanging rods, ${cfg.drawers ?? 3} drawers` : '',
       acc.length ? `Extras: ${acc.join(', ')}` : '',
       p.code ? `Design code: ${p.code}` : '',
@@ -190,7 +201,8 @@ export function DesignConfigurator(p: Props) {
     const d = draft.dimensions;
     const rows: [string, string][] = [
       ['Type', String(cfg.type ?? '')],
-      ['Size', `${[d.width, d.height, d.depth].filter((x) => x != null).join(' × ')} ${unit}`],
+      ['Size', `${[d.width, d.height, d.depth].filter((x) => x != null).join(' × ')} ${unit}${hasLoftNow ? `, loft ${loftValue} ${unit}` : ''}`],
+      ['Ceiling', `9' 6" (fixed)`],
       ...(isWardrobe ? ([['Doors', `${cfg.doors ?? '—'} · ${LAYOUTS.find((x) => x.id === cfg.doorLayout)?.label ?? 'Full height panels'}`], ['Inside', `${cfg.shelves ?? 5} shelves, ${cfg.rods ?? 2} rods, ${cfg.drawers ?? 3} drawers`], ['Profile', String(cfg.profile ?? PROFILES[0])]] as [string, string][]) : []),
       ['Carcass', String(cfg.material ?? '')],
       ['Finish', String(cfg.finish ?? '')],
@@ -231,12 +243,21 @@ export function DesignConfigurator(p: Props) {
 
   const sizeCard = (
     <Card innerRef={sizeRef} title="Dimensions" icon={<SizeIcon />} width={wide ? 250 : undefined}>
-      {(['width', 'height', 'depth'] as const).map((k) => (
-        <Row key={k} label={`${k[0].toUpperCase()}${k.slice(1)}:`}>
+      {(['width', 'height', 'depth'] as const).filter((k) => !(k === 'height' && draft.roomType === 'kitchen')).map((k) => (
+        <Row key={k} label={k === 'height' && isWardrobe ? 'Height:' : `${k[0].toUpperCase()}${k.slice(1)}:`}>
           <TextField size="small" type="number" disabled={locked} value={draft.dimensions[k] ?? ''} onChange={(e) => setDim(k, e.target.value)} inputProps={{ min: 0, step: unit === 'mm' ? 10 : 0.1, style: { textAlign: 'center', padding: '6px 4px' } }} sx={{ width: 96 }} />
           <Typography sx={{ fontSize: 12.5, color: brand.muted, width: 26 }}>{unit}</Typography>
         </Row>
       ))}
+      {hasLoftNow && (
+        <Row label="Loft:">
+          <TextField size="small" type="number" disabled={locked} value={loftValue} onChange={(e) => setCfg({ loftHeight: e.target.value === '' ? null : Number(e.target.value) })} inputProps={{ min: 0, step: unit === 'mm' ? 10 : 0.1, style: { textAlign: 'center', padding: '6px 4px' } }} sx={{ width: 96 }} />
+          <Typography sx={{ fontSize: 12.5, color: brand.muted, width: 26 }}>{unit}</Typography>
+        </Row>
+      )}
+      <Typography sx={{ fontSize: 11.5, color: brand.muted, mt: 0.6 }}>
+        {isWardrobe ? 'Standard: wardrobe 7 ft, loft 2 ft. ' : draft.roomType === 'kitchen' ? 'Counter 2\' 11", overhead up to 6\' 11", loft 2 ft. ' : ''}Ceiling 9' 6" (fixed).
+      </Typography>
       <Stack direction="row" spacing={0.6} sx={{ mt: 0.8 }} alignItems="center">
         <Typography sx={{ fontSize: 11.5, color: brand.muted, flex: 1 }}>Units</Typography>
         {Object.keys(UNITS).map((u) => (

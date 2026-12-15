@@ -8,7 +8,7 @@
  */
 import type { FloorPlan, KitchenConfig, KitchenShape, PlanRoom, PlanRoomKind, PlanSide, UnitKind, WardrobeConfig, WardrobeSection } from '../../types';
 import { designForWalls, KIND_INFO, KITCHEN_LIMITS } from '../kitchen/models';
-import { configFromModel, getModel, LIMITS } from '../wardrobe/models';
+import { configFromModel, getModel, LIMITS, STD_BODY, STD_LOFT } from '../wardrobe/models';
 import { fitSectionsToWidth } from '../wardrobe/layout';
 import { uid } from '../../utils/id';
 
@@ -190,8 +190,8 @@ export function wardrobeForWall(plan: FloorPlan, room: PlanRoom, side: PlanSide,
     ...base,
     name,
     width,
-    height: 2100,
-    loftHeight: 450,
+    height: STD_BODY + STD_LOFT,
+    loftHeight: STD_LOFT,
     sections: fitSectionsToWidth(sections, width),
   };
 }

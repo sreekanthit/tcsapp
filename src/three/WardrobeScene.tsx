@@ -54,9 +54,11 @@ interface Props {
   /** Hide dimension lines / selection (presentation & quotation screenshots). */
   clean?: boolean;
   interactive?: boolean;
+  /** Doors and drawers open with a click. Only in the customer presentation. */
+  openable?: boolean;
 }
 
-export function WardrobeScene({ clean = false, interactive = true }: Props) {
+export function WardrobeScene({ clean = false, interactive = true, openable = false }: Props) {
   const dispatch = useAppDispatch();
   const d = useAppSelector((s) => s.designer);
   const materials = useAppSelector((s) => s.materials.items);
@@ -194,7 +196,7 @@ export function WardrobeScene({ clean = false, interactive = true }: Props) {
             selectedSectionId={clean ? null : d.selectedSectionId}
             onSelectSection={interactive && !clean ? (id) => dispatch(designerActions.selectSection(id)) : undefined}
             openParts={d.openParts}
-            onTogglePart={interactive ? (key) => dispatch(designerActions.togglePart(key)) : undefined}
+            onTogglePart={openable ? (key) => dispatch(designerActions.togglePart(key)) : undefined}
           />
           {!clean && d.showDimensions && <DimensionLines width={config.width} height={config.height} depth={config.depth} />}
           </group>

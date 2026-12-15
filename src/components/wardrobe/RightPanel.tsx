@@ -15,7 +15,7 @@ import { HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
 import { DimensionInput } from '../common/DimensionInput';
 import { MaterialSwatch } from '../materials/MaterialSwatch';
 import { PriceSummary } from '../pricing/PriceSummary';
-import { formatINR } from '../../utils/format';
+import { formatINR, ftIn } from '../../utils/format';
 import type { HandleType, ShutterStyle } from '../../types';
 
 const SHUTTER_STYLES: { id: ShutterStyle; label: string }[] = [
@@ -58,9 +58,9 @@ export function RightPanel() {
       <Section title="Dimensions" defaultExpanded>
         <Stack spacing={1.2}>
           <DimensionInput label="Width" value={config.width} min={LIMITS.width.min} max={LIMITS.width.max} onCommit={(v) => dispatch(designerActions.setDimension({ key: 'width', value: v }))} />
-          <DimensionInput label="Height" value={config.height} min={LIMITS.height.min} max={LIMITS.height.max} onCommit={(v) => dispatch(designerActions.setDimension({ key: 'height', value: v }))} />
+          <DimensionInput label="Wardrobe height (without loft)" value={config.height - config.loftHeight} min={1200} max={LIMITS.height.max - config.loftHeight} onCommit={(v) => dispatch(designerActions.setDimension({ key: 'bodyHeight', value: v }))} helper="Standard 7 ft" />
           <DimensionInput label="Depth" value={config.depth} min={LIMITS.depth.min} max={LIMITS.depth.max} onCommit={(v) => dispatch(designerActions.setDimension({ key: 'depth', value: v }))} />
-          <DimensionInput label="Loft height" value={config.loftHeight} min={LIMITS.loftHeight.min} max={LIMITS.loftHeight.max} onCommit={(v) => dispatch(designerActions.setDimension({ key: 'loftHeight', value: v }))} helper={config.loftHeight ? 'Included in the total height' : '0 = no loft'} />
+          <DimensionInput label="Loft height" value={config.loftHeight} min={LIMITS.loftHeight.min} max={LIMITS.loftHeight.max} onCommit={(v) => dispatch(designerActions.setDimension({ key: 'loftHeight', value: v }))} helper={`Standard 2 ft. Total ${ftIn(config.height)}, ceiling 9' 6"`} />
         </Stack>
       </Section>
 

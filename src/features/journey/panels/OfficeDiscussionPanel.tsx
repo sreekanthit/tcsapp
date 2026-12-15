@@ -3,6 +3,7 @@
  * pick a space, see it large, configure it from the site measurements and add it
  * to the design. No prices, totals or discounts anywhere on this screen.
  */
+import { STD_LOFT_FT, STD_WARDROBE_FT } from '../Elevation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
@@ -28,6 +29,9 @@ import { DesignConfigurator } from './DesignConfigurator';
 import { useNotify } from '../../../components/common/Notifier';
 import { brand } from '../../../theme';
 
+/** Feet in the given unit (ft, in or mm). */
+const inUnit = (ft: number, unit: string) => (unit === 'mm' ? Math.round(ft * 304.8) : unit === 'in' ? Math.round(ft * 12) : ft);
+
 const SPACES = [
   { id: 'wardrobe', label: 'Wardrobes', icon: <WardrobeIcon /> },
   { id: 'kitchen', label: 'Kitchen', icon: <KitchenIcon /> },
@@ -40,7 +44,7 @@ const SPACES = [
 
 const OPTIONS: Record<string, { title: string; types: string[]; accessories: string[] }> = {
   wardrobe: { title: 'Wardrobe Design', types: ['Hinged', 'Sliding', 'Open', 'Walk-in'], accessories: ['Tandem Boxes', 'Profile Handles', 'Soft Close Hinges', 'Loft', 'Internal Lighting', 'Trouser Pull-out', 'Shoe Rack', 'Wire Baskets', 'Jewellery Drawer'] },
-  kitchen: { title: 'Kitchen Design', types: ['L-shape', 'U-shape', 'Straight', 'Parallel', 'Island'], accessories: ['Tandem Drawers', 'Corner Carousel', 'Tall Unit', 'Bottle Pull-out', 'Cutlery Organiser', 'Profile Lighting', 'Chimney Provision', 'Dishwasher Provision'] },
+  kitchen: { title: 'Kitchen Design', types: ['L-shape', 'U-shape', 'Straight', 'Parallel', 'Island'], accessories: ['Loft', 'Tandem Drawers', 'Corner Carousel', 'Tall Unit', 'Bottle Pull-out', 'Cutlery Organiser', 'Profile Lighting', 'Chimney Provision', 'Dishwasher Provision'] },
   tv_unit: { title: 'TV Unit Design', types: ['Wall-mounted', 'Floor-standing', 'Full wall panel', 'With storage'], accessories: ['Back Panel', 'Profile Lighting', 'Glass Shelves', 'Drawers'] },
   pooja_unit: { title: 'Pooja Unit Design', types: ['Wall unit', 'Floor unit', 'Mandir room', 'Corner'], accessories: ['Jaali Doors', 'Bell Hooks', 'Drawer', 'Back-lit Panel'] },
   bedroom: { title: 'Bedroom Furniture', types: ['Bed with storage', 'Side tables', 'Study table', 'Dresser'], accessories: ['Hydraulic Storage', 'Headboard Panel', 'Profile Lighting', 'Drawers'] },
@@ -65,11 +69,23 @@ function draftFor(type: string, design: Design, measurements: RoomMeasurement[])
   const o = OPTIONS[type] ?? OPTIONS.other;
   const count = design.rooms.filter((r) => r.roomType === type).length;
   const where = m && m.roomType === type ? m.name : '';
+  const unit = m?.unit ?? 'ft';
   return {
     roomType: type,
     name: `${o.title.replace(' Design', '')}${where ? ` – ${where}` : count ? ` ${count + 1}` : ''}`,
-    configuration: { type: o.types[0], material: MATERIALS[0], finish: FINISHES[0], accessories: type === 'wardrobe' ? ['Profile Handles', 'Soft Close Hinges'] : [], ...(type === 'wardrobe' ? { shelves: 5, rods: 2, drawers: 3, profile: 'Aluminium (Silver)' } : {}) },
-    dimensions: m ? { width: m.width, height: m.height, depth: m.depth, unit: m.unit, measurementId: m.id ?? null } : { unit: 'ft' },
+    configuration: {
+      type: o.types[0],
+      material: MATERIALS[0],
+      finish: FINISHES[0],
+      accessories: type === 'wardrobe' ? ['Loft', 'Profile Handles', 'Soft Close Hinges'] : type === 'kitchen' ? ['Loft'] : [],
+      ...(type === 'wardrobe' ? { shelves: 5, rods: 2, drawers: 3, profile: 'Aluminium (Silver)' } : {}),
+      // Standard loft: 2 ft, in the same unit as the sizes.
+      ...(type === 'wardrobe' || type === 'kitchen' ? { loftHeight: inUnit(STD_LOFT_FT, unit) } : {}),
+    },
+    // A wardrobe starts at the standard 7 ft; width and depth come from the site.
+    dimensions: m
+      ? { width: m.width, height: type === 'wardrobe' ? inUnit(STD_WARDROBE_FT, unit) : m.height, depth: m.depth, unit: m.unit, measurementId: m.id ?? null }
+      : { unit: 'ft', ...(type === 'wardrobe' ? { height: STD_WARDROBE_FT, depth: 2 } : {}) },
     notes: '',
   };
 }

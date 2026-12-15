@@ -506,6 +506,12 @@ const slice = createSlice({
     setMode(s, a: PayloadAction<AppMode>) {
       s.mode = a.payload;
       if (a.payload === 'presentation') s.selectedId = null;
+      // Doors and drawers open only in the customer presentation: close them on the way out.
+      else {
+        s.doorsOpen = false;
+        s.drawersOpen = false;
+        s.openParts = [];
+      }
     },
     setProjectName(s, a: PayloadAction<string>) {
       s.projectName = a.payload.slice(0, 120);

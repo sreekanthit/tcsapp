@@ -272,7 +272,7 @@ const base = (kind: UnitKind = 'kitchen'): Omit<KitchenConfig, 'presetId' | 'nam
   ceiling: SLAB_CEILING,
   base: { height: 30, depth: 24, legs: 4, counter: 1 },
   wall: { height: 28, depth: 12, bottom: 55 },
-  loft: { height: 22, depth: 12 },
+  loft: { height: 24, depth: 12 },
   aisle: 48,
   baseMaterialId: 'pa-sage',
   wallMaterialId: 'pa-ivory',

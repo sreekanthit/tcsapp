@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.14.2',
+    date: '15 Dec 2026',
+    title: 'Doors open only in presentation, standard 7 ft wardrobe and 2 ft loft',
+    items: [
+      'In the Kitchen and Wardrobe designers, doors and drawers stay closed while you design. They open only in Customer presentation, and close again when you go back to editing.',
+      'New wardrobes start at 7 ft with a 2 ft loft under the fixed 9 ft 6 in ceiling. The sizes change only when you change them. Saved designs keep their sizes.',
+      'Design Studio draws the wardrobe and kitchen to scale in the room, with the loft, plinth, wood grain, tiles, sink, hob and the ceiling line, so they look closer to the real thing.',
+    ],
+  },
+  {
     version: '1.14.1',
     date: '15 Dec 2026',
     title: 'Overhead cabinets, loft and extra boxes',

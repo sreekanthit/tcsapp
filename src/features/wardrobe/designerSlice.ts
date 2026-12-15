@@ -153,8 +153,16 @@ const designerSlice = createSlice({
     },
 
     /* ---------------- Dimensions ---------------- */
-    setDimension(state, action: PayloadAction<{ key: 'width' | 'height' | 'depth' | 'loftHeight'; value: number }>) {
+    setDimension(state, action: PayloadAction<{ key: 'width' | 'height' | 'depth' | 'loftHeight' | 'bodyHeight'; value: number }>) {
       const { key, value } = action.payload;
+      if (key === 'bodyHeight') {
+        // The wardrobe without its loft; the loft stays as it is on top.
+        snapshot(state);
+        const loft = state.config.loftHeight;
+        const body = clamp(value, 1200, LIMITS.height.max - loft);
+        state.config.height = body + loft;
+        return;
+      }
       const lim = LIMITS[key];
       snapshot(state);
       if (key === 'width') {
@@ -165,10 +173,14 @@ const designerSlice = createSlice({
         state.config.width = w;
         state.config.sections = fitSectionsToWidth(state.config.sections, w);
       } else if (key === 'loftHeight') {
-        const v = clamp(value, lim.min, lim.max);
+        // The wardrobe below keeps its height; the loft grows or shrinks on top, up to the ceiling.
+        const body = state.config.height - state.config.loftHeight;
+        let v = clamp(value, lim.min, lim.max);
         // A loft below 250 mm is not useful; treat as "no loft".
-        state.config.loftHeight = v > 0 && v < 250 ? 250 : v;
-        if (state.config.height - state.config.loftHeight < 1200) state.config.loftHeight = Math.max(0, state.config.height - 1200);
+        if (v > 0 && v < 250) v = 250;
+        v = Math.min(v, LIMITS.height.max - body);
+        state.config.loftHeight = Math.max(0, v);
+        state.config.height = body + state.config.loftHeight;
       } else {
         state.config[key] = clamp(value, lim.min, lim.max);
         if (key === 'height' && state.config.height - state.config.loftHeight < 1200) {
@@ -368,7 +380,7 @@ const designerSlice = createSlice({
     setView(state, action: PayloadAction<CameraView>) {
       state.view = action.payload;
       state.viewNonce += 1;
-      if (action.payload === 'internal') state.doorsOpen = true;
+      if (action.payload === 'internal' && state.mode === 'presentation') state.doorsOpen = true;
     },
     setAutoRotate(state, action: PayloadAction<boolean>) {
       state.autoRotate = action.payload;
@@ -378,6 +390,16 @@ const designerSlice = createSlice({
     },
     setMode(state, action: PayloadAction<AppMode>) {
       state.mode = action.payload;
+      // Doors and drawers open only in the customer presentation: close them on the way out.
+      if (action.payload !== 'presentation') {
+        state.doorsOpen = false;
+        state.drawersOpen = false;
+        state.openParts = [];
+        if (state.view === 'internal') {
+          state.view = 'perspective';
+          state.viewNonce += 1;
+        }
+      }
     },
     setCustomGlb(state, action: PayloadAction<{ url: string; name: string } | null>) {
       state.customGlbUrl = action.payload?.url ?? null;

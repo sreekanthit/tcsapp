@@ -915,10 +915,13 @@ export async function createQuotation(req: Request, res: Response) {
     const c = r.configuration ?? {};
     const d = r.dimensions ?? {};
     const w = Number(d.width) || 0;
-    const h = Number(d.height) || 0;
+    const loftOn = (r.roomType === 'wardrobe' || r.roomType === 'kitchen') && Array.isArray(c.accessories) && (c.accessories as string[]).includes('Loft');
+    const loft = loftOn ? Number(c.loftHeight) || (d.unit === 'mm' ? 610 : d.unit === 'in' ? 24 : 2) : 0;
+    // A wardrobe's area includes its loft on top.
+    const h = (Number(d.height) || 0) + (r.roomType === 'wardrobe' ? loft : 0);
     return {
       room: r.name,
-      description: [c.type, c.layout, c.doors ? `${c.doors} doors` : '', r.roomType === 'wardrobe' && c.shelves != null ? `${c.shelves} shelves, ${c.rods ?? 0} rods, ${c.drawers ?? 0} drawers` : '', c.corner && c.corner !== 'None' ? `${c.corner} corner` : ''].filter(Boolean).join(', ') || r.name,
+      description: [c.type, c.layout, c.doors ? `${c.doors} doors` : '', r.roomType === 'wardrobe' && c.shelves != null ? `${c.shelves} shelves, ${c.rods ?? 0} rods, ${c.drawers ?? 0} drawers` : '', c.corner && c.corner !== 'None' ? `${c.corner} corner` : '', loft ? `loft ${loft} ${d.unit ?? 'ft'}` : ''].filter(Boolean).join(', ') || r.name,
       size: [d.width, d.height, d.depth].filter((x) => x !== undefined && x !== null).join(' × ') + (d.unit ? ` ${d.unit}` : ''),
       material: String(c.material ?? ''),
       hardware: [...(Array.isArray(c.accessories) ? (c.accessories as string[]) : c.hardware ? [String(c.hardware)] : []), ...(c.profile ? [`${c.profile} profile`] : []), ...(c.handle ? [String(c.handle)] : [])].join(', '),

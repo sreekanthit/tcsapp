@@ -23,9 +23,11 @@ interface Props {
   /** Hide labels and selection (presentation and quotation screenshots). */
   clean?: boolean;
   interactive?: boolean;
+  /** Doors and drawers open with a click. Only in the customer presentation. */
+  openable?: boolean;
 }
 
-export function KitchenScene({ clean = false, interactive = true }: Props) {
+export function KitchenScene({ clean = false, interactive = true, openable = false }: Props) {
   const dispatch = useAppDispatch();
   const k = useAppSelector((s) => s.kitchen);
   const catalogue = useAppSelector((s) => s.materials.items);
@@ -152,7 +154,7 @@ export function KitchenScene({ clean = false, interactive = true }: Props) {
           selectedId={clean ? null : k.selectedId}
           showLabels={!clean && k.showDimensions}
           onSelect={interactive && !clean ? (id) => dispatch(kitchenActions.selectBox(id)) : undefined}
-          onTogglePart={interactive ? (key) => dispatch(kitchenActions.togglePart(key)) : undefined}
+          onTogglePart={openable ? (key) => dispatch(kitchenActions.togglePart(key)) : undefined}
           onBoxPointerDown={interactive && !clean ? onBoxPointerDown : undefined}
           openParts={k.openParts}
           lightsOn={evening}

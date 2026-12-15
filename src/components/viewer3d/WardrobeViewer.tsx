@@ -174,7 +174,7 @@ export function WardrobeViewer({ presentation = false }: Props) {
             gl={{ antialias: true, preserveDrawingBuffer: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
             onPointerMissed={() => !presentation && dispatch(designerActions.selectSection(null))}
           >
-            <WardrobeScene clean={presentation} interactive={!presentation} />
+            <WardrobeScene clean={presentation} interactive={!presentation} openable={presentation} />
           </Canvas>
         </Suspense>
       </ViewerErrorBoundary>
@@ -182,7 +182,7 @@ export function WardrobeViewer({ presentation = false }: Props) {
       {/* ---------- Camera views (top centre) ---------- */}
       <Paper elevation={0} sx={{ position: 'absolute', ...(presentation ? { bottom: 24 } : { top: 14 }), left: '50%', transform: 'translateX(-50%)', zIndex: 20, borderRadius: 99, p: 0.5, border: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(6px)' }}>
         <ToggleButtonGroup size="small" exclusive value={d.view} onChange={(_, v: CameraView | null) => v && dispatch(designerActions.setView(v))} sx={{ '& .MuiToggleButton-root': { border: 0, borderRadius: '99px !important', px: 1.6, py: 0.4 } }}>
-          {VIEWS.map((v) => (
+          {VIEWS.filter((v) => presentation || v.id !== 'internal').map((v) => (
             <ToggleButton key={v.id} value={v.id} onClick={() => v.id === d.view && dispatch(designerActions.setView(v.id))}>
               {v.label}
             </ToggleButton>
@@ -196,8 +196,12 @@ export function WardrobeViewer({ presentation = false }: Props) {
           <Tool title="Zoom in" onClick={() => viewerApi.zoom(0.6)} icon={<ZoomInIcon />} />
           <Tool title="Zoom out" onClick={() => viewerApi.zoom(-0.6)} icon={<ZoomOutIcon />} />
           <Divider flexItem />
-          <Tool title={d.doorsOpen ? 'Close shutters' : 'Open shutters'} active={d.doorsOpen} onClick={() => dispatch(designerActions.setDoorsOpen(!d.doorsOpen))} icon={<DoorOpenIcon />} />
-          <Tool title={d.drawersOpen ? 'Close drawers' : 'Open drawers'} active={d.drawersOpen} onClick={() => dispatch(designerActions.setDrawersOpen(!d.drawersOpen))} icon={<DrawerIcon />} />
+          {presentation && (
+            <>
+              <Tool title={d.doorsOpen ? 'Close shutters' : 'Open shutters'} active={d.doorsOpen} onClick={() => dispatch(designerActions.setDoorsOpen(!d.doorsOpen))} icon={<DoorOpenIcon />} />
+              <Tool title={d.drawersOpen ? 'Close drawers' : 'Open drawers'} active={d.drawersOpen} onClick={() => dispatch(designerActions.setDrawersOpen(!d.drawersOpen))} icon={<DrawerIcon />} />
+            </>
+          )}
           <Tool title="360° turntable" active={d.autoRotate} onClick={() => dispatch(designerActions.setAutoRotate(!d.autoRotate))} icon={<RotateIcon />} />
           <Divider flexItem />
           <Tool title={sketch ? 'Back to the realistic view' : 'SketchUp style view (clean drawing with outlines)'} active={sketch} onClick={() => dispatch(viewActions.toggleSketch())} icon={<SketchIcon />} />

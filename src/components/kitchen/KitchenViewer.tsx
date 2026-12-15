@@ -94,7 +94,7 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
             gl={{ antialias: true, preserveDrawingBuffer: false, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
             onPointerMissed={() => !presentation && dispatch(kitchenActions.selectBox(null))}
           >
-            <KitchenScene clean={presentation} interactive={!presentation} />
+            <KitchenScene clean={presentation} interactive={!presentation} openable={presentation} />
           </Canvas>
         </Suspense>
       </ViewerErrorBoundary>
@@ -114,8 +114,12 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
           <Tool title="Zoom in" onClick={() => viewerApi.zoom(0.6)} icon={<ZoomInIcon />} />
           <Tool title="Zoom out" onClick={() => viewerApi.zoom(-0.6)} icon={<ZoomOutIcon />} />
           <Divider flexItem />
-          <Tool title={k.doorsOpen ? 'Close shutters' : 'Open shutters'} active={k.doorsOpen} onClick={() => dispatch(kitchenActions.toggleDoors())} icon={<DoorOpenIcon />} />
-          <Tool title={k.drawersOpen ? 'Close drawers and pull-outs' : 'Open drawers and pull-outs'} active={k.drawersOpen} onClick={() => dispatch(kitchenActions.toggleDrawers())} icon={<DrawerIcon />} />
+          {presentation && (
+            <>
+              <Tool title={k.doorsOpen ? 'Close shutters' : 'Open shutters'} active={k.doorsOpen} onClick={() => dispatch(kitchenActions.toggleDoors())} icon={<DoorOpenIcon />} />
+              <Tool title={k.drawersOpen ? 'Close drawers and pull-outs' : 'Open drawers and pull-outs'} active={k.drawersOpen} onClick={() => dispatch(kitchenActions.toggleDrawers())} icon={<DrawerIcon />} />
+            </>
+          )}
           <Tool title="360° turntable" active={k.autoRotate} onClick={() => dispatch(kitchenActions.toggleAutoRotate())} icon={<RotateIcon />} />
           <Divider flexItem />
           <Tool title={look.sketch ? 'Back to the realistic view' : 'SketchUp style view (clean drawing with outlines)'} active={look.sketch} onClick={() => dispatch(viewActions.toggleSketch())} icon={<SketchIcon />} />
@@ -134,7 +138,7 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
 
       {!presentation && (
         <Typography variant="caption" sx={{ position: 'absolute', left: 16, bottom: 12, color: 'text.secondary', bgcolor: 'rgba(255,255,255,0.7)', px: 1, borderRadius: 1 }}>
-          Drag the room to turn it · Click a box, then drag it to move it · Click a door or drawer to open it
+          Drag the room to turn it · Click a box, then drag it to move it · Doors and drawers open in Customer presentation
         </Typography>
       )}
     </Box>
