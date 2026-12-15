@@ -14,6 +14,7 @@ import type { JLeadFull, RoomMeasurement, SiteVisit } from '../types';
 import { Empty, Panel, ROOM_TYPES, StatusChip, fmtDateTime, fromLocalInput, toLocalInput } from '../ui';
 import { useTeam } from '../hooks';
 import { useNotify } from '../../../components/common/Notifier';
+import { BOX_ROOMS, RoomBoxes } from './RoomBoxes';
 
 const VISIT_STATUS: Record<string, string> = { NotScheduled: 'Not Scheduled', Scheduled: 'Scheduled', InProgress: 'In Progress', Submitted: 'Measurements Submitted' };
 const SERVICES = [
@@ -23,7 +24,7 @@ const SERVICES = [
   ['other', 'Other services'],
 ];
 
-const blankRoom = (n: number): RoomMeasurement => ({ roomType: 'bedroom', name: `Room ${n}`, width: null, height: null, depth: null, ceiling: null, unit: 'ft', wallLengths: '', offsets: '', doors: '', windows: '', obstructions: '', notes: '' });
+const blankRoom = (n: number): RoomMeasurement => ({ roomType: 'bedroom', name: `Room ${n}`, width: null, height: null, depth: null, ceiling: null, unit: 'ft', wallLengths: '', offsets: '', doors: '', windows: '', obstructions: '', notes: '', boxes: [] });
 
 export function SiteVisitPanel({ lead, onChange, onGoTo }: { lead: JLeadFull; onChange: () => void; onGoTo: (s: 'office_discussion') => void }) {
   const notify = useNotify();
@@ -164,6 +165,9 @@ export function SiteVisitPanel({ lead, onChange, onGoTo }: { lead: JLeadFull; on
                 <Grid item xs={6} sm={3}><TextField fullWidth type="number" label={`Height (${room.unit})`} required disabled={locked} inputProps={{ step: 0.1, min: 0 }} {...num('height')} /></Grid>
                 <Grid item xs={6} sm={3}><TextField fullWidth type="number" label={`Depth (${room.unit})`} disabled={locked} inputProps={{ step: 0.1, min: 0 }} {...num('depth')} /></Grid>
                 <Grid item xs={6} sm={3}><TextField fullWidth type="number" label={`Ceiling (${room.unit})`} disabled={locked} inputProps={{ step: 0.1, min: 0 }} {...num('ceiling')} /></Grid>
+                {BOX_ROOMS.includes(room.roomType) && (
+                  <Grid item xs={12}><RoomBoxes room={room} locked={locked} onChange={(boxes) => editRoom({ boxes })} /></Grid>
+                )}
                 <Grid item xs={12} sm={6}><TextField fullWidth label="Wall lengths" placeholder="N 12.5, E 10, S 12.5, W 10" disabled={locked} {...txt('wallLengths')} /></Grid>
                 <Grid item xs={12} sm={6}><TextField fullWidth label="Beam / column offsets" disabled={locked} {...txt('offsets')} /></Grid>
                 <Grid item xs={12} sm={4}><TextField fullWidth label="Doors" disabled={locked} {...txt('doors')} /></Grid>

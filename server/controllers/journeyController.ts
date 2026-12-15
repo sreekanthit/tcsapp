@@ -132,7 +132,7 @@ function leadRow(l: ListLead) {
   };
 }
 
-const roomOut = (r: Prisma.RoomMeasurementGetPayload<object>) => ({ ...r, width: num(r.width), height: num(r.height), depth: num(r.depth), ceiling: num(r.ceiling) });
+const roomOut = (r: Prisma.RoomMeasurementGetPayload<object>) => ({ ...r, width: num(r.width), height: num(r.height), depth: num(r.depth), ceiling: num(r.ceiling), boxes: Array.isArray(r.boxes) ? r.boxes : [] });
 
 function quoteOut(q: Prisma.CodeQuotationGetPayload<object>) {
   return {
@@ -447,6 +447,15 @@ export const ROOM_NAME: Record<string, string> = {
 };
 
 const measure = z.number().min(0).max(100000).optional().nullable();
+const roomBox = z.object({
+  id: z.string().max(40),
+  kind: z.enum(['overhead', 'loft', 'extra']),
+  label: z.string().trim().max(60).default(''),
+  width: measure,
+  height: measure,
+  depth: measure,
+  notes: z.string().max(300).default(''),
+});
 const roomBody = z.object({
   id: z.string().optional(),
   roomType: z.string().max(40),
@@ -462,6 +471,7 @@ const roomBody = z.object({
   windows: z.string().max(500).default(''),
   obstructions: z.string().max(500).default(''),
   notes: z.string().max(1000).default(''),
+  boxes: z.array(roomBox).max(20).default([]),
 });
 
 const visitBody = z.object({
@@ -531,7 +541,7 @@ export async function updateSiteVisit(req: Request, res: Response) {
       const keep = rooms.map((r) => r.id).filter((x): x is string => !!x);
       await tx.roomMeasurement.deleteMany({ where: { siteVisitId: id, id: { notIn: keep } } });
       for (const [i, { id: rid, ...r }] of rooms.entries()) {
-        const data = { ...r, position: i };
+        const data = { ...r, boxes: json(r.boxes), position: i };
         if (rid && before.rooms.some((x) => x.id === rid)) await tx.roomMeasurement.update({ where: { id: rid }, data });
         else await tx.roomMeasurement.create({ data: { ...data, siteVisitId: id } });
       }

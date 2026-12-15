@@ -32,6 +32,7 @@ import LightIcon from '@mui/icons-material/LightbulbOutlined';
 import CubeIcon from '@mui/icons-material/ViewInArOutlined';
 import ImageIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import LockIcon from '@mui/icons-material/LockOutlined';
+import { boxSize } from './RoomBoxes';
 import type { RoomConfig, RoomMeasurement } from '../types';
 import { Elevation, elevationBox } from '../Elevation';
 import { gold, goldPale } from '../ui';
@@ -246,11 +247,19 @@ export function DesignConfigurator(p: Props) {
       {p.measurements.length > 0 && (
         <TextField select size="small" fullWidth label="From site visit" value={draft.dimensions.measurementId ?? ''} disabled={locked} sx={{ mt: 1.2 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
           onChange={(e) => {
-            const m = p.measurements.find((x) => x.id === e.target.value);
-            p.onChange({ ...draft, dimensions: m ? { width: m.width, height: m.height, depth: m.depth, unit: m.unit, measurementId: m.id ?? null } : { ...draft.dimensions, measurementId: null } });
+            const [mid, bid] = String(e.target.value).split('#');
+            const m = p.measurements.find((x) => x.id === mid);
+            const b = bid ? m?.boxes?.find((x) => x.id === bid) : undefined;
+            const src = b ?? m;
+            p.onChange({ ...draft, dimensions: m && src ? { width: src.width, height: src.height, depth: src.depth, unit: m.unit, measurementId: String(e.target.value) } : { ...draft.dimensions, measurementId: null } });
           }}>
           <MenuItem value="">Typed by hand</MenuItem>
-          {p.measurements.map((m) => <MenuItem key={m.id} value={m.id}>{m.name}: {m.width ?? '?'} × {m.height ?? '?'}{m.depth ? ` × ${m.depth}` : ''} {m.unit}</MenuItem>)}
+          {p.measurements.flatMap((m) => [
+            <MenuItem key={m.id} value={m.id}>{m.name}: {m.width ?? '?'} × {m.height ?? '?'}{m.depth ? ` × ${m.depth}` : ''} {m.unit}</MenuItem>,
+            ...(m.boxes ?? []).filter((b) => b.width != null || b.height != null).map((b) => (
+              <MenuItem key={`${m.id}#${b.id}`} value={`${m.id}#${b.id}`} sx={{ pl: 3.5 }}>{m.name}, {b.label}: {boxSize(b, m.unit)}</MenuItem>
+            )),
+          ])}
         </TextField>
       )}
     </Card>

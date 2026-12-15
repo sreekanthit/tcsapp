@@ -88,6 +88,18 @@ export interface RoomMeasurement {
   windows: string;
   obstructions: string;
   notes: string;
+  /** Overhead cabinets, loft and extra boxes measured in this room. */
+  boxes?: RoomBox[];
+}
+
+export interface RoomBox {
+  id: string;
+  kind: 'overhead' | 'loft' | 'extra';
+  label: string;
+  width: number | null;
+  height: number | null;
+  depth: number | null;
+  notes: string;
 }
 
 export interface VisitFile {

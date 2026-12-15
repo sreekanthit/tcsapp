@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.14.1',
+    date: '15 Dec 2026',
+    title: 'Overhead cabinets, loft and extra boxes',
+    items: [
+      'Site measurements for a kitchen now have Overhead cabinets and Loft columns with length, height, depth and notes. Bedrooms and wardrobes have a Loft column.',
+      'Add extra box adds another column for any other unit in a kitchen, bedroom or wardrobe, with its own name and sizes.',
+      'Design Studio can take a loft, overhead or extra box size straight from the site visit.',
+    ],
+  },
+  {
     version: '1.14.0',
     date: '15 Dec 2026',
     title: 'Leads table, wardrobe configurator and pricing quotation',

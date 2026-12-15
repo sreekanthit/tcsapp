@@ -1001,6 +1001,9 @@ model RoomMeasurement {
   windows      String    @default("")
   obstructions String    @default("")
   notes        String    @default("")
+  /// Extra measured units in this room: overhead cabinets, loft and extra boxes.
+  /// [{ id, kind: overhead | loft | extra, label, width, height, depth, notes }]
+  boxes        Json      @default("[]")
 
   @@index([siteVisitId])
   @@map("room_measurements")

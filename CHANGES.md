@@ -1,4 +1,27 @@
-# What's new: leads table, wardrobe configurator and pricing quotation (1.14.0, 15 Dec 2026)
+# What's new: overhead cabinets, loft and extra boxes in site measurements (1.14.1, 15 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm --prefix server run db:deploy` (adds one column
+   for the new box sizes), then `npm run build`.
+3. Open the app (or restart the server if you run it on its own).
+
+If `db:deploy` says a file is in use ("EPERM"), close the app and any open terminal running the
+server, then run it again.
+
+## What changed
+
+1. **Site Visits, Room-by-room measurements**: a kitchen now has its own **Overhead cabinets** and
+   **Loft** columns, each with length, height, depth and notes. Bedrooms and wardrobes have a
+   **Loft** column.
+2. **Add extra box**: in kitchens, bedrooms and wardrobes, this button adds another column with
+   its own name, width, height, depth and notes. Add as many as needed, and remove one with the
+   cross.
+3. In **Design Studio**, the "From site visit" size list also shows these boxes, so a loft or
+   overhead size can be used for the design in one click.
+
+# Earlier: leads table, wardrobe configurator and pricing quotation (1.14.0, 15 Dec 2026)
 
 ## How to update
 
