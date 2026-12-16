@@ -4,9 +4,12 @@
  * On tablets the sidebar collapses into a menu button.
  */
 import { useEffect, useState, Suspense, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppErrorBoundary } from '../common/AppErrorBoundary';
-import { Box, Chip, Collapse, Drawer, List, ListItemButton, ListItemIcon, ListItemText, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Box, Chip, Collapse, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import MoreIcon from '@mui/icons-material/AppsRounded';
+import CollapseMenuIcon from '@mui/icons-material/KeyboardDoubleArrowLeftRounded';
+import ExpandMenuIcon from '@mui/icons-material/KeyboardDoubleArrowRightRounded';
 import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
 import FolderIcon from '@mui/icons-material/FolderOutlined';
 import PeopleIcon from '@mui/icons-material/PeopleOutline';
@@ -53,18 +56,45 @@ interface NavItem {
   badge?: string;
 }
 
-/** The spec's main menu, in the order the customer journey runs. */
-const MAIN: NavItem[] = [
+/** The main menu: sales first, then design, money and reports. Groups open to show their screens. */
+interface NavGroup {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  children: NavItem[];
+}
+type NavEntry = NavItem | NavGroup;
+const isGroup = (e: NavEntry): e is NavGroup => 'children' in e;
+
+const MAIN: NavEntry[] = [
   { to: '/', label: 'Dashboard', icon: <HomeIcon /> },
-  { to: '/leads', label: 'Leads', icon: <FunnelIcon /> },
-  { to: '/consultations', label: 'Consultations', icon: <ConsultIcon /> },
-  { to: '/site-visits', label: 'Site Visits', icon: <SiteIcon /> },
-  { to: '/design-studio', label: 'Design Studio', icon: <SofaIcon /> },
-  { to: '/code-generator', label: 'Code Generator', icon: <CodeIcon /> },
+  {
+    key: 'leads',
+    label: 'Leads',
+    icon: <FunnelIcon />,
+    children: [
+      { to: '/leads', label: 'All Leads', icon: <FunnelIcon /> },
+      { to: '/consultations', label: 'Consultations', icon: <ConsultIcon /> },
+      { to: '/site-visits', label: 'Site Visits', icon: <SiteIcon /> },
+      { to: '/follow-ups', label: 'Follow Ups', icon: <FollowIcon /> },
+    ],
+  },
+  { to: '/customers', label: 'Customers', icon: <PeopleIcon /> },
+  {
+    key: 'designs',
+    label: 'Designs',
+    icon: <SofaIcon />,
+    children: [
+      { to: '/design-studio', label: 'Design Studio', icon: <SofaIcon /> },
+      { to: '/code-generator', label: 'Code Generator', icon: <CodeIcon /> },
+      { to: '/plans', label: 'Floor Plans', icon: <PlanIcon /> },
+      { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
+      { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },
+    ],
+  },
   { to: '/journey-quotations', label: 'Quotations', icon: <QuoteIcon /> },
-  { to: '/follow-ups', label: 'Follow Ups', icon: <FollowIcon /> },
   { to: '/projects', label: 'Projects', icon: <FolderIcon /> },
-  { to: '/customers', label: 'Clients', icon: <PeopleIcon /> },
+  { to: '/finance', label: 'Payments', icon: <FinanceIcon /> },
   { to: '/reports', label: 'Reports', icon: <ReportIcon /> },
   { to: '/settings', label: 'Settings', icon: <SettingsIcon /> },
 ];
@@ -72,11 +102,8 @@ const MAIN: NavItem[] = [
 /** Everything else stays one click away under "More tools". */
 const MORE: { title: string; items: NavItem[] }[] = [
   {
-    title: 'Design tools',
+    title: 'More design tools',
     items: [
-      { to: '/plans', label: 'Floor Plans', icon: <PlanIcon /> },
-      { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
-      { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },
       { to: '/modules/tv-unit', label: 'TV Unit', icon: <TvIcon /> },
       { to: '/modules/pooja-unit', label: 'Puja Unit', icon: <TempleIcon /> },
       { to: '/modules/crockery', label: 'Crockery Unit', icon: <CrockeryIcon /> },
@@ -97,7 +124,6 @@ const MORE: { title: string; items: NavItem[] }[] = [
   {
     title: 'Operations',
     items: [
-      { to: '/finance', label: 'Payments', icon: <FinanceIcon /> },
       { to: '/site-projects', label: 'Site Projects', icon: <SiteIcon /> },
       { to: '/procurement', label: 'Procurement', icon: <ProcureIcon /> },
       { to: '/team-chat', label: 'Team Chat', icon: <ChatIcon /> },
@@ -107,21 +133,41 @@ const MORE: { title: string; items: NavItem[] }[] = [
 ];
 const MORE_PATHS = MORE.flatMap((g) => g.items.map((i) => i.to));
 
+const RAIL_W = 76;
+const RAIL_KEY = 'tcs.sidebar.rail';
+
 export function AppShell() {
   const tablet = useMediaQuery('(max-width:1100px)');
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [rail, setRail] = useState(() => {
+    try {
+      return localStorage.getItem(RAIL_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleRail = () =>
+    setRail((r) => {
+      try {
+        localStorage.setItem(RAIL_KEY, r ? '0' : '1');
+      } catch {
+        /* private mode */
+      }
+      return !r;
+    });
+  const narrow = rail && !tablet;
+  const width = narrow ? RAIL_W : SIDEBAR_W;
 
-  const sidebar = <Sidebar onNavigate={() => setOpen(false)} />;
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#f7f5f1' }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#F8F7F4' }}>
       {tablet ? (
         <Drawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: { width: SIDEBAR_W, bgcolor: brand.charcoal } }}>
-          {sidebar}
+          <Sidebar rail={false} onNavigate={() => setOpen(false)} />
         </Drawer>
       ) : (
-        <Box component="nav" sx={{ width: SIDEBAR_W, flexShrink: 0, background: `linear-gradient(180deg, ${brand.charcoal} 0%, #22211f 100%)`, position: 'sticky', top: 0, height: '100vh' }}>
-          {sidebar}
+        <Box component="nav" aria-label="Main menu" sx={{ width, flexShrink: 0, bgcolor: '#252525', position: 'sticky', top: 0, height: '100vh', transition: 'width .22s ease', overflow: 'hidden' }}>
+          <Sidebar rail={narrow} onToggle={toggleRail} onNavigate={() => undefined} />
         </Box>
       )}
       <Box component="main" sx={{ flex: 1, minWidth: 0 }}>
@@ -139,66 +185,135 @@ export function AppShell() {
   );
 }
 
-function Sidebar({ onNavigate }: { onNavigate: () => void }) {
+const pathActive = (pathname: string, to: string) => (to === '/' ? pathname === '/' : to === '/leads' ? pathname === '/leads' || /^\/leads\/(?!ai)/.test(pathname) : pathname === to || pathname.startsWith(`${to}/`));
+
+function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () => void; onNavigate: () => void }) {
   const user = useAppSelector((s) => s.auth.user);
   const location = useLocation();
+  const navigate = useNavigate();
   const leadBadge = useNewLeadCount();
   const [more, setMore] = useState(() => MORE_PATHS.some((p) => p !== '/' && location.pathname.startsWith(p)));
+  const groupActive = (g: NavGroup) => g.children.some((c) => pathActive(location.pathname, c.to));
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => Object.fromEntries(MAIN.filter(isGroup).map((g) => [g.key, groupActive(g)])));
+  useEffect(() => {
+    // Open the group of the screen you land on.
+    MAIN.filter(isGroup).forEach((g) => {
+      if (groupActive(g)) setOpenGroups((o) => (o[g.key] ? o : { ...o, [g.key]: true }));
+    });
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rowSx = (small: boolean) => ({
+    position: 'relative',
+    borderRadius: '10px',
+    mx: rail ? 1.25 : 1.5,
+    mb: 0.25,
+    py: small ? 0.5 : 0.8,
+    px: rail ? 0 : 1.5,
+    justifyContent: rail ? 'center' : 'flex-start',
+    color: 'rgba(255,255,255,0.66)',
+    transition: 'background-color .18s, color .18s',
+    '& .MuiListItemIcon-root': { color: 'inherit', minWidth: rail ? 0 : small ? 30 : 36, '& svg': { fontSize: small ? 17 : 20 } },
+    '&:hover': { bgcolor: 'rgba(255,255,255,0.06)', color: '#fff' },
+    '&:focus-visible': { outline: '2px solid #C6A77B', outlineOffset: -2 },
+  });
+  const activeSx = {
+    bgcolor: 'rgba(198,167,123,0.16)',
+    color: '#fff',
+    '& .MuiListItemIcon-root': { color: '#C6A77B' },
+    '&::before': { content: '""', position: 'absolute', left: rail ? -10 : -12, top: 8, bottom: 8, width: 3, borderRadius: 3, bgcolor: '#C6A77B' },
+  };
+  const wrap = (label: string, node: ReactNode) => (rail ? <Tooltip key={label} title={label} placement="right" arrow>{node as React.ReactElement}</Tooltip> : node);
 
   const item = (n: NavItem, small = false) =>
-    n.admin && user?.role !== 'admin' ? null : (
-      <ListItemButton
-        key={n.to}
-        component={NavLink}
-        to={n.to}
-        end={n.to === '/' || n.to === '/leads'}
-        onClick={onNavigate}
-        sx={{
-          position: 'relative',
-          borderRadius: '10px',
-          mx: 1.5,
-          mb: 0.25,
-          py: small ? 0.45 : 0.75,
-          color: 'rgba(255,255,255,0.68)',
-          transition: 'background-color .18s, color .18s',
-          '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 34, '& svg': { fontSize: small ? 18 : 20 } },
-          '&.active': {
-            bgcolor: 'rgba(217,199,167,0.14)',
-            color: '#fff',
-            '& .MuiListItemIcon-root': { color: brand.beige },
-            '&::before': { content: '""', position: 'absolute', left: -12, top: 8, bottom: 8, width: 3, borderRadius: 3, bgcolor: brand.gold },
-          },
-          '&:hover': { bgcolor: 'rgba(255,255,255,0.06)', color: '#fff' },
-        }}
-      >
-        <ListItemIcon>{n.icon}</ListItemIcon>
-        <ListItemText primary={n.label} primaryTypographyProps={{ fontSize: small ? 12.5 : 13.5, fontWeight: 500 }} />
-        {n.to === '/leads' && leadBadge > 0 && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: '#c9a063', color: '#2b2a28' }} />}
-        {n.badge && <Chip size="small" label={n.badge} sx={{ height: 17, fontSize: 9.5, bgcolor: 'rgba(255,255,255,0.12)', color: '#fff' }} />}
-      </ListItemButton>
+    n.admin && user?.role !== 'admin'
+      ? null
+      : wrap(
+          n.label,
+          <ListItemButton
+            key={n.to}
+            component={NavLink}
+            to={n.to}
+            end={n.to === '/' || n.to === '/leads'}
+            onClick={onNavigate}
+            aria-label={rail ? n.label : undefined}
+            sx={{ ...rowSx(small), pl: rail ? 0 : small ? 4.5 : 1.5, '&.active': activeSx }}
+          >
+            <ListItemIcon>{n.icon}</ListItemIcon>
+            {!rail && <ListItemText primary={n.label} primaryTypographyProps={{ fontSize: small ? 12.75 : 13.75, fontWeight: 500 }} />}
+            {!rail && n.to === '/leads' && leadBadge > 0 && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: '#C6A77B', color: '#252525' }} />}
+            {!rail && n.badge && <Chip size="small" label={n.badge} sx={{ height: 17, fontSize: 9.5, bgcolor: 'rgba(255,255,255,0.12)', color: '#fff' }} />}
+          </ListItemButton>,
+        );
+
+  const group = (g: NavGroup) => {
+    const active = groupActive(g);
+    const isOpen = !!openGroups[g.key];
+    if (rail)
+      return wrap(
+        g.label,
+        <ListItemButton key={g.key} aria-label={g.label} onClick={() => { navigate(g.children[0].to); onNavigate(); }} sx={{ ...rowSx(false), ...(active ? activeSx : {}) }}>
+          <ListItemIcon>{g.icon}</ListItemIcon>
+          {g.key === 'leads' && leadBadge > 0 && <Box sx={{ position: 'absolute', top: 6, right: 12, width: 8, height: 8, borderRadius: '50%', bgcolor: '#C6A77B' }} />}
+        </ListItemButton>,
+      );
+    return (
+      <Box key={g.key}>
+        <ListItemButton onClick={() => setOpenGroups((o) => ({ ...o, [g.key]: !isOpen }))} aria-expanded={isOpen} sx={{ ...rowSx(false), ...(active && !isOpen ? activeSx : {}), color: active ? '#fff' : rowSx(false).color }}>
+          <ListItemIcon sx={{ color: active ? '#C6A77B !important' : undefined }}>{g.icon}</ListItemIcon>
+          <ListItemText primary={g.label} primaryTypographyProps={{ fontSize: 13.75, fontWeight: 500 }} />
+          {g.key === 'leads' && leadBadge > 0 && !isOpen && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: '#C6A77B', color: '#252525', mr: 0.5 }} />}
+          <ExpandIcon sx={{ fontSize: 18, opacity: 0.6, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+        </ListItemButton>
+        <Collapse in={isOpen}>{g.children.map((c) => item(c, true))}</Collapse>
+      </Box>
     );
+  };
 
   return (
-    <Stack sx={{ height: '100%', color: '#fff' }}>
-      <Box sx={{ px: 2.5, pt: 2.6, pb: 2 }}>
-        <Logo light />
-      </Box>
-      <List dense sx={{ flex: 1, overflowY: 'auto' }} className="scroll-panel">
-        {MAIN.map((n) => item(n))}
-        <ListItemButton onClick={() => setMore((m) => !m)} sx={{ mx: 1.5, mt: 1, borderRadius: '10px', py: 0.6, color: 'rgba(255,255,255,0.5)', '&:hover': { color: '#fff' } }}>
-          <ListItemText primary="More tools" primaryTypographyProps={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase' }} />
-          <ExpandIcon sx={{ fontSize: 18, transform: more ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
-        </ListItemButton>
-        <Collapse in={more}>
-          {MORE.map((g) => (
-            <Box key={g.title} sx={{ mb: 0.5 }}>
-              <Typography sx={{ display: 'block', px: 3, mt: 1, mb: 0.3, fontSize: 10.5, color: 'rgba(255,255,255,0.34)', letterSpacing: 0.5, textTransform: 'uppercase' }}>{g.title}</Typography>
-              {g.items.map((n) => item(n, true))}
-            </Box>
-          ))}
-        </Collapse>
+    <Stack sx={{ height: '100%', color: '#fff', width: rail ? RAIL_W : SIDEBAR_W }}>
+      <Stack direction="row" alignItems="center" sx={{ px: rail ? 0 : 2.5, pt: 2.4, pb: 1.8, justifyContent: rail ? 'center' : 'space-between', minHeight: 64 }}>
+        {rail ? (
+          <Box sx={{ width: 36, height: 36, borderRadius: '10px', bgcolor: 'rgba(198,167,123,0.18)', color: '#C6A77B', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 15, letterSpacing: 0.5 }}>TC</Box>
+        ) : (
+          <Logo light />
+        )}
+      </Stack>
+      <List dense sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }} className="scroll-panel">
+        {MAIN.map((e) => (isGroup(e) ? group(e) : item(e)))}
+        {rail ? (
+          wrap(
+            'More tools',
+            <ListItemButton key="more" aria-label="More tools" onClick={() => { onToggle?.(); setMore(true); }} sx={{ ...rowSx(false), mt: 1 }}>
+              <ListItemIcon><MoreIcon /></ListItemIcon>
+            </ListItemButton>,
+          )
+        ) : (
+          <>
+            <ListItemButton onClick={() => setMore((m) => !m)} sx={{ mx: 1.5, mt: 1.5, borderRadius: '10px', py: 0.6, color: 'rgba(255,255,255,0.45)', '&:hover': { color: '#fff' } }}>
+              <ListItemText primary="More tools" primaryTypographyProps={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.7, textTransform: 'uppercase' }} />
+              <ExpandIcon sx={{ fontSize: 18, transform: more ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+            </ListItemButton>
+            <Collapse in={more}>
+              {MORE.map((g) => (
+                <Box key={g.title} sx={{ mb: 0.5 }}>
+                  <Typography sx={{ display: 'block', px: 3, mt: 1, mb: 0.3, fontSize: 10.5, color: 'rgba(255,255,255,0.34)', letterSpacing: 0.5, textTransform: 'uppercase' }}>{g.title}</Typography>
+                  {g.items.map((n) => item(n, true))}
+                </Box>
+              ))}
+            </Collapse>
+          </>
+        )}
       </List>
-      <SidebarRoom />
+      {!rail && <SidebarRoom />}
+      {onToggle && (
+        <Box sx={{ borderTop: '1px solid rgba(255,255,255,0.08)', p: 1, display: 'flex', justifyContent: rail ? 'center' : 'flex-end' }}>
+          <Tooltip title={rail ? 'Show the full menu' : 'Make the menu narrow'} placement="right">
+            <IconButton size="small" onClick={onToggle} aria-label={rail ? 'Expand menu' : 'Collapse menu'} sx={{ color: 'rgba(255,255,255,0.6)', '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.08)' } }} data-testid="rail-toggle">
+              {rail ? <ExpandMenuIcon fontSize="small" /> : <CollapseMenuIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        </Box>
+      )}
     </Stack>
   );
 }

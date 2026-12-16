@@ -169,10 +169,10 @@ export function StageChip({ label, size = 'small' }: { label: string; size?: 'sm
 }
 
 const STATUS_TONE: Record<string, [string, string]> = {
-  Completed: ['#dff3e3', '#24733d'], Generated: ['#dff3e3', '#24733d'], Accepted: ['#dff3e3', '#24733d'], Won: ['#dff3e3', '#24733d'], 'Measurements Submitted': ['#dff3e3', '#24733d'], Submitted: ['#dff3e3', '#24733d'], Qualified: ['#dff3e3', '#24733d'], 'Design Reviewed': ['#dff3e3', '#24733d'], Verified: ['#dff3e3', '#24733d'],
-  Scheduled: ['#e3efff', '#2f63b5'], Shared: ['#e3efff', '#2f63b5'], Assigned: ['#e3efff', '#2f63b5'], Contacted: ['#e3efff', '#2f63b5'],
-  'In Progress': ['#fbefd8', '#9a6a1f'], InProgress: ['#fbefd8', '#9a6a1f'], Draft: ['#fbefd8', '#9a6a1f'], Revised: ['#fbefd8', '#9a6a1f'], Due: ['#fbefd8', '#9a6a1f'], 'Customer Approval Pending': ['#fbefd8', '#9a6a1f'], 'Needs More Information': ['#fbefd8', '#9a6a1f'], Reschedule: ['#fbefd8', '#9a6a1f'],
-  Rejected: ['#fde5e2', '#b0392b'], Lost: ['#fde5e2', '#b0392b'], Disqualified: ['#fde5e2', '#b0392b'], Overdue: ['#fde5e2', '#b0392b'], Superseded: ['#eeeeec', '#5e5b55'],
+  Completed: ['#dff3e3', '#24733d'], Generated: ['#dff3e3', '#24733d'], Accepted: ['#dff3e3', '#24733d'], Approved: ['#e3f1e6', '#2f6b3f'], Won: ['#dff3e3', '#24733d'], 'Measurements Submitted': ['#dff3e3', '#24733d'], Submitted: ['#dff3e3', '#24733d'], Qualified: ['#dff3e3', '#24733d'], 'Design Reviewed': ['#dff3e3', '#24733d'], Verified: ['#dff3e3', '#24733d'],
+  Scheduled: ['#e3efff', '#2f63b5'], Shared: ['#e3efff', '#2f63b5'], Sent: ['#ecebf7', '#4a4a8a'], Viewed: ['#e8f0f4', '#3c6577'], Assigned: ['#e3efff', '#2f63b5'], Contacted: ['#e3efff', '#2f63b5'],
+  'In Progress': ['#fbefd8', '#9a6a1f'], InProgress: ['#fbefd8', '#9a6a1f'], Draft: ['#f1efea', '#5f5a52'], Negotiation: ['#fbefd8', '#9a6a1f'], Revised: ['#fbefd8', '#9a6a1f'], Due: ['#fbefd8', '#9a6a1f'], 'Customer Approval Pending': ['#fbefd8', '#9a6a1f'], 'Needs More Information': ['#fbefd8', '#9a6a1f'], Reschedule: ['#fbefd8', '#9a6a1f'],
+  Rejected: ['#fde5e2', '#b0392b'], Lost: ['#fde5e2', '#b0392b'], Disqualified: ['#fde5e2', '#b0392b'], Overdue: ['#fde5e2', '#b0392b'], Superseded: ['#eeeeec', '#5e5b55'], Expired: ['#f3e9e4', '#8a5a45'],
 };
 
 export function StatusChip({ label }: { label: string }) {

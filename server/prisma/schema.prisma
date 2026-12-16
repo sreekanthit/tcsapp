@@ -1096,11 +1096,33 @@ model CodeQuotation {
   /// QT-2026-0001; every version of one quotation shares the number
   number           String
   version          Int        @default(1)
-  designCodeId     String
-  designCode       DesignCode @relation(fields: [designCodeId], references: [id], onDelete: Restrict)
+  /// Empty for a quotation made without a design code (new, quick or from a template)
+  designCodeId     String?
+  designCode       DesignCode? @relation(fields: [designCodeId], references: [id], onDelete: Restrict)
   leadId           String
-  /// Draft | Shared | Revised | Accepted | Rejected
+  /// Draft | Sent | Viewed | Negotiation | Approved | Rejected | Expired
   status           String     @default("Draft")
+  customerName     String     @default("")
+  customerPhone    String     @default("")
+  customerEmail    String     @default("")
+  projectName      String     @default("")
+  projectLocation  String     @default("")
+  /// full_home | kitchen | wardrobe | custom
+  projectType      String     @default("custom")
+  bhk              String     @default("")
+  /// exclusive: GST added on top; inclusive: rates already include GST
+  gstMode          String     @default("exclusive")
+  /// Optional material details shown on the quotation: { include, plywood, laminateBrand, ... }
+  materials        Json       @default("{}")
+  /// Optional Basic / Premium / Luxury packages: [{ name, materials, work, services, price }]
+  packages         Json       @default("[]")
+  viewedAt         DateTime?
+  approvedAt       DateTime?
+  lastFollowUpAt   DateTime?
+  nextFollowUpAt   DateTime?
+  followUpNote     String     @default("")
+  /// Kept on record; hidden from lists once deleted
+  deletedAt        DateTime?
   /// [{ room, description, size, material, hardware, finish, quantity, unit, rate, amount }]
   items            Json       @default("[]")
   labour           Decimal    @default(0) @db.Decimal(12, 2)
@@ -1127,6 +1149,34 @@ model CodeQuotation {
   @@index([designCodeId])
   @@index([leadId])
   @@map("code_quotations")
+}
+
+/// A reusable quotation layout: rooms and items without forced prices.
+model QuoteTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  projectType String   @default("custom")
+  bhk         String   @default("")
+  /// [{ room, description, length, width, height, quantity, unit, rate }]
+  items       Json     @default("[]")
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("quote_templates")
+}
+
+/// A saved item with its usual rate. Picking it fills the line; saved quotations never change.
+model QuotePreset {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  unit        String   @default("sqft")
+  rate        Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("quote_presets")
 }
 
 /// A follow-up task with a lead: a call, WhatsApp, email or an office meeting.

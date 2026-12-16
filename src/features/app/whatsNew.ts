@@ -12,6 +12,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.16.0',
+    date: '16 Dec 2026',
+    title: 'A new Quotations section: dashboard, five-step builder, follow-ups and a premium PDF',
+    items: [
+      'Quotations opens on a dashboard with Total, Draft, Sent, Approved and Rejected, a monthly chart, and lists of recent, waiting, approved and upcoming follow-ups.',
+      'Create New Quotation walks you through five steps: customer, project type, rooms and items, pricing, and preview. A live preview sits beside the form, and drafts save themselves.',
+      'Customers can be picked from your leads or typed in, so a quotation no longer needs a design code. Starting from a design code still works.',
+      'Templates for 2BHK, 3BHK, 4BHK, Villa, Kitchen and Wardrobe add rooms and items without prices. Save any item as a reusable item with its usual rate.',
+      'Quick quote makes a short quotation in one window. Optional material details and Basic, Premium and Luxury options.',
+      'New statuses (Viewed, In negotiation, Expired), search and filters, duplicate, delete and revisions. A sent or approved quotation is never changed: you make a revision.',
+      'Follow-ups list with Call, WhatsApp and Download buttons. Nothing is sent or called on its own; you press the button and send it yourself.',
+      'The menu is grouped (Leads, Designs) and can be made narrow with the arrow button at the bottom.',
+    ],
+  },
+  {
     version: '1.15.0',
     date: '15 Dec 2026',
     title: 'Wardrobes on the uploaded floor plan, optional kitchen sections and backside storage',

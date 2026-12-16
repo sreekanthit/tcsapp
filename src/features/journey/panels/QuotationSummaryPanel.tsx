@@ -37,7 +37,7 @@ export function QuotationSummaryPanel({ lead, onGoTo }: { lead: JLeadFull; onCha
     <Stack spacing={1.6}>
       <Stack direction="row" alignItems="center" spacing={1}>
         <Typography sx={{ fontSize: 18, fontWeight: 700, flex: 1 }}>Quotations</Typography>
-        <Typography sx={{ fontSize: 12.5, color: brand.muted }}>Built separately, from a design code</Typography>
+        <Typography sx={{ fontSize: 12.5, color: brand.muted }}>From a design code, or typed in directly</Typography>
       </Stack>
 
       <Panel pad={1.8}>
@@ -48,11 +48,13 @@ export function QuotationSummaryPanel({ lead, onGoTo }: { lead: JLeadFull; onCha
               {codes.map((c) => <MenuItem key={c.id} value={c.code}>{c.code} (version {c.designVersion})</MenuItem>)}
             </TextField>
             <Button variant="contained" color="secondary" disabled={busy || !code} onClick={create}>Create Quotation</Button>
+            <Button variant="outlined" onClick={() => navigate(`/journey-quotations?new=1&lead=${lead.id}`)}>New quotation without a code</Button>
           </Stack>
         ) : (
           <Box sx={{ p: 1.5, borderRadius: '10px', bgcolor: goldSoft, fontSize: 13 }}>
-            A quotation needs a design code. Generate the code first.{' '}
+            No design code yet. You can generate one, or type a quotation in directly.{' '}
             <Button size="small" onClick={() => onGoTo('design_code')}>Go to Generate Code</Button>
+            <Button size="small" variant="contained" color="secondary" onClick={() => navigate(`/journey-quotations?new=1&lead=${lead.id}`)} sx={{ ml: 1 }}>New quotation</Button>
           </Box>
         )}
       </Panel>

@@ -1,4 +1,57 @@
-# What's new: wardrobes on the floor plan, kitchen sections, backside storage (1.15.0, 15 Dec 2026)
+# What's new: premium quotation module (1.16.0, 16 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm --prefix server run db:deploy` (this release adds
+   quotation fields and two new tables), then `npm run build`.
+3. Open the app (or restart the server if you run it on its own).
+
+Existing quotations are kept with their numbers, versions and PDFs. Their status names change:
+Shared becomes Sent, Accepted becomes Approved, and an editable revision becomes Draft.
+
+## What changed
+
+1. **Quotations dashboard**: summary cards (Total, Draft, Sent, Approved, Rejected), a six month chart
+   of value quoted and approved, recent quotations, quotations waiting for the customer, recently
+   approved, and upcoming follow-ups.
+2. **Five step builder** with a progress bar: Customer (pick a lead or customer, or type a new one;
+   the mobile number is checked), Project type (Full Home, Kitchen, Wardrobe, Custom, plus BHK and an
+   optional template), Rooms and items (add, rename and remove rooms; each item has name,
+   description, L, W, H, quantity, unit SFT, RFT, NOS or LS, rate and amount; SFT and RFT work the
+   quantity out from the sizes; Enter in a rate adds the next item), Pricing (discount in rupees or
+   percent, GST plus or included, the full working shown, and More settings for labour, installation,
+   transport, validity, payment stages, inclusions and exclusions), and Preview and share.
+3. **Live preview** on the right on a computer and as a Preview tab on a phone. Drafts save a second
+   after you stop typing, and the app warns before you leave with unsaved changes.
+4. **No design code needed**: a quotation can be typed in for any customer. The lead is found by
+   mobile number or made for you. Starting from a design code still works, and a lead's Quotation
+   stage has a "New quotation without a code" button.
+5. **Templates and reusable items**: built in 2BHK, 3BHK, 4BHK, Villa, Kitchen Only, Wardrobe Only and
+   Custom templates hold rooms and items only, never prices. Copy one to make your own. Save any row
+   as a reusable item; changing its rate later never changes a saved quotation.
+6. **Quick quote**: customer, a few lines, discount and GST in one window. It saves as a draft.
+7. **Optional extras**: material, finish and hardware per item; a material details section; Basic,
+   Premium and Luxury options with a comparison.
+8. **Statuses**: Draft, Sent, Viewed, In negotiation, Approved, Rejected, and Expired (worked out when
+   the valid until date has passed). Only a draft can be edited. Sent and approved versions stay as
+   they are; Create revision makes a new draft version and keeps the history.
+9. **All quotations**: instant search by customer, mobile, number or project, filters for status,
+   project type and dates, and View, Edit, Duplicate, Download PDF, Share, Create revision and Delete
+   (with a confirmation; approved quotations cannot be deleted, and deleted ones stay in the database).
+10. **Follow-ups**: customer, mobile, amount, sent date, last and next follow-up and status, with Call,
+    WhatsApp, Download PDF and Followed up (with a note, their answer and the next date). Call and
+    WhatsApp open on your device only when you press them; the app never sends or calls by itself.
+11. **Premium PDF**: white page, charcoal text and warm beige lines, logo and company details, customer
+    and project box, room-wise tables, totals with the amount in words, payment schedule, inclusions,
+    exclusions, delivery, terms, signature and customer acceptance lines, and page numbers.
+12. **Menu**: Dashboard, Leads (All Leads, Consultations, Site Visits, Follow Ups), Customers, Designs
+    (Design Studio, Code Generator, Floor Plans, Kitchen and Wardrobe designers), Quotations, Projects,
+    Payments, Reports, Settings, and More tools. The arrow at the bottom makes it a narrow icon bar,
+    and the app remembers your choice.
+13. The detailed table editor from earlier versions is still there as **Table view** on every quotation.
+
+# Earlier: wardrobes on the floor plan, kitchen sections, backside storage (1.15.0, 15 Dec 2026)
 
 ## How to update
 

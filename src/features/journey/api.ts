@@ -4,7 +4,7 @@
  */
 import { req, CallingError } from '../calling/api';
 import { getMode } from '../../services/api';
-import type { Activity, CodeListItem, CodeQuotation, Consultation, Design, DesignRoom, FollowUp, JLeadFull, JLeadRow, JourneySummary, LeadList, RoomMeasurement, SiteVisit, Stage } from './types';
+import type { Activity, CodeListItem, CodeQuotation, NewQuoteInput, QuoteCustomer, QuoteOverview, QuotePreset, QuoteStatus, QuoteTemplate, Consultation, Design, DesignRoom, FollowUp, JLeadFull, JLeadRow, JourneySummary, LeadList, RoomMeasurement, SiteVisit, Stage } from './types';
 
 export { CallingError as JourneyError };
 
@@ -68,13 +68,27 @@ export const journeyApi = {
 
   codes: (f: { q?: string; leadId?: string } = {}) => j<CodeListItem[]>(`/codes${qs(f)}`),
 
-  quotations: (q?: string) => j<CodeQuotation[]>(`/quotations${qs({ q })}`),
+  quotations: (f: { q?: string; status?: string; from?: string; to?: string; projectType?: string; leadId?: string } | string = {}) => j<CodeQuotation[]>(`/quotations${qs(typeof f === 'string' ? { q: f } : f)}`),
+  quotationOverview: () => j<QuoteOverview>('/quotations/overview'),
   quotation: (id: string) => j<CodeQuotation>(`/quotations/${id}`),
   createQuotation: (code: string) => j<CodeQuotation>('/quotations', send('POST', { code })),
+  createManualQuotation: (body: NewQuoteInput) => j<CodeQuotation>('/quotations', send('POST', body)),
   updateQuotation: (id: string, body: Partial<CodeQuotation>) => j<CodeQuotation>(`/quotations/${id}`, send('PATCH', body)),
   shareQuotation: (id: string) => j<CodeQuotation>(`/quotations/${id}/share`, send('POST')),
   reviseQuotation: (id: string) => j<CodeQuotation>(`/quotations/${id}/revise`, send('POST')),
-  setQuotationStatus: (id: string, status: 'Accepted' | 'Rejected') => j<CodeQuotation>(`/quotations/${id}/status`, send('POST', { status })),
+  duplicateQuotation: (id: string) => j<CodeQuotation>(`/quotations/${id}/duplicate`, send('POST')),
+  deleteQuotation: (id: string) => j<void>(`/quotations/${id}`, send('DELETE')),
+  setQuotationStatus: (id: string, status: Exclude<QuoteStatus, 'Draft'>) => j<CodeQuotation>(`/quotations/${id}/status`, send('POST', { status })),
+  quotationFollowUp: (id: string, body: { done?: boolean; next?: string | null; note?: string }) => j<CodeQuotation>(`/quotations/${id}/follow-up`, send('POST', body)),
+  quoteTemplates: () => j<QuoteTemplate[]>('/quote-templates'),
+  createQuoteTemplate: (body: Omit<QuoteTemplate, 'id' | 'builtin'>) => j<QuoteTemplate>('/quote-templates', send('POST', body)),
+  updateQuoteTemplate: (id: string, body: Partial<QuoteTemplate>) => j<QuoteTemplate>(`/quote-templates/${id}`, send('PATCH', body)),
+  deleteQuoteTemplate: (id: string) => j<void>(`/quote-templates/${id}`, send('DELETE')),
+  quotePresets: () => j<QuotePreset[]>('/quote-presets'),
+  createQuotePreset: (body: Omit<QuotePreset, 'id'>) => j<QuotePreset>('/quote-presets', send('POST', body)),
+  updateQuotePreset: (id: string, body: Partial<QuotePreset>) => j<QuotePreset>(`/quote-presets/${id}`, send('PATCH', body)),
+  deleteQuotePreset: (id: string) => j<void>(`/quote-presets/${id}`, send('DELETE')),
+  quoteCustomers: (q?: string) => j<QuoteCustomer[]>(`/quote-customers${qs({ q })}`),
   uploadQuotationPdf: (id: string, file: File) => upload<{ url: string }>(`/quotations/${id}/pdf`, file),
 
   followUps: (view: 'open' | 'done' | 'all' = 'open') => j<FollowUp[]>(`/follow-ups?view=${view}`),

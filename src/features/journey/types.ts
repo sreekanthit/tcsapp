@@ -197,25 +197,51 @@ export interface Design {
 
 export interface QuoteItem {
   room: string;
+  /** Short item name, such as "Wardrobe" */
+  name?: string;
   description: string;
   size: string;
   material: string;
   hardware: string;
   finish: string;
   scope: string;
+  length?: number | null;
+  width?: number | null;
+  height?: number | null;
   quantity: number;
   unit: string;
   rate: number;
   amount?: number;
 }
 
+export type QuoteStatus = 'Draft' | 'Sent' | 'Viewed' | 'Negotiation' | 'Approved' | 'Rejected' | 'Expired';
+export type ProjectType = 'full_home' | 'kitchen' | 'wardrobe' | 'custom';
+export interface QuotePackage { name: string; materials: string; work: string; services: string; price: number }
+export interface QuoteMaterials { include?: boolean; plywood?: string; laminateBrand?: string; laminateThickness?: string; hardwareBrand?: string; finish?: string; accessories?: string; labourNote?: string; installationNote?: string }
+
 export interface CodeQuotation {
   id: string;
   number: string;
   version: number;
-  designCodeId: string;
+  designCodeId: string | null;
   leadId: string;
-  status: 'Draft' | 'Shared' | 'Revised' | 'Accepted' | 'Rejected';
+  status: QuoteStatus;
+  storedStatus?: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  projectName: string;
+  projectLocation: string;
+  projectType: ProjectType;
+  bhk: string;
+  gstMode: 'exclusive' | 'inclusive';
+  materials: QuoteMaterials;
+  packages: QuotePackage[];
+  viewedAt: string | null;
+  approvedAt: string | null;
+  lastFollowUpAt: string | null;
+  nextFollowUpAt: string | null;
+  followUpNote: string;
   items: QuoteItem[];
   labour: number;
   installation: number;
@@ -236,8 +262,32 @@ export interface CodeQuotation {
   createdAt: string;
   updatedAt: string;
   code?: string;
-  designCode?: { id: string; code: string; designVersion: number; status: string; design: { id: string; name: string; version: number; lead: Partial<JLeadRow> } };
-  versions?: { id: string; version: number; status: string; grandTotal: number; createdAt: string; sharedAt: string | null; createdBy: string | null }[];
+  designCode?: { id: string; code: string; designVersion: number; status: string; design: { id: string; name: string; version: number; lead: Partial<JLeadRow> } } | null;
+  versions?: { id: string; version: number; status: string; grandTotal: number; createdAt: string; sharedAt: string | null; approvedAt?: string | null; createdBy: string | null }[];
+}
+
+export type QuoteLite = Pick<CodeQuotation, 'id' | 'number' | 'version' | 'status' | 'customerName' | 'customerPhone' | 'projectName' | 'projectType' | 'grandTotal' | 'createdAt' | 'updatedAt' | 'sharedAt' | 'approvedAt' | 'nextFollowUpAt' | 'lastFollowUpAt'>;
+export interface QuoteOverview {
+  counts: Record<'total' | 'Draft' | 'Sent' | 'Viewed' | 'Negotiation' | 'Approved' | 'Rejected' | 'Expired', number>;
+  values: { open: number; approved: number; total: number };
+  recent: QuoteLite[];
+  pending: QuoteLite[];
+  approved: QuoteLite[];
+  followUps: QuoteLite[];
+  months: { month: string; created: number; createdValue: number; approved: number; approvedValue: number }[];
+}
+export interface QuoteTemplate { id: string; name: string; projectType: ProjectType; bhk: string; items: QuoteItem[]; builtin: boolean }
+export interface QuotePreset { id: string; name: string; description: string; unit: string; rate: number }
+export interface QuoteCustomer { leadId: string | null; customerId: string | null; name: string; phone: string; email: string; location: string; bhk: string; code: string }
+export interface NewQuoteInput {
+  customer: { leadId?: string; customerId?: string; name: string; phone: string; email: string };
+  projectName: string;
+  projectLocation: string;
+  projectType: ProjectType;
+  bhk: string;
+  gstMode?: 'exclusive' | 'inclusive';
+  taxPercent?: number;
+  items?: QuoteItem[];
 }
 
 export interface FollowUp {

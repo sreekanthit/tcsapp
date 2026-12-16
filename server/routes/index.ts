@@ -62,7 +62,9 @@
  *  DELETE /designs/:id/rooms/:roomId, POST /designs/:id/renders, GET /designs/:id/check,
  *  POST /designs/:id/generate-code     the only way a design code is made
  *  GET /codes, GET /codes/:code
- *  GET/POST /quotations, GET/PATCH /quotations/:id, POST /quotations/:id/share | /revise | /status | /pdf
+ *  GET/POST /quotations, GET /quotations/overview, GET/PATCH/DELETE /quotations/:id,
+ *  POST /quotations/:id/share | /revise | /status | /pdf | /duplicate | /follow-up
+ *  /quote-templates, /quote-presets (CRUD), GET /quote-customers
  *  GET /follow-ups, POST /leads/:id/follow-ups, PATCH /follow-ups/:id
  *  GET /activity, GET /summary, GET /search
  *  Webhooks without sign-in live under /api/hooks (calling/hooks.ts), including the
@@ -170,12 +172,25 @@ api.post('/journey/designs/:id/generate-code', h(journey.generateCode));
 api.get('/journey/codes', h(journey.listCodes));
 api.get('/journey/codes/:code', h(journey.codeByValue));
 api.get('/journey/quotations', h(journey.listQuotations));
+api.get('/journey/quotations/overview', h(journey.quotationOverview));
+api.get('/journey/quote-templates', h(journey.listQuoteTemplates));
+api.post('/journey/quote-templates', h(journey.createQuoteTemplate));
+api.patch('/journey/quote-templates/:id', h(journey.updateQuoteTemplate));
+api.delete('/journey/quote-templates/:id', h(journey.deleteQuoteTemplate));
+api.get('/journey/quote-presets', h(journey.listQuotePresets));
+api.post('/journey/quote-presets', h(journey.createQuotePreset));
+api.patch('/journey/quote-presets/:id', h(journey.updateQuotePreset));
+api.delete('/journey/quote-presets/:id', h(journey.deleteQuotePreset));
+api.get('/journey/quote-customers', h(journey.quoteCustomers));
 api.post('/journey/quotations', h(journey.createQuotation));
 api.get('/journey/quotations/:id', h(journey.getQuotation));
 api.patch('/journey/quotations/:id', h(journey.updateQuotation));
 api.post('/journey/quotations/:id/share', h(journey.shareQuotation));
 api.post('/journey/quotations/:id/revise', h(journey.reviseQuotation));
 api.post('/journey/quotations/:id/status', h(journey.setQuotationStatus));
+api.post('/journey/quotations/:id/duplicate', h(journey.duplicateQuotation));
+api.post('/journey/quotations/:id/follow-up', h(journey.quotationFollowUp));
+api.delete('/journey/quotations/:id', h(journey.deleteQuotation));
 api.post('/journey/quotations/:id/pdf', upload.single('file'), h(journey.uploadQuotationPdf));
 api.get('/journey/follow-ups', h(journey.listFollowUps));
 api.post('/journey/leads/:id/follow-ups', h(journey.createFollowUp));

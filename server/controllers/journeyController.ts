@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { prisma } from '../services/prisma.js';
 import { HttpError } from '../middleware/errors.js';
 import { saveFile } from '../services/storage.js';
+import { normalizePhone } from '../calling/util.js';
 import {
   STAGES,
   STAGE_LABEL,
@@ -24,6 +25,7 @@ import {
   logActivity,
   missingForStage,
   nextDesignCode,
+  nextLeadCode,
   nextQuotationNumber,
   stageIndex,
   withUniqueRetry,
@@ -95,7 +97,7 @@ function stagePill(l: { stage: string; outcome: string }) {
 const listInclude = {
   consultations: { select: { status: true, createdAt: true } },
   siteVisits: { select: { status: true, createdAt: true } },
-  designs: { select: { version: true, discussionStatus: true, codes: { select: { status: true, code: true, quotations: { select: { status: true, createdAt: true, grandTotal: true } } } } } },
+  designs: { select: { version: true, discussionStatus: true, codes: { select: { status: true, code: true, quotations: { where: { deletedAt: null }, select: { status: true, createdAt: true, grandTotal: true } } } } } },
   followUps: { select: { status: true, createdAt: true, dueAt: true } },
 } satisfies Prisma.LeadInclude;
 
@@ -107,7 +109,7 @@ const fullInclude = {
   siteVisits: { orderBy: { createdAt: 'desc' }, include: { rooms: { orderBy: { position: 'asc' } } } },
   designs: {
     orderBy: { version: 'desc' },
-    include: { rooms: { orderBy: { position: 'asc' } }, codes: { orderBy: { generatedAt: 'desc' }, include: { quotations: { orderBy: [{ number: 'asc' }, { version: 'desc' }] } } } },
+    include: { rooms: { orderBy: { position: 'asc' } }, codes: { orderBy: { generatedAt: 'desc' }, include: { quotations: { where: { deletedAt: null }, orderBy: [{ number: 'asc' }, { version: 'desc' }] } } } },
   },
   followUps: { orderBy: { dueAt: 'desc' } },
   activity: { orderBy: { createdAt: 'desc' }, take: 80 },
@@ -134,21 +136,8 @@ function leadRow(l: ListLead) {
 
 const roomOut = (r: Prisma.RoomMeasurementGetPayload<object>) => ({ ...r, width: num(r.width), height: num(r.height), depth: num(r.depth), ceiling: num(r.ceiling), boxes: Array.isArray(r.boxes) ? r.boxes : [] });
 
-function quoteOut(q: Prisma.CodeQuotationGetPayload<object>) {
-  return {
-    ...q,
-    labour: num(q.labour),
-    installation: num(q.installation),
-    transport: num(q.transport),
-    discount: num(q.discount),
-    taxPercent: num(q.taxPercent),
-    subtotal: num(q.subtotal),
-    tax: num(q.tax),
-    grandTotal: num(q.grandTotal),
-  };
-}
 
-function leadOut(l: FullLead) {
+function leadOut(l: FullLead, extra: Prisma.CodeQuotationGetPayload<object>[] = []) {
   return {
     ...l,
     pill: stagePill(l),
@@ -156,7 +145,11 @@ function leadOut(l: FullLead) {
     siteVisits: l.siteVisits.map((v) => ({ ...v, rooms: v.rooms.map(roomOut) })),
     // Design data goes out without the quotations: Design Studio never sees prices.
     designs: l.designs.map((d) => ({ ...d, codes: d.codes.map(({ quotations, ...c }) => ({ ...c, quotationCount: quotations.length })) })),
-    quotations: l.designs.flatMap((d) => d.codes.flatMap((c) => c.quotations.map((q) => ({ ...quoteOut(q), code: c.code })))),
+    quotations: [
+      ...l.designs.flatMap((d) => d.codes.flatMap((c) => c.quotations.filter((q) => !q.deletedAt).map((q) => ({ ...quoteOut(q), code: c.code })))),
+      // Quotations typed in without a design code
+      ...extra.map((q) => ({ ...quoteOut(q), code: '' })),
+    ],
   };
 }
 
@@ -196,7 +189,8 @@ export async function listLeads(req: Request, res: Response) {
 export async function getLead(req: Request, res: Response) {
   const lead = await prisma.lead.findUnique({ where: { id: param(req, 'id') }, include: fullInclude });
   if (!lead) throw new HttpError(404, 'Lead not found');
-  res.json(leadOut(lead));
+  const typedIn = await prisma.codeQuotation.findMany({ where: { leadId: lead.id, designCodeId: null, deletedAt: null }, orderBy: [{ number: 'asc' }, { version: 'desc' }] });
+  res.json(leadOut(lead, typedIn));
 }
 
 const leadPatch = z.object({
@@ -834,86 +828,198 @@ export async function codeByValue(req: Request, res: Response) {
 /* Quotations (the only module with prices)                            */
 /* ------------------------------------------------------------------ */
 
+const num0 = (v: unknown) => num(v) ?? 0;
+
 const itemBody = z.object({
   room: z.string().max(80).default(''),
+  /** Short item name, such as "Wardrobe" or "TV unit" */
+  name: z.string().max(160).default(''),
   description: z.string().max(500).default(''),
   size: z.string().max(80).default(''),
   material: z.string().max(120).default(''),
   hardware: z.string().max(200).default(''),
   finish: z.string().max(120).default(''),
   scope: z.string().max(300).default(''),
+  length: z.number().min(0).max(100000).nullable().optional(),
+  width: z.number().min(0).max(100000).nullable().optional(),
+  height: z.number().min(0).max(100000).nullable().optional(),
   quantity: z.number().min(0).max(100000).default(1),
   unit: z.string().max(20).default('sqft'),
   rate: z.number().min(0).max(100000000).default(0),
 });
 
+const PROJECT_TYPES = ['full_home', 'kitchen', 'wardrobe', 'custom'] as const;
+const OPEN_STATUSES = ['Sent', 'Viewed', 'Negotiation'];
+const packageBody = z.object({ name: z.string().max(60), materials: z.string().max(2000).default(''), work: z.string().max(2000).default(''), services: z.string().max(2000).default(''), price: z.number().min(0).max(1000000000).default(0) });
+const str = (max: number) => z.string().trim().max(max).optional();
+
 const quoteBody = z.object({
-  items: z.array(itemBody).max(200).optional(),
+  items: z.array(itemBody).max(300).optional(),
   labour: z.number().min(0).optional(),
   installation: z.number().min(0).optional(),
   transport: z.number().min(0).optional(),
   discount: z.number().min(0).optional(),
   taxPercent: z.number().min(0).max(40).optional(),
+  gstMode: z.enum(['exclusive', 'inclusive']).optional(),
   inclusions: z.string().max(5000).optional(),
   exclusions: z.string().max(5000).optional(),
   assumptions: z.string().max(5000).optional(),
   milestones: z.array(z.object({ label: z.string().max(120), percent: z.number().min(0).max(100) })).max(12).optional(),
   validUntil: optDate,
   deliveryTimeline: z.string().max(300).optional(),
+  customerName: str(160),
+  customerPhone: str(20),
+  customerEmail: str(160),
+  projectName: str(160),
+  projectLocation: str(200),
+  projectType: z.enum(PROJECT_TYPES).optional(),
+  bhk: str(20),
+  materials: z.record(z.unknown()).optional(),
+  packages: z.array(packageBody).max(3).optional(),
 });
 
 type Item = z.infer<typeof itemBody> & { amount?: number };
+type Extra = { labour: number; installation: number; transport: number; discount: number; taxPercent: number; gstMode?: string };
 
-/** Totals are always worked out here, never trusted from the screen. */
-function totals(items: Item[], extra: { labour: number; installation: number; transport: number; discount: number; taxPercent: number }) {
+/** Totals are always worked out here, never trusted from the screen. Inclusive GST means the rates already hold the tax. */
+function totals(items: Item[], extra: Extra) {
   const priced = items.map((i) => ({ ...i, amount: money(i.quantity * i.rate) }));
   const subtotal = money(priced.reduce((s, i) => s + i.amount, 0) + extra.labour + extra.installation + extra.transport);
   const taxable = Math.max(0, subtotal - extra.discount);
+  if (extra.gstMode === 'inclusive') {
+    const tax = money((taxable * extra.taxPercent) / (100 + extra.taxPercent));
+    return { items: priced, subtotal, tax, grandTotal: money(taxable) };
+  }
   const tax = money((taxable * extra.taxPercent) / 100);
   return { items: priced, subtotal, tax, grandTotal: money(taxable + tax) };
 }
 
 const quoteInclude = { designCode: { include: { design: { select: { id: true, name: true, version: true, lead: { select: { id: true, name: true, leadCode: true, location: true, bhk: true, phone: true, email: true, propertyType: true } } } } } } } satisfies Prisma.CodeQuotationInclude;
+type QuoteRow = Prisma.CodeQuotationGetPayload<{ include: typeof quoteInclude }>;
+
+/** A sent quotation past its valid-until date reads as Expired. */
+function effectiveStatus(q: { status: string; validUntil: Date | null }) {
+  if (OPEN_STATUSES.includes(q.status) && q.validUntil && q.validUntil.getTime() < Date.now() - 24 * 3600 * 1000) return 'Expired';
+  return q.status;
+}
+
+function quoteOut<T extends Prisma.CodeQuotationGetPayload<object>>(q: T) {
+  return {
+    ...q,
+    status: effectiveStatus(q),
+    storedStatus: q.status,
+    labour: num(q.labour),
+    installation: num(q.installation),
+    transport: num(q.transport),
+    discount: num(q.discount),
+    taxPercent: num(q.taxPercent),
+    subtotal: num(q.subtotal),
+    tax: num(q.tax),
+    grandTotal: num(q.grandTotal),
+  };
+}
 
 async function getQuote(id: string) {
   const q = await prisma.codeQuotation.findUnique({ where: { id }, include: quoteInclude });
-  if (!q) throw new HttpError(404, 'Quotation not found');
+  if (!q || q.deletedAt) throw new HttpError(404, 'Quotation not found');
   return q;
 }
 
 async function quoteWithVersions(id: string) {
   const q = await getQuote(id);
-  const versions = await prisma.codeQuotation.findMany({ where: { number: q.number }, orderBy: { version: 'desc' }, select: { id: true, version: true, status: true, grandTotal: true, createdAt: true, sharedAt: true, createdBy: true } });
-  return { ...quoteOut(q), designCode: q.designCode, versions: versions.map((v) => ({ ...v, grandTotal: num(v.grandTotal) })) };
+  const versions = await prisma.codeQuotation.findMany({ where: { number: q.number }, orderBy: { version: 'desc' }, select: { id: true, version: true, status: true, validUntil: true, grandTotal: true, createdAt: true, sharedAt: true, approvedAt: true, createdBy: true } });
+  return { ...quoteOut(q), versions: versions.map((v) => ({ ...v, status: effectiveStatus(v), grandTotal: num(v.grandTotal) })) };
+}
+
+/** The newest version of each quotation, leaving out deleted ones. */
+async function latestQuotes(where: Prisma.CodeQuotationWhereInput = {}, take = 1000) {
+  const list = await prisma.codeQuotation.findMany({ where: { deletedAt: null, ...where }, include: quoteInclude, orderBy: [{ updatedAt: 'desc' }], take });
+  const latest = new Map<string, QuoteRow>();
+  for (const x of list) if (!latest.has(x.number) || latest.get(x.number)!.version < x.version) latest.set(x.number, x);
+  return [...latest.values()].map(quoteOut);
 }
 
 export async function listQuotations(req: Request, res: Response) {
-  const q = String(req.query.q ?? '').trim();
-  const list = await prisma.codeQuotation.findMany({
-    where: q ? { OR: [{ number: { contains: q, mode: 'insensitive' } }, { designCode: { code: { contains: q, mode: 'insensitive' } } }, { designCode: { design: { lead: { name: { contains: q, mode: 'insensitive' } } } } }] } : {},
-    include: quoteInclude,
-    orderBy: [{ updatedAt: 'desc' }],
-    take: 300,
+  const f = z
+    .object({ q: z.string().trim().max(120).optional(), status: z.string().max(20).optional(), from: z.string().max(40).optional(), to: z.string().max(40).optional(), projectType: z.string().max(20).optional(), leadId: z.string().max(40).optional() })
+    .parse(req.query);
+  const q = f.q ?? '';
+  const where: Prisma.CodeQuotationWhereInput = {
+    ...(q
+      ? {
+          OR: [
+            { number: { contains: q, mode: 'insensitive' } },
+            { customerName: { contains: q, mode: 'insensitive' } },
+            { customerPhone: { contains: q.replace(/\D/g, '') || q } },
+            { projectName: { contains: q, mode: 'insensitive' } },
+            { projectLocation: { contains: q, mode: 'insensitive' } },
+            { designCode: { code: { contains: q, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+    ...(f.projectType && f.projectType !== 'all' ? { projectType: f.projectType } : {}),
+    ...(f.leadId ? { leadId: f.leadId } : {}),
+    ...(f.from || f.to ? { createdAt: { ...(f.from ? { gte: new Date(f.from) } : {}), ...(f.to ? { lte: new Date(new Date(f.to).getTime() + 24 * 3600 * 1000 - 1) } : {}) } } : {}),
+  };
+  let rows = await latestQuotes(where, 600);
+  if (f.status && f.status !== 'all') rows = rows.filter((r) => (f.status === 'Sent' ? OPEN_STATUSES.includes(r.status) : r.status === f.status));
+  res.json(rows);
+}
+
+/** Everything the quotations dashboard shows, worked out from the saved quotations. */
+export async function quotationOverview(_req: Request, res: Response) {
+  const rows = await latestQuotes({}, 3000);
+  const by = (s: string) => rows.filter((r) => r.status === s);
+  const value = (a: typeof rows) => money(a.reduce((s, r) => s + (r.grandTotal ?? 0), 0));
+  const open = rows.filter((r) => OPEN_STATUSES.includes(r.status));
+  const pick = (r: (typeof rows)[number]) => ({ id: r.id, number: r.number, version: r.version, status: r.status, customerName: r.customerName, customerPhone: r.customerPhone, projectName: r.projectName, projectType: r.projectType, grandTotal: r.grandTotal, createdAt: r.createdAt, updatedAt: r.updatedAt, sharedAt: r.sharedAt, approvedAt: r.approvedAt, nextFollowUpAt: r.nextFollowUpAt, lastFollowUpAt: r.lastFollowUpAt });
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const start = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    const inMonth = (d: Date | null) => !!d && d >= start && d < end;
+    const made = rows.filter((r) => inMonth(r.createdAt));
+    const won = rows.filter((r) => r.status === 'Approved' && inMonth(r.approvedAt ?? r.updatedAt));
+    return { month: start.toISOString().slice(0, 7), created: made.length, createdValue: value(made), approved: won.length, approvedValue: value(won) };
   });
-  // Show the newest version of each quotation in the list.
-  const latest = new Map<string, (typeof list)[number]>();
-  for (const x of list) if (!latest.has(x.number) || latest.get(x.number)!.version < x.version) latest.set(x.number, x);
-  res.json([...latest.values()].map((x) => ({ ...quoteOut(x), designCode: x.designCode })));
+  res.json({
+    counts: { total: rows.length, Draft: by('Draft').length, Sent: open.length, Viewed: by('Viewed').length, Negotiation: by('Negotiation').length, Approved: by('Approved').length, Rejected: by('Rejected').length, Expired: by('Expired').length },
+    values: { open: value(open), approved: value(by('Approved')), total: value(rows) },
+    recent: rows.slice(0, 6).map(pick),
+    pending: [...open].sort((a, b) => +(a.sharedAt ?? a.updatedAt) - +(b.sharedAt ?? b.updatedAt)).slice(0, 6).map(pick),
+    approved: by('Approved').sort((a, b) => +(b.approvedAt ?? b.updatedAt) - +(a.approvedAt ?? a.updatedAt)).slice(0, 5).map(pick),
+    followUps: rows
+      .filter((r) => r.nextFollowUpAt && !['Approved', 'Rejected', 'Draft'].includes(r.status))
+      .sort((a, b) => +a.nextFollowUpAt! - +b.nextFollowUpAt!)
+      .slice(0, 8)
+      .map(pick),
+    months,
+  });
 }
 
 export async function getQuotation(req: Request, res: Response) {
   res.json(await quoteWithVersions(param(req, 'id')));
 }
 
-/** New quotation from a generated design code, with one line per room ready for rates. */
-export async function createQuotation(req: Request, res: Response) {
-  const { code } = z.object({ code: z.string().trim().min(1, 'Please choose a design code') }).parse(req.body);
-  const dc = await prisma.designCode.findUnique({ where: { code: code.toUpperCase() } });
-  if (!dc) throw new HttpError(404, 'No design with this code');
-  const snap = dc.snapshot as { rooms?: { name: string; roomType: string; configuration?: Record<string, unknown>; dimensions?: { width?: number; height?: number; depth?: number; unit?: string } }[] };
+const DEFAULT_TERMS = {
+  milestones: [
+    { label: 'Booking advance', percent: 10 },
+    { label: 'Design sign-off', percent: 40 },
+    { label: 'Material delivery', percent: 40 },
+    { label: 'Handover', percent: 10 },
+  ],
+  inclusions: 'Design, manufacturing, delivery and installation as listed.',
+  exclusions: 'Civil, electrical and plumbing work unless listed. Appliances.',
+  deliveryTimeline: '45 working days from design sign-off',
+};
+
+/** Lines for a quotation made from a generated design code, one per room ready for rates. */
+function itemsFromCode(snapshot: unknown): Item[] {
+  const snap = snapshot as { rooms?: { name: string; roomType: string; configuration?: Record<string, unknown>; dimensions?: { width?: number; height?: number; depth?: number; unit?: string } }[] };
   const FT: Record<string, number> = { ft: 1, in: 1 / 12, mm: 1 / 304.8, cm: 1 / 30.48, m: 3.28084 };
-  const items: Item[] = (snap.rooms ?? []).flatMap((r) => {
+  return (snap.rooms ?? []).flatMap((r) => {
     const c = r.configuration ?? {};
+    const base = { name: '', length: null, width: null, height: null };
     // A kitchen comes in as its own sections, each with its running feet, so each gets its own rate.
     if (r.roomType === 'kitchen') {
       const d = r.dimensions ?? {};
@@ -921,17 +1027,17 @@ export async function createQuotation(req: Request, res: Response) {
       const rft = money((Number(d.width) || 0) * f);
       const acc = Array.isArray(c.accessories) ? (c.accessories as string[]) : [];
       const common = { material: String(c.material ?? ''), finish: String(c.finish ?? ''), hardware: [...acc.filter((x) => x !== 'Loft'), ...(c.handle ? [String(c.handle)] : [])].join(', '), scope: String(c.scope ?? ''), rate: 0 };
-      const line = (description: string, quantity: number, unit: string, size: string): Item => ({ room: r.name, description, size, quantity, unit, ...common });
+      const line = (name: string, description: string, quantity: number, unit: string, size: string): Item => ({ ...base, room: r.name, name, description, size, quantity, unit, ...common, length: unit === 'rft' ? quantity : null });
       const out: Item[] = [];
       const kind = [c.type, c.layout].filter(Boolean).join(', ');
       const size = rft ? `${rft} ft run` : '';
-      if (c.base !== false) out.push(line(`Base cabinets${kind ? ` (${kind})` : ''}`, rft || 1, rft ? 'rft' : 'unit', size));
-      if (c.middle !== false) out.push(line('Middle (wall) cabinets', rft || 1, rft ? 'rft' : 'unit', size));
-      if (acc.includes('Loft')) out.push(line(`Loft cabinets${c.loftHeight ? `, ${c.loftHeight} ${d.unit ?? 'ft'} high` : ''}`, rft || 1, rft ? 'rft' : 'unit', size));
+      if (c.base !== false) out.push(line('Base cabinets', `Base cabinets${kind ? ` (${kind})` : ''}`, rft || 1, rft ? 'rft' : 'unit', size));
+      if (c.middle !== false) out.push(line('Middle (wall) cabinets', 'Middle (wall) cabinets', rft || 1, rft ? 'rft' : 'unit', size));
+      if (acc.includes('Loft')) out.push(line('Loft cabinets', `Loft cabinets${c.loftHeight ? `, ${c.loftHeight} ${d.unit ?? 'ft'} high` : ''}`, rft || 1, rft ? 'rft' : 'unit', size));
       const back = money((Number(c.backside) || 0) * f);
-      if (back > 0) out.push(line('Backside storage', back, 'rft', `${back} ft run`));
+      if (back > 0) out.push(line('Backside storage', 'Backside storage', back, 'rft', `${back} ft run`));
       const pantry = Math.round(Number(c.pantry) || 0);
-      if (pantry > 0) out.push(line('Pantry units', pantry, 'unit', ''));
+      if (pantry > 0) out.push(line('Pantry units', 'Pantry units', pantry, 'unit', ''));
       if (out.length) return out;
     }
     const d = r.dimensions ?? {};
@@ -940,65 +1046,169 @@ export async function createQuotation(req: Request, res: Response) {
     const loft = loftOn ? Number(c.loftHeight) || (d.unit === 'mm' ? 610 : d.unit === 'in' ? 24 : 2) : 0;
     // A wardrobe's area includes its loft on top.
     const h = (Number(d.height) || 0) + (r.roomType === 'wardrobe' ? loft : 0);
+    const ft = d.unit === 'ft' && w && h;
     return {
+      ...base,
       room: r.name,
+      name: r.roomType ? r.roomType.replace(/_/g, ' ').replace(/^\w/, (x) => x.toUpperCase()) : r.name,
       description: [c.type, c.layout, c.doors ? `${c.doors} doors` : '', r.roomType === 'wardrobe' && c.shelves != null ? `${c.shelves} shelves, ${c.rods ?? 0} rods, ${c.drawers ?? 0} drawers` : '', c.corner && c.corner !== 'None' ? `${c.corner} corner` : '', loft ? `loft ${loft} ${d.unit ?? 'ft'}` : ''].filter(Boolean).join(', ') || r.name,
       size: [d.width, d.height, d.depth].filter((x) => x !== undefined && x !== null).join(' × ') + (d.unit ? ` ${d.unit}` : ''),
       material: String(c.material ?? ''),
       hardware: [...(Array.isArray(c.accessories) ? (c.accessories as string[]) : c.hardware ? [String(c.hardware)] : []), ...(c.profile ? [`${c.profile} profile`] : []), ...(c.handle ? [String(c.handle)] : [])].join(', '),
       finish: String(c.finish ?? ''),
       scope: String(c.scope ?? ''),
-      quantity: d.unit === 'ft' && w && h ? money(w * h) : 1,
-      unit: d.unit === 'ft' && w && h ? 'sqft' : 'unit',
+      length: ft ? w : null,
+      height: ft ? h : null,
+      quantity: ft ? money(w * h) : 1,
+      unit: ft ? 'sqft' : 'unit',
       rate: 0,
     } as Item;
   });
-  const t = totals(items, { labour: 0, installation: 0, transport: 0, discount: 0, taxPercent: 18 });
+}
+
+const manualBody = z.object({
+  customer: z.object({
+    leadId: z.string().max(40).optional(),
+    customerId: z.string().max(40).optional(),
+    name: z.string().trim().min(1, 'Please enter the customer name').max(160),
+    phone: z.string().trim().max(20).default(''),
+    email: z.string().trim().max(160).default(''),
+  }),
+  projectName: z.string().trim().max(160).default(''),
+  projectLocation: z.string().trim().max(200).default(''),
+  projectType: z.enum(PROJECT_TYPES).default('custom'),
+  bhk: z.string().trim().max(20).default(''),
+  gstMode: z.enum(['exclusive', 'inclusive']).default('exclusive'),
+  taxPercent: z.number().min(0).max(40).default(18),
+  items: z.array(itemBody).max(300).default([]),
+});
+
+/** Finds the lead for a customer typed in a quotation, or makes one, so every quotation stays on a customer's record. */
+async function leadFor(c: z.infer<typeof manualBody>['customer'], extra: { location?: string; bhk?: string } = {}) {
+  if (c.leadId) {
+    const l = await prisma.lead.findUnique({ where: { id: c.leadId } });
+    if (l) return l;
+  }
+  if (c.customerId) {
+    const l = await prisma.lead.findUnique({ where: { customerId: c.customerId } });
+    if (l) return l;
+  }
+  const phone = normalizePhone(c.phone);
+  if (!phone) throw new HttpError(400, 'Please enter a valid 10 digit mobile number');
+  const byPhone = await prisma.lead.findUnique({ where: { phone } });
+  if (byPhone) return c.customerId && !byPhone.customerId ? prisma.lead.update({ where: { id: byPhone.id }, data: { customerId: c.customerId } }) : byPhone;
+  return withUniqueRetry(async () => prisma.lead.create({ data: { name: c.name, phone, email: c.email || null, location: extra.location || null, bhk: extra.bhk || null, source: c.customerId ? 'customer' : 'manual', customerId: c.customerId ?? null, leadCode: await nextLeadCode() } }));
+}
+
+/** A new quotation: from a generated design code, or typed in (new, quick or from a template). */
+export async function createQuotation(req: Request, res: Response) {
+  if (req.body && typeof req.body.code === 'string') {
+    const { code } = z.object({ code: z.string().trim().min(1, 'Please choose a design code') }).parse(req.body);
+    const dc = await prisma.designCode.findUnique({ where: { code: code.toUpperCase() }, include: { design: { select: { name: true } } } });
+    if (!dc) throw new HttpError(404, 'No design with this code');
+    const lead = await prisma.lead.findUnique({ where: { id: dc.leadId } });
+    const items = itemsFromCode(dc.snapshot);
+    const kinds = new Set(((dc.snapshot as { rooms?: { roomType: string }[] }).rooms ?? []).map((r) => r.roomType));
+    const projectType = kinds.size === 1 && kinds.has('kitchen') ? 'kitchen' : kinds.size === 1 && kinds.has('wardrobe') ? 'wardrobe' : kinds.size > 1 ? 'full_home' : 'custom';
+    const t = totals(items, { labour: 0, installation: 0, transport: 0, discount: 0, taxPercent: 18 });
+    const q = await withUniqueRetry(async () =>
+      prisma.codeQuotation.create({
+        data: {
+          number: await nextQuotationNumber(),
+          designCodeId: dc.id,
+          leadId: dc.leadId,
+          customerName: lead?.name ?? '',
+          customerPhone: lead?.phone ?? '',
+          customerEmail: lead?.email ?? '',
+          projectName: /^version \d+$/i.test(dc.design?.name ?? '') ? '' : dc.design?.name ?? '',
+          projectLocation: lead?.location ?? '',
+          bhk: lead?.bhk ?? '',
+          projectType,
+          items: json(t.items),
+          subtotal: t.subtotal,
+          tax: t.tax,
+          grandTotal: t.grandTotal,
+          milestones: json(DEFAULT_TERMS.milestones),
+          inclusions: DEFAULT_TERMS.inclusions,
+          exclusions: DEFAULT_TERMS.exclusions,
+          validUntil: new Date(Date.now() + 15 * 24 * 3600 * 1000),
+          deliveryTimeline: DEFAULT_TERMS.deliveryTimeline,
+          createdBy: actor(req),
+        },
+      }),
+    );
+    await logActivity(req, { leadId: dc.leadId, entity: 'quotation', entityId: q.id, action: 'created', summary: `Quotation ${q.number} started from code ${dc.code}` });
+    return res.status(201).json(await quoteWithVersions(q.id));
+  }
+  const b = manualBody.parse(req.body);
+  const lead = await leadFor(b.customer, { location: b.projectLocation, bhk: b.bhk });
+  const t = totals(b.items, { labour: 0, installation: 0, transport: 0, discount: 0, taxPercent: b.taxPercent, gstMode: b.gstMode });
   const q = await withUniqueRetry(async () =>
     prisma.codeQuotation.create({
       data: {
         number: await nextQuotationNumber(),
-        designCodeId: dc.id,
-        leadId: dc.leadId,
+        leadId: lead.id,
+        customerName: b.customer.name,
+        customerPhone: lead.phone,
+        customerEmail: b.customer.email || lead.email || '',
+        projectName: b.projectName,
+        projectLocation: b.projectLocation || lead.location || '',
+        projectType: b.projectType,
+        bhk: b.bhk || lead.bhk || '',
+        gstMode: b.gstMode,
+        taxPercent: b.taxPercent,
         items: json(t.items),
         subtotal: t.subtotal,
         tax: t.tax,
         grandTotal: t.grandTotal,
-        milestones: json([
-          { label: 'Booking advance', percent: 10 },
-          { label: 'Design sign-off', percent: 40 },
-          { label: 'Material delivery', percent: 40 },
-          { label: 'Handover', percent: 10 },
-        ]),
-        inclusions: 'Design, manufacturing, delivery and installation as listed.',
-        exclusions: 'Civil, electrical and plumbing work unless listed. Appliances.',
+        milestones: json(DEFAULT_TERMS.milestones),
+        inclusions: DEFAULT_TERMS.inclusions,
+        exclusions: DEFAULT_TERMS.exclusions,
         validUntil: new Date(Date.now() + 15 * 24 * 3600 * 1000),
-        deliveryTimeline: '45 working days from design sign-off',
+        deliveryTimeline: DEFAULT_TERMS.deliveryTimeline,
         createdBy: actor(req),
       },
     }),
   );
-  await logActivity(req, { leadId: dc.leadId, entity: 'quotation', entityId: q.id, action: 'created', summary: `Quotation ${q.number} started from code ${dc.code}` });
+  await advanceStage(req, lead.id, 'quotation');
+  await logActivity(req, { leadId: lead.id, entity: 'quotation', entityId: q.id, action: 'created', summary: `Quotation ${q.number} started for ${b.customer.name}` });
   res.status(201).json(await quoteWithVersions(q.id));
 }
 
 export async function updateQuotation(req: Request, res: Response) {
   const id = param(req, 'id');
   const q = await getQuote(id);
-  if (!['Draft', 'Revised'].includes(q.status)) throw new HttpError(409, `This version is ${q.status}. Make a revision to change it.`);
+  if (q.status !== 'Draft') throw new HttpError(409, `This quotation is ${effectiveStatus(q)}. Create a revision to change it.`);
   const b = quoteBody.parse(req.body);
   const extra = {
-    labour: b.labour ?? num(q.labour)!,
-    installation: b.installation ?? num(q.installation)!,
-    transport: b.transport ?? num(q.transport)!,
-    discount: b.discount ?? num(q.discount)!,
-    taxPercent: b.taxPercent ?? num(q.taxPercent)!,
+    labour: b.labour ?? num0(q.labour),
+    installation: b.installation ?? num0(q.installation),
+    transport: b.transport ?? num0(q.transport),
+    discount: b.discount ?? num0(q.discount),
+    taxPercent: b.taxPercent ?? num0(q.taxPercent),
+    gstMode: b.gstMode ?? q.gstMode,
   };
   const t = totals(b.items ?? ((q.items as Item[]) ?? []), extra);
   await prisma.codeQuotation.update({
     where: { id },
     data: {
-      ...(defined({ inclusions: b.inclusions, exclusions: b.exclusions, assumptions: b.assumptions, deliveryTimeline: b.deliveryTimeline, validUntil: toDate(b.validUntil), milestones: b.milestones ? json(b.milestones) : undefined }) as object),
+      ...(defined({
+        inclusions: b.inclusions,
+        exclusions: b.exclusions,
+        assumptions: b.assumptions,
+        deliveryTimeline: b.deliveryTimeline,
+        validUntil: toDate(b.validUntil),
+        milestones: b.milestones ? json(b.milestones) : undefined,
+        customerName: b.customerName,
+        customerPhone: b.customerPhone,
+        customerEmail: b.customerEmail,
+        projectName: b.projectName,
+        projectLocation: b.projectLocation,
+        projectType: b.projectType,
+        bhk: b.bhk,
+        materials: b.materials ? json(b.materials) : undefined,
+        packages: b.packages ? json(b.packages) : undefined,
+      }) as object),
       ...extra,
       items: json(t.items),
       subtotal: t.subtotal,
@@ -1006,42 +1216,76 @@ export async function updateQuotation(req: Request, res: Response) {
       grandTotal: t.grandTotal,
     },
   });
-  await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: 'updated', summary: `Quotation ${q.number} v${q.version} saved`, before: { grandTotal: num(q.grandTotal) }, after: { grandTotal: t.grandTotal } });
+  if (num0(q.grandTotal) !== t.grandTotal) await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: 'updated', summary: `Quotation ${q.number} v${q.version} saved`, before: { grandTotal: num(q.grandTotal) }, after: { grandTotal: t.grandTotal } });
   res.json(await quoteWithVersions(id));
 }
 
+/** Marks the quotation as sent. Nothing is sent from here: the person shares it themselves. */
 export async function shareQuotation(req: Request, res: Response) {
   const id = param(req, 'id');
   const q = await getQuote(id);
-  if (!['Draft', 'Revised', 'Shared'].includes(q.status)) throw new HttpError(409, `This version is already ${q.status}`);
+  if (!['Draft', ...OPEN_STATUSES].includes(q.status)) throw new HttpError(409, `This quotation is already ${effectiveStatus(q)}`);
   if (!(q.items as Item[]).some((i) => i.rate > 0)) return res.status(422).json({ error: 'Please add rates before sharing', missing: ['Rates for the line items'] });
   await prisma.$transaction(async (tx) => {
-    await tx.codeQuotation.update({ where: { id }, data: { status: 'Shared', sharedAt: new Date() } });
+    await tx.codeQuotation.update({ where: { id }, data: { status: q.status === 'Draft' ? 'Sent' : q.status, sharedAt: new Date(), ...(q.nextFollowUpAt ? {} : { nextFollowUpAt: new Date(Date.now() + 2 * 24 * 3600 * 1000) }) } });
     await advanceStage(req, q.leadId, 'follow_up', tx);
-    await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: 'shared', summary: `Quotation ${q.number} v${q.version} shared with the customer` }, tx);
+    await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: 'shared', summary: `Quotation ${q.number} v${q.version} marked as sent` }, tx);
   });
   res.json(await quoteWithVersions(id));
 }
 
-/** A revision copies the version into a new one; the earlier version is kept as it was. */
+/** A revision copies the version into a new draft; the earlier version is kept as it was. */
 export async function reviseQuotation(req: Request, res: Response) {
   const id = param(req, 'id');
   const q = await getQuote(id);
   const latest = await prisma.codeQuotation.findFirst({ where: { number: q.number }, orderBy: { version: 'desc' } });
   if (latest && latest.id !== id) throw new HttpError(409, `Version ${latest.version} is newer. Revise that one.`);
-  const { id: _id, createdAt: _c, updatedAt: _u, designCode: _d, sharedAt: _s, ...copy } = q;
-  const made = await prisma.codeQuotation.create({ data: { ...copy, items: json(copy.items), milestones: json(copy.milestones), version: q.version + 1, status: 'Revised', createdBy: actor(req) } });
+  if (q.status === 'Draft') throw new HttpError(409, 'This version is still a draft, so you can edit it directly');
+  const { id: _id, createdAt: _c, updatedAt: _u, designCode: _d, sharedAt: _s, viewedAt: _v, approvedAt: _a, ...copy } = q;
+  const made = await prisma.codeQuotation.create({ data: { ...copy, items: json(copy.items), milestones: json(copy.milestones), materials: json(copy.materials), packages: json(copy.packages), version: q.version + 1, status: 'Draft', createdBy: actor(req) } });
   await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: made.id, action: 'revised', summary: `Quotation ${q.number} revised to v${made.version} (v${q.version} kept)` });
   res.status(201).json(await quoteWithVersions(made.id));
 }
 
+/** A copy under a new number, for another customer or a fresh start. */
+export async function duplicateQuotation(req: Request, res: Response) {
+  const q = await getQuote(param(req, 'id'));
+  const { id: _id, createdAt: _c, updatedAt: _u, designCode: _d, sharedAt: _s, viewedAt: _v, approvedAt: _a, lastFollowUpAt: _l, nextFollowUpAt: _n, number: _no, version: _ve, status: _st, ...copy } = q;
+  const made = await withUniqueRetry(async () =>
+    prisma.codeQuotation.create({ data: { ...copy, number: await nextQuotationNumber(), version: 1, status: 'Draft', followUpNote: '', items: json(copy.items), milestones: json(copy.milestones), materials: json(copy.materials), packages: json(copy.packages), validUntil: new Date(Date.now() + 15 * 24 * 3600 * 1000), createdBy: actor(req) } }),
+  );
+  await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: made.id, action: 'created', summary: `Quotation ${made.number} copied from ${q.number} v${q.version}` });
+  res.status(201).json(await quoteWithVersions(made.id));
+}
+
+/** Hides the quotation and its versions. An approved quotation stays on record. */
+export async function deleteQuotation(req: Request, res: Response) {
+  const q = await getQuote(param(req, 'id'));
+  const versions = await prisma.codeQuotation.findMany({ where: { number: q.number }, select: { status: true } });
+  if (versions.some((v) => v.status === 'Approved')) throw new HttpError(409, 'An approved quotation is kept on record. Create a revision instead.');
+  await prisma.codeQuotation.updateMany({ where: { number: q.number }, data: { deletedAt: new Date() } });
+  await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: q.id, action: 'deleted', summary: `Quotation ${q.number} deleted` });
+  res.status(204).end();
+}
+
 export async function setQuotationStatus(req: Request, res: Response) {
   const id = param(req, 'id');
-  const { status } = z.object({ status: z.enum(['Accepted', 'Rejected']) }).parse(req.body);
+  const { status } = z.object({ status: z.enum(['Sent', 'Viewed', 'Negotiation', 'Approved', 'Rejected', 'Expired']) }).parse(req.body);
   const q = await getQuote(id);
-  if (q.status !== 'Shared') throw new HttpError(409, 'Only a shared quotation can be accepted or rejected');
-  await prisma.codeQuotation.update({ where: { id }, data: { status } });
-  await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: status.toLowerCase(), summary: `Customer ${status.toLowerCase()} quotation ${q.number} v${q.version}` });
+  if (q.status === 'Draft') throw new HttpError(409, 'Mark the quotation as sent first');
+  if (q.status === 'Approved') throw new HttpError(409, 'This quotation is approved. Create a revision to change it.');
+  await prisma.codeQuotation.update({ where: { id }, data: { status, ...(status === 'Viewed' && !q.viewedAt ? { viewedAt: new Date() } : {}), ...(status === 'Approved' ? { approvedAt: new Date(), nextFollowUpAt: null } : {}), ...(status === 'Rejected' ? { nextFollowUpAt: null } : {}) } });
+  await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: status.toLowerCase(), summary: `Quotation ${q.number} v${q.version} marked ${status}` });
+  res.json(await quoteWithVersions(id));
+}
+
+/** Records a follow-up the person made and when the next one is due. Nothing is sent or called from here. */
+export async function quotationFollowUp(req: Request, res: Response) {
+  const id = param(req, 'id');
+  const b = z.object({ done: z.boolean().default(true), next: optDate, note: z.string().max(1000).optional() }).parse(req.body);
+  const q = await getQuote(id);
+  await prisma.codeQuotation.update({ where: { id }, data: { ...(b.done ? { lastFollowUpAt: new Date() } : {}), ...(b.next !== undefined ? { nextFollowUpAt: toDate(b.next) } : {}), ...(b.note !== undefined ? { followUpNote: b.note } : {}) } });
+  if (b.done) await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: 'follow_up', summary: `Followed up on ${q.number}${b.note ? `: ${b.note.slice(0, 120)}` : ''}` });
   res.json(await quoteWithVersions(id));
 }
 
@@ -1054,6 +1298,110 @@ export async function uploadQuotationPdf(req: Request, res: Response) {
   const stored = await saveFile('quotations', file.buffer, 'application/pdf', `${q.number}_v${q.version}`);
   await logActivity(req, { leadId: q.leadId, entity: 'quotation', entityId: id, action: 'pdf', summary: `PDF made for ${q.number} v${q.version}`, after: { url: stored.url } });
   res.json({ url: stored.url });
+}
+
+/* ------------------------------------------------------------------ */
+/* Quotation templates, saved items and customer search                */
+/* ------------------------------------------------------------------ */
+
+type TItem = { room: string; name: string; unit: string };
+const t = (room: string, ...rows: [string, string][]): TItem[] => rows.map(([name, unit]) => ({ room, name, unit }));
+const KITCHEN = t('Kitchen', ['Base cabinets', 'rft'], ['Wall cabinets', 'rft'], ['Loft cabinets', 'rft'], ['Countertop', 'rft'], ['Accessories', 'ls']);
+const bedroom = (room: string) => t(room, ['Wardrobe', 'sqft'], ['Wardrobe loft', 'sqft'], ['Bed with storage', 'nos'], ['Side tables', 'nos']);
+const LIVING = t('Living Room', ['TV unit', 'sqft'], ['Shoe rack', 'sqft'], ['False ceiling', 'sqft']);
+
+/** Built-in layouts. They carry rooms and items only, never prices. */
+const BUILTIN_TEMPLATES = [
+  { id: 'builtin-2bhk', name: '2BHK', projectType: 'full_home', bhk: '2BHK', items: [...LIVING, ...bedroom('Master Bedroom'), ...bedroom('Guest Bedroom'), ...KITCHEN, ...t('Pooja', ['Pooja unit', 'sqft'])] },
+  { id: 'builtin-3bhk', name: '3BHK', projectType: 'full_home', bhk: '3BHK', items: [...LIVING, ...bedroom('Master Bedroom'), ...bedroom("Children's Bedroom"), ...t("Children's Bedroom", ['Study table', 'nos']), ...bedroom('Guest Bedroom'), ...KITCHEN, ...t('Pooja', ['Pooja unit', 'sqft'])] },
+  { id: 'builtin-4bhk', name: '4BHK', projectType: 'full_home', bhk: '4BHK', items: [...LIVING, ...t('Dining', ['Crockery unit', 'sqft']), ...bedroom('Master Bedroom'), ...t('Master Bedroom', ['Dresser', 'nos']), ...bedroom("Children's Bedroom"), ...t("Children's Bedroom", ['Study table', 'nos']), ...bedroom('Guest Bedroom'), ...bedroom('Bedroom 4'), ...KITCHEN, ...t('Pooja', ['Pooja unit', 'sqft'])] },
+  { id: 'builtin-villa', name: 'Villa', projectType: 'full_home', bhk: 'Villa', items: [...LIVING, ...t('Dining', ['Crockery unit', 'sqft']), ...bedroom('Master Bedroom'), ...t('Master Bedroom', ['Walk-in wardrobe', 'sqft'], ['Dresser', 'nos']), ...bedroom("Children's Bedroom"), ...bedroom('Guest Bedroom'), ...bedroom('Bedroom 4'), ...KITCHEN, ...t('Kitchen', ['Tall pantry unit', 'nos']), ...t('Pooja', ['Pooja unit', 'sqft']), ...t('Other', ['Staircase storage', 'sqft'], ['Home office unit', 'sqft'])] },
+  { id: 'builtin-kitchen', name: 'Kitchen Only', projectType: 'kitchen', bhk: '', items: [...KITCHEN, ...t('Kitchen', ['Tall unit', 'nos'], ['Backsplash', 'sqft'], ['Hob and chimney fitting', 'ls'])] },
+  { id: 'builtin-wardrobe', name: 'Wardrobe Only', projectType: 'wardrobe', bhk: '', items: t('Wardrobe', ['Wardrobe', 'sqft'], ['Wardrobe loft', 'sqft'], ['Internal accessories', 'nos']) },
+  { id: 'builtin-custom', name: 'Custom', projectType: 'custom', bhk: '', items: [] as TItem[] },
+];
+
+const templateBody = z.object({
+  name: z.string().trim().min(1, 'Please name the template').max(80),
+  projectType: z.enum(PROJECT_TYPES).default('custom'),
+  bhk: z.string().trim().max(20).default(''),
+  items: z.array(itemBody).max(300).default([]),
+});
+
+export async function listQuoteTemplates(_req: Request, res: Response) {
+  const saved = await prisma.quoteTemplate.findMany({ orderBy: { updatedAt: 'desc' } });
+  res.json([
+    ...BUILTIN_TEMPLATES.map((x) => ({ ...x, builtin: true, items: x.items.map((i) => ({ ...i, description: '', quantity: 1, rate: 0 })) })),
+    ...saved.map((x) => ({ ...x, builtin: false })),
+  ]);
+}
+
+export async function createQuoteTemplate(req: Request, res: Response) {
+  const b = templateBody.parse(req.body);
+  const made = await prisma.quoteTemplate.create({ data: { ...b, items: json(b.items), createdBy: actor(req) } });
+  res.status(201).json({ ...made, builtin: false });
+}
+
+export async function updateQuoteTemplate(req: Request, res: Response) {
+  const id = param(req, 'id');
+  if (id.startsWith('builtin-')) throw new HttpError(409, 'Built-in templates stay as they are. Duplicate it to change it.');
+  const b = templateBody.partial().parse(req.body);
+  const made = await prisma.quoteTemplate.update({ where: { id }, data: { ...(defined({ name: b.name, projectType: b.projectType, bhk: b.bhk }) as object), ...(b.items ? { items: json(b.items) } : {}) } });
+  res.json({ ...made, builtin: false });
+}
+
+export async function deleteQuoteTemplate(req: Request, res: Response) {
+  const id = param(req, 'id');
+  if (id.startsWith('builtin-')) throw new HttpError(409, 'Built-in templates cannot be deleted');
+  await prisma.quoteTemplate.delete({ where: { id } });
+  res.status(204).end();
+}
+
+const presetBody = z.object({ name: z.string().trim().min(1, 'Please name the item').max(160), description: z.string().max(500).default(''), unit: z.string().max(20).default('sqft'), rate: z.number().min(0).max(100000000).default(0) });
+
+export async function listQuotePresets(_req: Request, res: Response) {
+  const list = await prisma.quotePreset.findMany({ orderBy: { name: 'asc' } });
+  res.json(list.map((p) => ({ ...p, rate: num(p.rate) })));
+}
+
+export async function createQuotePreset(req: Request, res: Response) {
+  const b = presetBody.parse(req.body);
+  const p = await prisma.quotePreset.create({ data: b });
+  res.status(201).json({ ...p, rate: num(p.rate) });
+}
+
+/** Changing a saved item's rate never changes quotations already made with it. */
+export async function updateQuotePreset(req: Request, res: Response) {
+  const b = presetBody.partial().parse(req.body);
+  const p = await prisma.quotePreset.update({ where: { id: param(req, 'id') }, data: defined(b) });
+  res.json({ ...p, rate: num(p.rate) });
+}
+
+export async function deleteQuotePreset(req: Request, res: Response) {
+  await prisma.quotePreset.delete({ where: { id: param(req, 'id') } });
+  res.status(204).end();
+}
+
+/** Customers to pick from when starting a quotation: leads and customers, most recent first. */
+export async function quoteCustomers(req: Request, res: Response) {
+  const q = String(req.query.q ?? '').trim().slice(0, 80);
+  const digits = q.replace(/\D/g, '');
+  const leads = await prisma.lead.findMany({
+    where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, ...(digits ? [{ phone: { contains: digits } }] : []), { leadCode: { contains: q, mode: 'insensitive' } }] } : {},
+    orderBy: { updatedAt: 'desc' },
+    take: 8,
+    select: { id: true, name: true, phone: true, email: true, location: true, bhk: true, customerId: true, leadCode: true },
+  });
+  const customers = await prisma.customer.findMany({
+    where: { ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, ...(digits ? [{ phone: { contains: digits } }] : [])] } : {}), id: { notIn: leads.map((l) => l.customerId).filter((x): x is string => !!x) } },
+    orderBy: { updatedAt: 'desc' },
+    take: 6,
+    select: { id: true, name: true, phone: true, email: true, city: true },
+  });
+  res.json([
+    ...leads.map((l) => ({ leadId: l.id, customerId: l.customerId, name: l.name, phone: l.phone, email: l.email ?? '', location: l.location ?? '', bhk: l.bhk ?? '', code: l.leadCode ?? '' })),
+    ...customers.map((c) => ({ leadId: null, customerId: c.id, name: c.name, phone: c.phone, email: c.email ?? '', location: c.city ?? '', bhk: '', code: '' })),
+  ]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1171,7 +1519,7 @@ export async function summary(_req: Request, res: Response) {
     prisma.siteVisit.findMany({ where: { scheduledAt: { gte: start, lt: end } }, include: { lead: { select: { id: true, name: true, leadCode: true } } }, orderBy: { scheduledAt: 'asc' } }),
     prisma.activityLog.findMany({ include: { lead: { select: { id: true, name: true, leadCode: true } } }, orderBy: { createdAt: 'desc' }, take: 15 }),
     prisma.designCode.count(),
-    prisma.codeQuotation.count({ where: { sharedAt: { not: null } } }),
+    prisma.codeQuotation.count({ where: { sharedAt: { not: null }, deletedAt: null } }),
   ]);
   const outcome = Object.fromEntries(byOutcome.map((o) => [o.outcome, o._count._all])) as Record<string, number>;
   const total = byOutcome.reduce((s, o) => s + o._count._all, 0);
@@ -1203,7 +1551,7 @@ export async function search(req: Request, res: Response) {
   const [leads, codes, quotations] = await Promise.all([
     prisma.lead.findMany({ where: { OR: [{ name: { contains: q, mode: 'insensitive' } }, { leadCode: { contains: q, mode: 'insensitive' } }, ...(digits.length >= 4 ? [{ phone: { contains: digits } }] : []), { location: { contains: q, mode: 'insensitive' } }] }, select: { id: true, name: true, leadCode: true, location: true, stage: true, outcome: true }, take: 8 }),
     prisma.designCode.findMany({ where: { code: { contains: q, mode: 'insensitive' } }, select: { id: true, code: true, leadId: true, status: true }, take: 5 }),
-    prisma.codeQuotation.findMany({ where: { number: { contains: q, mode: 'insensitive' } }, select: { id: true, number: true, version: true, status: true }, orderBy: { version: 'desc' }, take: 5 }),
+    prisma.codeQuotation.findMany({ where: { number: { contains: q, mode: 'insensitive' }, deletedAt: null }, select: { id: true, number: true, version: true, status: true }, orderBy: { version: 'desc' }, take: 5 }),
   ]);
   res.json({ leads, codes, quotations });
 }
