@@ -5,9 +5,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { HashRouter } from 'react-router-dom';
-import { CssBaseline, ThemeProvider } from '@mui/material';
+import { CssBaseline } from '@mui/material';
 import { store } from './store';
-import { theme } from './theme';
+import { BrandedTheme } from './components/layout/BrandedTheme';
 import { NotifierProvider } from './components/common/Notifier';
 import App from './App';
 import { AppErrorBoundary, watchForNewBuild } from './components/common/AppErrorBoundary';
@@ -18,7 +18,7 @@ watchForNewBuild();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Provider store={store}>
-      <ThemeProvider theme={theme}>
+      <BrandedTheme>
         <CssBaseline />
         <NotifierProvider>
           {/* HashRouter (#/page) works on any static host and inside the online demo. */}
@@ -28,7 +28,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             </AppErrorBoundary>
           </HashRouter>
         </NotifierProvider>
-      </ThemeProvider>
+      </BrandedTheme>
     </Provider>
   </React.StrictMode>,
 );

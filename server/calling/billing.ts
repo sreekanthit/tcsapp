@@ -11,7 +11,7 @@
  */
 import { createHmac } from 'node:crypto';
 import type { Agreement, BillingOrder, Customer, Lead, Payment, PaymentInstalment, Prisma } from '@prisma/client';
-import { prisma } from '../services/prisma.js';
+import { prisma, prismaAll } from '../services/prisma.js';
 import { config } from '../services/config.js';
 import { HttpError } from '../middleware/errors.js';
 import { callingEnv } from './env.js';
@@ -19,6 +19,7 @@ import { sendLeadMessage } from './messages.js';
 import { getSettings, indiaClock, indiaDay, normalizePhone, type Settings } from './util.js';
 import type { MessageChannel, MessageKind } from './providers/messaging.js';
 import type { Lang } from './prompts.js';
+import { currentCompanyId } from '../services/tenant.js';
 
 export type OrderFull = BillingOrder & { customer: Customer; instalments: PaymentInstalment[]; payments: Payment[] };
 
@@ -72,6 +73,12 @@ export function amountInWords(n: number): string {
 
 /* ---------------- Numbers (TCS-INV-2026-0001) ---------------- */
 
+/** The company's letters at the start of its numbers (TCS for The Cubik Spaces). */
+export async function companyCode() {
+  const c = await prismaAll.company.findUnique({ where: { id: currentCompanyId() }, select: { code: true } });
+  return c?.code ?? 'TCS';
+}
+
 export type NumberKind = 'ORD' | 'INV' | 'AGR' | 'PO';
 
 async function lastNumber(kind: NumberKind, prefix: string) {
@@ -84,7 +91,7 @@ async function lastNumber(kind: NumberKind, prefix: string) {
 
 /** Runs `create` with the next free number; retries if two people save at the same moment. */
 export async function withNextNumber<T>(kind: NumberKind, create: (number: string) => Promise<T>): Promise<T> {
-  const prefix = `TCS-${kind}-${indiaDay().slice(0, 4)}-`;
+  const prefix = `${await companyCode()}-${kind}-${indiaDay().slice(0, 4)}-`;
   for (let attempt = 0; attempt < 6; attempt++) {
     const last = await lastNumber(kind, prefix);
     const next = (last ? Number(last.slice(prefix.length)) || 0 : 0) + 1 + attempt;
@@ -199,7 +206,7 @@ export async function ensureClientLead(customer: Customer): Promise<Lead> {
   if (lead) return lead;
   const phone = normalizePhone(customer.phone);
   if (!phone) throw new HttpError(400, "This customer's phone number is not a valid Indian mobile number. Edit the customer first.");
-  const byPhone = await prisma.lead.findUnique({ where: { phone } });
+  const byPhone = await prisma.lead.findFirst({ where: { phone } });
   lead = byPhone
     ? await prisma.lead.update({ where: { id: byPhone.id }, data: { customerId: byPhone.customerId ?? customer.id, email: byPhone.email ?? customer.email } })
     : await prisma.lead.create({ data: { name: customer.name, phone, email: customer.email, location: customer.city, source: 'customer', customerId: customer.id, status: 'Converted', convertedAt: new Date() } });

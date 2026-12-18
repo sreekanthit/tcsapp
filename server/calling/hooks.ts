@@ -16,7 +16,8 @@
 import crypto from 'node:crypto';
 import express, { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { prisma } from '../services/prisma.js';
+import { prisma, prismaAll } from '../services/prisma.js';
+import { runAsCompany } from '../services/tenant.js';
 import { asyncHandler as h, HttpError } from '../middleware/errors.js';
 import { callingEnv } from './env.js';
 import { normalizePhone, getSettings } from './util.js';
@@ -67,7 +68,7 @@ const truthy = (v: unknown) => v === true || ['true', 'yes', 'y', '1', 'on', 'ag
 async function upsertLead(input: { name: string; phone: string; email?: string | null; source: string; sourceRef?: string | null; location?: string | null; bhk?: string | null; notes?: string; consentCall: boolean; consentWhatsapp: boolean; consentEmail?: boolean; consentOffers?: boolean; consentNote: string; language?: string | null; consentSource: ConsentSource; consentWording?: string | null }) {
   const phone = normalizePhone(input.phone);
   if (!phone) throw new HttpError(400, 'Invalid phone number');
-  const existing = await prisma.lead.findUnique({ where: { phone } });
+  const existing = await prisma.lead.findFirst({ where: { phone } });
   const settings = await getSettings();
   const consentMeta = { source: input.consentSource, wording: input.consentWording ?? input.consentNote, recordedBy: 'customer' };
   if (existing) {
@@ -193,7 +194,7 @@ hooks.post(
         for (const m of ch.value?.messages ?? []) {
           const phone = normalizePhone(m.from);
           if (!phone) continue;
-          const lead = await prisma.lead.findUnique({ where: { phone } });
+          const lead = await prisma.lead.findFirst({ where: { phone } });
           if (!lead) continue;
           const body = (m.text?.body ?? '').trim();
           const stop = /^(stop|unsubscribe|opt.?out|వద్దు|बंद|रोकें)\b/i.test(body);
@@ -250,13 +251,14 @@ hooks.get(
     const id = typeof req.query.l === 'string' ? req.query.l : '';
     const t = typeof req.query.t === 'string' ? req.query.t : '';
     const good = id && t.length === 32 && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(unsubscribeToken(id)));
-    const lead = good ? await prisma.lead.findUnique({ where: { id } }) : null;
-    if (lead) {
+    const owner = good ? await prismaAll.lead.findUnique({ where: { id }, select: { companyId: true } }) : null;
+    const lead = owner ? await runAsCompany(owner.companyId, () => prisma.lead.findUnique({ where: { id } })) : null;
+    if (lead && owner) await runAsCompany(owner.companyId, async () => {
       await prisma.lead.update({ where: { id }, data: { consentEmail: false, consentOffers: false, notes: `${lead.notes}\nUnsubscribed from emails and offers on ${new Date().toISOString().slice(0, 10)} (email link).`.trim() } });
       await recordConsentChanges(id, lead, { consentEmail: false, consentOffers: false }, { source: 'email_link', wording: 'Clicked the unsubscribe link in an email', recordedBy: 'customer' });
       await prisma.callLog.create({ data: { leadId: id, direction: 'inbound', channel: 'email', mode: 'live', provider: 'link', status: 'completed', outcome: 'opted_out', messageText: 'Unsubscribed from emails and offers', triggeredBy: 'inbound', startedAt: new Date(), endedAt: new Date() } });
-    }
-    res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>The Cubik Spaces</h2><p>${lead ? 'You will not get more emails or offers from us.' : 'This link is not valid.'}</p></body>`);
+    });
+    res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>${lead ? 'Done' : 'Sorry'}</h2><p>${lead ? 'You will not get more emails or offers from us.' : 'This link is not valid.'}</p></body>`);
   }),
 );
 
@@ -266,16 +268,21 @@ function goodDocToken(kind: 'invoice' | 'agreement', id: string, t: unknown) {
   const want = docToken(kind, id);
   return typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want));
 }
-const notValid = (res: Response) => res.status(404).type('html').send('<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>The Cubik Spaces</h2><p>This link is not valid.</p></body>');
+const notValid = (res: Response) => res.status(404).type('html').send('<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;padding:32px;max-width:520px;margin:auto"><h2>Link not valid</h2><p>This link is not valid. Please ask the company for a new one.</p></body>');
 
 hooks.get(
   '/invoice/:id',
   h(async (req, res) => {
     const id = String(req.params.id ?? '');
     if (!goodDocToken('invoice', id, req.query.t)) return notValid(res);
-    const payment = await prisma.payment.findUnique({ where: { id }, include: { order: { include: { customer: true, instalments: true, quotation: true } } } });
+    // The link is signed for this payment; show it with its own company's details.
+    const owner = await prismaAll.payment.findUnique({ where: { id }, select: { companyId: true } });
+    if (!owner) return notValid(res);
+    const { payment, rules } = await runAsCompany(owner.companyId, async () => ({
+      payment: await prisma.payment.findUnique({ where: { id }, include: { order: { include: { customer: true, instalments: true, quotation: true } } } }),
+      rules: (await getActivePricing()).rules,
+    }));
     if (!payment) return notValid(res);
-    const { rules } = await getActivePricing();
     res.set('Cache-Control', 'private, no-store').type('html').send(invoiceHtml({ company: rules.company, order: payment.order, payment }));
   }),
 );
@@ -285,9 +292,13 @@ hooks.get(
   h(async (req, res) => {
     const id = String(req.params.id ?? '');
     if (!goodDocToken('agreement', id, req.query.t)) return notValid(res);
-    const agreement = await prisma.agreement.findUnique({ where: { id }, include: { order: { include: { customer: true } } } });
+    const owner = await prismaAll.agreement.findUnique({ where: { id }, select: { companyId: true } });
+    if (!owner) return notValid(res);
+    const { agreement, rules } = await runAsCompany(owner.companyId, async () => ({
+      agreement: await prisma.agreement.findUnique({ where: { id }, include: { order: { include: { customer: true } } } }),
+      rules: (await getActivePricing()).rules,
+    }));
     if (!agreement || agreement.status === 'cancelled') return notValid(res);
-    const { rules } = await getActivePricing();
     res.set('Cache-Control', 'private, no-store').type('html').send(agreementHtml({ company: rules.company, order: agreement.order, agreement }));
   }),
 );

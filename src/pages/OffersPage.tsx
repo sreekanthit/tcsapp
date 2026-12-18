@@ -19,6 +19,7 @@ import { callingApi, CallingError, needsServerMessage } from '../features/callin
 import { fmtDateTime, LANG_LABEL, SOURCE_LABEL, STATUS_LABEL } from '../features/calling/labels';
 import { getMode } from '../services/api';
 import type { Lang, Offer, OfferAudience, OfferPreview, Score } from '../features/calling/types';
+import { BRAND } from '../features/brand';
 
 type Draft = Pick<Offer, 'title' | 'text' | 'channel' | 'audience'> & { id?: string };
 
@@ -30,9 +31,9 @@ const AUDIENCE_STATUSES = Object.fromEntries(Object.entries(STATUS_LABEL).filter
 
 const preview = (lang: Lang, text: string) =>
   ({
-    en: `Hi Ravi, ${text} – The Cubik Spaces. Reply STOP to stop offers.`,
-    te: `నమస్కారం Ravi గారు, ${text} – The Cubik Spaces. ఆఫర్లు వద్దంటే STOP అని రిప్లై చేయండి.`,
-    hi: `नमस्ते Ravi जी, ${text} – The Cubik Spaces. ऑफ़र बंद करने के लिए STOP लिखकर भेजें।`,
+    en: `Hi Ravi, ${text} – ${BRAND.name}. Reply STOP to stop offers.`,
+    te: `నమస్కారం Ravi గారు, ${text} – ${BRAND.name}. ఆఫర్లు వద్దంటే STOP అని రిప్లై చేయండి.`,
+    hi: `नमस्ते Ravi जी, ${text} – ${BRAND.name}. ऑफ़र बंद करने के लिए STOP लिखकर भेजें।`,
   })[lang];
 
 function resultText(o: Offer) {

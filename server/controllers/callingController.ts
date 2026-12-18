@@ -19,7 +19,9 @@ import { DEFAULT_KNOWLEDGE } from '../calling/knowledge.js';
 import { recordConsentChanges } from '../calling/consent.js';
 import { nextLeadCode, logActivity } from '../services/journey.js';
 import { label } from '../calling/agent.js';
-import { getSettings, indiaDate, indiaDay, normalizePhone, addDays } from '../calling/util.js';
+import { callingSettingsId, getSettings, indiaDate, indiaDay, normalizePhone, addDays } from '../calling/util.js';
+import { currentCompanyId, isOwnerCompany } from '../services/tenant.js';
+import { checkLeadLimit } from '../services/saas.js';
 import type { Lang } from '../calling/prompts.js';
 
 const param = (req: Request, k: string) => String(req.params[k] ?? '');
@@ -132,8 +134,9 @@ export async function getLead(req: Request, res: Response) {
 export async function createLead(req: Request, res: Response) {
   const input = leadSchema.parse(req.body);
   const data = leadData(input);
-  const existing = await prisma.lead.findUnique({ where: { phone: data.phone as string } });
+  const existing = await prisma.lead.findFirst({ where: { phone: data.phone as string } });
   if (existing) return res.status(409).json({ error: 'A lead with this phone number already exists', lead: existing });
+  await checkLeadLimit(currentCompanyId());
   const sc = rescore(data);
   const settings = await getSettings();
   const auto = settings.autoCallNewLeads && !settings.testMode && input.consentCall ? { nextFollowUpAt: new Date(), followUpReason: 'new_lead' } : {};
@@ -208,7 +211,7 @@ export async function leadForCustomer(req: Request, res: Response) {
   if (!lead) {
     const phone = normalizePhone(customer.phone);
     if (!phone) throw new HttpError(400, "This customer's phone number is not a valid Indian mobile number. Edit the customer first.");
-    const byPhone = await prisma.lead.findUnique({ where: { phone } });
+    const byPhone = await prisma.lead.findFirst({ where: { phone } });
     lead = byPhone
       ? await prisma.lead.update({ where: { id: byPhone.id }, data: { customerId: byPhone.customerId ?? customer.id } })
       : await prisma.lead.create({ data: { name: customer.name, phone, email: customer.email, location: customer.city, source: 'customer', customerId: customer.id, leadCode: await nextLeadCode() } });
@@ -433,7 +436,7 @@ const settingsSchema = z.object({
 }).partial();
 
 export async function getCallingSettings(_req: Request, res: Response) {
-  res.json({ settings: await getSettings(), providers: providerStatus(), defaults: { knowledgeBase: DEFAULT_KNOWLEDGE } });
+  res.json({ settings: await getSettings(), providers: providerStatus(), defaults: { knowledgeBase: DEFAULT_KNOWLEDGE }, ownNumbers: isOwnerCompany() });
 }
 
 export async function updateCallingSettings(req: Request, res: Response) {
@@ -442,11 +445,12 @@ export async function updateCallingSettings(req: Request, res: Response) {
   if (input.callStartHour != null && input.callStartHour < 9) throw new HttpError(400, 'Calls cannot start before 9 AM (TRAI calling-hours rule)');
   if (input.callEndHour != null && input.callEndHour > 21) throw new HttpError(400, 'Calls must end by 9 PM (TRAI calling-hours rule)');
   if (input.salesTeam) input.salesTeam = input.salesTeam.map((p) => ({ ...p, phone: normalizePhone(p.phone) ?? p.phone }));
+  if (input.testMode === false && !isOwnerCompany()) throw new HttpError(400, 'Live calls, WhatsApp and email need your own phone number and WhatsApp account. Test mode stays on until The Cubik Spaces sets them up for you.');
   if (input.testMode === false && !providerStatus().liveCallsReady && !providerStatus().messaging.ready && !providerStatus().email.ready) throw new HttpError(400, 'Live calls, WhatsApp and email are not set up yet, so test mode has to stay on. See the setup steps on this page.');
   const current = await getSettings();
   const data: Record<string, unknown> = { ...input };
   if (input.knowledgeBase) data.knowledgeBase = { ...current.knowledgeBase, ...input.knowledgeBase };
-  await prisma.callingSettings.update({ where: { id: 'default' }, data: data as Prisma.CallingSettingsUpdateInput });
+  await prisma.callingSettings.update({ where: { id: callingSettingsId() }, data: data as Prisma.CallingSettingsUpdateInput });
   res.json({ settings: await getSettings(), providers: providerStatus() });
 }
 

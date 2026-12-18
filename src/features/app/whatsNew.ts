@@ -12,6 +12,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.17.0',
+    date: '18 Dec 2026',
+    title: 'The app as a service: other interiors companies can now sign up and use it',
+    items: [
+      'A new company signs up from the sign-in page and gets a 14 day free trial. Each company sees only its own leads, customers, quotations, payments and team.',
+      'Company Profile: each company adds its own logo, name and colours. They show on every screen and on quotation PDFs.',
+      'Subscription page with Starter, Professional and Enterprise plans, monthly or yearly, usage against the plan and plan bills. Payments are in test mode: no money is taken.',
+      'Administration now lets you change a team member\'s role or stop them signing in.',
+      'Super Admin (The Cubik Spaces team only): every company with its plan, trial and usage. Give more trial days, change plan, pause or restart a company, and edit plans and prices.',
+      'The Cubik Spaces keeps all its data, logins and look as the first company. Calls and WhatsApp for other companies stay in test mode.',
+    ],
+  },
+  {
     version: '1.16.0',
     date: '16 Dec 2026',
     title: 'A new Quotations section: dashboard, five-step builder, follow-ups and a premium PDF',

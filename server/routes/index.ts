@@ -2,7 +2,11 @@
  * All API routes, mounted at /api.
  *
  *  GET  /health                       server + database status
- *  POST /auth/login                   sign in → { token, user }
+ *  POST /auth/login                   sign in → { token, user, company }
+ *  POST /auth/signup                  a new company signs up (14 day free trial)
+ *  GET/PUT /company                   the company's profile, logo and colours
+ *  GET /subscription, POST /subscription/checkout   plans and plan bills (payments in test mode)
+ *  /platform/companies, /platform/plans   super admin (The Cubik Spaces team)
  *  GET  /auth/me                      current user
  *  GET/POST /users                    (admin) list / create users
  *  GET/POST/PUT/DELETE /materials     material catalogue (changes: admin)
@@ -73,7 +77,8 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { asyncHandler as h } from '../middleware/errors.js';
-import { loginRateLimit, requireAdmin, requireAuth } from '../middleware/auth.js';
+import { loginRateLimit, requireAdmin, requireAuth, requirePlatformAdmin } from '../middleware/auth.js';
+import * as company from '../controllers/companyController.js';
 import * as auth from '../controllers/authController.js';
 import * as calling from '../controllers/callingController.js';
 import * as offers from '../controllers/offersController.js';
@@ -104,18 +109,31 @@ api.get(
 );
 
 api.post('/auth/login', loginRateLimit, h(auth.login));
+// A new interior company signs up for a free trial (no payment details asked).
+api.post('/auth/signup', loginRateLimit, h(auth.signup));
 
 // Everything below needs a signed-in user.
 api.use(requireAuth);
 api.get('/auth/me', h(auth.me));
 api.get('/users', requireAdmin, h(auth.listUsers));
 api.post('/users', requireAdmin, h(auth.createUser));
+api.patch('/users/:id', requireAdmin, h(auth.updateUser));
+// The signed-in company: profile, logo and colours, plan and plan bills
+api.get('/company', h(company.getCompany));
+api.put('/company', h(company.updateCompany));
+api.get('/subscription', h(company.subscription));
+api.post('/subscription/checkout', h(company.checkout));
+// Super admin: every company (The Cubik Spaces team only)
+api.get('/platform/companies', requirePlatformAdmin, h(company.platformCompanies));
+api.patch('/platform/companies/:id', requirePlatformAdmin, h(company.platformUpdateCompany));
+api.get('/platform/plans', requirePlatformAdmin, h(company.platformPlans));
+api.patch('/platform/plans/:id', requirePlatformAdmin, h(company.platformUpdatePlan));
 
 api.get('/materials', h(materials.list));
-api.post('/materials', requireAdmin, h(materials.create));
-api.put('/materials/:id', requireAdmin, h(materials.update));
-api.delete('/materials/:id', requireAdmin, h(materials.remove));
-api.post('/uploads/texture', requireAdmin, upload.single('file'), h(materials.uploadTexture));
+api.post('/materials', requirePlatformAdmin, h(materials.create));
+api.put('/materials/:id', requirePlatformAdmin, h(materials.update));
+api.delete('/materials/:id', requirePlatformAdmin, h(materials.remove));
+api.post('/uploads/texture', requirePlatformAdmin, upload.single('file'), h(materials.uploadTexture));
 
 api.get('/pricing', h(pricing.get));
 api.put('/pricing', requireAdmin, h(pricing.update));

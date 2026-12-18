@@ -6,7 +6,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../services/config.js';
-import { prisma } from '../services/prisma.js';
+import { prismaAll } from '../services/prisma.js';
+import { rememberCompanyName, runAsCompany } from '../services/tenant.js';
+import { companyAccess } from '../services/saas.js';
 import { HttpError } from './errors.js';
 
 export interface AuthUser {
@@ -14,6 +16,9 @@ export interface AuthUser {
   name: string;
   email: string;
   role: 'admin' | 'designer';
+  companyId: string;
+  /** The Cubik Spaces team: can see and manage every company */
+  platformAdmin: boolean;
 }
 
 declare module 'express-serve-static-core' {
@@ -37,13 +42,28 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     } catch {
       throw new HttpError(401, 'Your session has expired. Please sign in again.');
     }
-    const user = await prisma.user.findUnique({ where: { id: String(payload.sub) } });
+    const user = await prismaAll.user.findUnique({ where: { id: String(payload.sub) } });
     if (!user || !user.isActive) throw new HttpError(401, 'Account not found or disabled');
-    req.user = { id: user.id, name: user.name, email: user.email, role: user.role };
-    next();
+    const company = await prismaAll.company.findUnique({ where: { id: user.companyId } });
+    if (!company) throw new HttpError(401, 'Account not found or disabled');
+    rememberCompanyName(company.id, company.name);
+    const access = companyAccess(company);
+    // A paused company cannot sign in; after a trial or plan ends the work can still be
+    // read and the plan renewed, but nothing new can be saved.
+    if (access.state === 'paused' && !user.platformAdmin) throw new HttpError(403, access.message);
+    const renewing = /^\/(auth|company|subscription)(\/|$)/.test(req.path);
+    if (!access.canWrite && !renewing && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) throw new HttpError(402, access.message);
+    req.user = { id: user.id, name: user.name, email: user.email, role: user.role, companyId: user.companyId, platformAdmin: user.platformAdmin };
+    runAsCompany(user.companyId, () => next());
   } catch (e) {
     next(e);
   }
+}
+
+/** The Cubik Spaces team only (super admin screens, shared catalogue). */
+export function requirePlatformAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user?.platformAdmin) return next(new HttpError(403, 'Only The Cubik Spaces team can do this'));
+  next();
 }
 
 export function requireAdmin(req: Request, _res: Response, next: NextFunction) {

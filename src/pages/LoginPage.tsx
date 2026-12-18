@@ -5,8 +5,8 @@
 import fullLogoUrl from '../assets/brand/logo-full.png';
 import { BRAND } from '../features/brand';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Card, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { Link as RouterLink, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Alert, Box, Button, Card, CircularProgress, Link, Stack, TextField, Typography } from '@mui/material';
 import { useAppDispatch, useAppSelector } from '../hooks/store';
 import { login } from '../features/app/authSlice';
 import { Logo } from '../components/layout/Logo';
@@ -67,6 +67,11 @@ export default function LoginPage() {
               {busy ? <CircularProgress size={22} color="inherit" /> : 'Sign in'}
             </Button>
           </Stack>
+          {backend === 'server' && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 3, textAlign: 'center' }}>
+              New interiors company? <Link component={RouterLink} to="/signup" data-testid="signup-link">Create a company account</Link>
+            </Typography>
+          )}
           {backend === 'demo' && (
             <Alert severity="info" sx={{ mt: 3, fontSize: 13 }}>
               <b>Demo mode</b> (no server connected). Data is saved in this browser.

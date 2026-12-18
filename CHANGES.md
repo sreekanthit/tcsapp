@@ -1,3 +1,53 @@
+# What's new: the app as a service for other interior companies (1.17.0, 18 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm --prefix server run db:deploy`, then `npm run build`.
+   The database step is needed this time. It adds the companies, plans and plan bills tables and
+   marks all your existing leads, customers, quotations, projects and users as The Cubik Spaces.
+3. Open the app (or restart the server if you run it on its own).
+
+Nothing changes for The Cubik Spaces: same logins, same data, same logo and colours. Everyone who
+was an admin before is now also a super admin, who can see and manage the other companies.
+
+## What changed
+
+1. **Company sign up**: on the server version the sign in page has "Create a company account". A new
+   company gives its name, city, phone and its first administrator, and starts a 14 day free trial.
+2. **Each company's data is kept apart**: leads, customers, design codes, quotations, projects,
+   payments, team chat, calls and settings belong to one company only. The material catalogue is
+   shared and only The Cubik Spaces can change it; each company sets its own rates in Price
+   Management.
+3. **Company Profile** (Settings): logo, name, tagline, contact details and colours. The logo and
+   colours show in the menu, on buttons and on quotation PDFs. Quotation numbers start again at 1
+   for each company.
+4. **Team members**: an admin adds designers and other admins, changes roles and can stop someone
+   signing in. Each plan has a limit on team members.
+5. **Subscription**: the current plan, days left, team and lead usage, plan bills, and the plans to
+   choose from, monthly or yearly with two months free. A banner shows when a trial is ending or has
+   ended. When a trial ends, the company can still open everything but cannot add or change data
+   until it picks a plan. There are 5 extra days after a paid plan runs out.
+6. **Super Admin** (for The Cubik Spaces): every company with its plan, trial days left, team, leads
+   and quotations. You can add trial days, change a company's plan, pause or restart a company, keep
+   notes, and edit the plans and prices.
+7. **Getting started card** on a new company's dashboard: logo and colours, rates, a team member, the
+   first lead and the first quotation.
+8. **Messages to customers** use each company's own name.
+
+## Choices made for you (all can be changed later)
+
+- Free trial of 14 days, with 5 team members and 100 leads.
+- Starter Rs. 1,999 a month (3 team members, 300 leads), Professional Rs. 4,999 (10 team members),
+  Enterprise Rs. 9,999 (no limit). Yearly price is ten months. GST 18% is added. Edit them in
+  Super Admin, Plans and prices.
+- Payments are in test mode only. Choosing a plan switches it on and saves a test bill (numbers like
+  CS-SUB-2026-0001), but no card is asked for and no money is taken. A real payment gateway can be
+  added later with your own keys.
+- Calls, WhatsApp and emails stay in test mode for every company except The Cubik Spaces, so other
+  companies cannot send anything to customers from your numbers.
+- A paused company cannot sign in.
+
 # What's new: premium quotation module (1.16.0, 16 Dec 2026)
 
 ## How to update

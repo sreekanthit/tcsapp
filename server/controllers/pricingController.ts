@@ -6,11 +6,20 @@ import { pricingToDb, toApiPricing } from '../services/mappers.js';
 import { HttpError } from '../middleware/errors.js';
 import type { PricingRules } from '../services/shared.js';
 import { withKitchenDefaults } from '../services/shared.js';
+import type { Prisma } from '@prisma/client';
+import { isOwnerCompany } from '../services/tenant.js';
+import type { AccessoryItem } from '../services/shared.js';
 
 /** Active pricing rules as used by the pricing engine (throws if the DB was never seeded). */
 export async function getActivePricing(): Promise<{ id: string; rules: PricingRules }> {
   const rule = await prisma.pricingRule.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'desc' } });
   if (!rule) throw new HttpError(500, 'No pricing rules found. Run "npm run db:seed" in the server folder.');
+  // Each company keeps its own accessory prices on its rules; older Cubik rules use the Hardware table.
+  if (Array.isArray(rule.accessories)) {
+    const rules = toApiPricing(rule, []);
+    rules.accessories = rule.accessories as unknown as AccessoryItem[];
+    return { id: rule.id, rules };
+  }
   const accessories = await prisma.hardware.findMany({ where: { kind: 'accessory', isActive: true }, orderBy: { sortOrder: 'asc' } });
   return { id: rule.id, rules: toApiPricing(rule, accessories) };
 }
@@ -30,7 +39,9 @@ export async function update(req: Request, res: Response) {
   await prisma.$transaction(async (tx) => {
     // New version of the rules; the old one is kept for existing quotations.
     await tx.pricingRule.updateMany({ where: { isActive: true }, data: { isActive: false } });
-    await tx.pricingRule.create({ data: { ...pricingToDb(r), isActive: true, createdById: req.user?.id } });
+    await tx.pricingRule.create({ data: { ...pricingToDb(r), accessories: r.accessories as unknown as Prisma.InputJsonValue, isActive: true, createdById: req.user?.id } });
+    // The shared Hardware table is The Cubik Spaces' list; other companies keep theirs on the rules only.
+    if (!isOwnerCompany()) return;
     // Accessories: upsert the ones sent, deactivate the ones removed.
     const ids = r.accessories.map((a) => a.id);
     await tx.hardware.updateMany({ where: { kind: 'accessory', id: { notIn: ids } }, data: { isActive: false } });

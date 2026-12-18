@@ -3,7 +3,7 @@
  * Business overview, user accounts, system status and data backup.
  */
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, LinearProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, LinearProgress, MenuItem, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/PersonAddAlt1Outlined';
 import DownloadIcon from '@mui/icons-material/DownloadRounded';
 import { useAppSelector } from '../hooks/store';
@@ -23,6 +23,9 @@ export default function AdminPage() {
   const customers = useAppSelector((s) => s.customers.items);
   const materials = useAppSelector((s) => s.materials.items);
   const pricing = useAppSelector((s) => s.pricing.rules);
+  const me = useAppSelector((s) => s.auth.user);
+  const company = useAppSelector((s) => s.auth.company);
+  const [seats, setSeats] = useState<{ used: number; max: number } | null>(null);
   const [users, setUsers] = useState<User[] | null>(null);
   const [usersError, setUsersError] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
@@ -32,6 +35,21 @@ export default function AdminPage() {
   useEffect(() => {
     api.listUsers().then(setUsers).catch((e) => setUsersError(e.message));
   }, []);
+  useEffect(() => {
+    if (backend !== 'server' || !company || company.isOwner) return;
+    api.getCompany().then((r) => setSeats({ used: r.usage.users, max: r.plan?.maxUsers ?? 0 })).catch(() => undefined);
+  }, [backend, company, users]);
+
+  /** Change a team member's role, or switch their sign-in off and on. */
+  const changeUser = async (u: User, data: { role?: User['role']; isActive?: boolean }) => {
+    try {
+      const saved = await api.updateUser(u.id, data);
+      setUsers((prev) => (prev ?? []).map((x) => (x.id === u.id ? saved : x)));
+      notify(data.isActive === false ? `${u.name} can no longer sign in` : data.isActive ? `${u.name} can sign in again` : 'Role changed', 'success');
+    } catch (err) {
+      notify((err as Error).message, 'error');
+    }
+  };
 
   const byStatus = (Object.keys(STATUS_COLOR) as ProjectStatus[]).map((s) => ({ s, n: projects.filter((p) => p.status === s).length }));
   const approved = quotations.filter((q) => q.status === 'Approved');
@@ -67,7 +85,7 @@ export default function AdminPage() {
 
   return (
     <>
-      <PageHeader title="Administration" subtitle="Business overview, users and system" actions={<Button startIcon={<DownloadIcon />} variant="outlined" color="inherit" onClick={backup}>Download data backup</Button>} />
+      <PageHeader title="Administration" subtitle="Business overview, team members and system" actions={<Button startIcon={<DownloadIcon />} variant="outlined" color="inherit" onClick={backup}>Download data backup</Button>} />
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {[
           ['Approved value', formatINR(approved.reduce((a, q) => a + q.breakdown.total, 0))],
@@ -107,7 +125,10 @@ export default function AdminPage() {
         <Grid item xs={12} md={7}>
           <Card sx={{ p: 2.5 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-              <Typography variant="subtitle2">Users</Typography>
+              <Box>
+                <Typography variant="subtitle2">Team members</Typography>
+                {seats && <Typography variant="caption" color="text.secondary" data-testid="seat-usage">{seats.max ? `${seats.used} of ${seats.max} seats on your plan in use` : `${seats.used} active members`}</Typography>}
+              </Box>
               <Button size="small" startIcon={<AddIcon />} onClick={() => setDialog(true)} disabled={backend !== 'server'}>Add user</Button>
             </Stack>
             {backend !== 'server' && <Alert severity="info" sx={{ mb: 1 }}>Adding users needs the server. Demo mode has one admin and one designer account.</Alert>}
@@ -116,11 +137,34 @@ export default function AdminPage() {
               <LinearProgress color="secondary" />
             ) : (
               <Table size="small">
-                <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Email</TableCell><TableCell>Role</TableCell></TableRow></TableHead>
+                <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Email</TableCell><TableCell>Role</TableCell>{backend === 'server' && <TableCell align="center">Can sign in</TableCell>}</TableRow></TableHead>
                 <TableBody>
-                  {users?.map((u) => (
-                    <TableRow key={u.id}><TableCell>{u.name}</TableCell><TableCell>{u.email}</TableCell><TableCell><Chip size="small" label={u.role} color={u.role === 'admin' ? 'secondary' : 'default'} /></TableCell></TableRow>
-                  ))}
+                  {users?.map((u) => {
+                    const self = u.id === me?.id;
+                    return (
+                      <TableRow key={u.id} sx={{ opacity: u.isActive === false ? 0.55 : 1 }}>
+                        <TableCell>{u.name}{self && <Chip size="small" label="You" sx={{ ml: 1, height: 18, fontSize: 10 }} />}{u.platformAdmin && <Chip size="small" label="Super admin" sx={{ ml: 1, height: 18, fontSize: 10 }} />}</TableCell>
+                        <TableCell>{u.email}</TableCell>
+                        <TableCell>
+                          {backend === 'server' && !self ? (
+                            <TextField select size="small" variant="standard" value={u.role} onChange={(e) => changeUser(u, { role: e.target.value as User['role'] })} inputProps={{ 'aria-label': `Role of ${u.name}` }}>
+                              <MenuItem value="designer">Designer</MenuItem>
+                              <MenuItem value="admin">Administrator</MenuItem>
+                            </TextField>
+                          ) : (
+                            <Chip size="small" label={u.role} color={u.role === 'admin' ? 'secondary' : 'default'} />
+                          )}
+                        </TableCell>
+                        {backend === 'server' && (
+                          <TableCell align="center">
+                            <Tooltip title={self ? 'You cannot switch off your own sign-in' : u.isActive === false ? 'Let them sign in again' : 'Stop them signing in (their work stays)'}>
+                              <span><Switch size="small" checked={u.isActive !== false} disabled={self} onChange={(e) => changeUser(u, { isActive: e.target.checked })} inputProps={{ 'aria-label': `${u.name} can sign in` }} /></span>
+                            </Tooltip>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}

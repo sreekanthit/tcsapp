@@ -9,7 +9,7 @@
  * `detectBackend()` is called once at startup. All screens use the functions
  * exported here and never need to know which mode is active.
  */
-import type { Customer, FloorPlan, Material, PricingRules, Project, Quotation, User } from '../types';
+import type { Company, CompanyUsage, Customer, FloorPlan, Material, PlatformCompany, PricingRules, Project, Quotation, SaasInvoice, SaasPlan, SubscriptionInfo, User } from '../types';
 import { DEFAULT_MATERIALS } from '../features/materials/catalogue';
 import { DEFAULT_PRICING } from '../features/pricing/engine';
 import { withKitchenDefaults } from '../features/kitchen/pricing';
@@ -144,30 +144,39 @@ export function fileToDataUrl(file: File | Blob): Promise<string> {
 
 export const api = {
   /* ---------- Auth ---------- */
-  async login(email: string, password: string): Promise<User> {
+  async login(email: string, password: string): Promise<{ user: User; company: Company | null }> {
     if (mode === 'server') {
-      const res = await http<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      const res = await http<{ token: string; user: User; company: Company | null }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       token = res.token;
       safeStorage.set('cubik.token', res.token);
-      return res.user;
+      return { user: res.user, company: res.company };
     }
     const u = DEMO_USERS.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === password);
     if (!u) throw new ApiError('Incorrect email or password.', 401);
     const { password: _pw, ...user } = u;
     void _pw;
     LS.set('user', user);
-    return user;
+    return { user, company: null };
   },
-  async me(): Promise<User | null> {
+  /** A new company starts its free trial. Server mode only. */
+  async signup(data: { companyName: string; city?: string; phone?: string; name: string; email: string; password: string }): Promise<{ user: User; company: Company }> {
+    if (mode !== 'server') throw new ApiError('Company sign-up needs the server. The online demo uses The Cubik Spaces only.');
+    const res = await http<{ token: string; user: User; company: Company }>('/auth/signup', { method: 'POST', body: JSON.stringify(data) });
+    token = res.token;
+    safeStorage.set('cubik.token', res.token);
+    return { user: res.user, company: res.company };
+  },
+  async me(): Promise<{ user: User; company: Company | null } | null> {
     if (mode === 'server') {
       if (!token) return null;
       try {
-        return (await http<{ user: User }>('/auth/me')).user;
+        return await http<{ user: User; company: Company | null }>('/auth/me');
       } catch {
         return null;
       }
     }
-    return LS.get<User | null>('user', null);
+    const user = LS.get<User | null>('user', null);
+    return user ? { user, company: null } : null;
   },
   logout() {
     token = null;
@@ -181,6 +190,37 @@ export const api = {
   async createUser(data: { name: string; email: string; password: string; role: User['role'] }): Promise<User> {
     if (mode === 'server') return http<User>('/users', { method: 'POST', body: JSON.stringify(data) });
     throw new ApiError('Creating users needs the server (demo mode has two fixed users).');
+  },
+  async updateUser(id: string, data: { name?: string; role?: User['role']; isActive?: boolean; password?: string }): Promise<User> {
+    if (mode === 'server') return http<User>(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) });
+    throw new ApiError('Changing team members needs the server.');
+  },
+
+  /* ---------- Company (app as a service) ---------- */
+  async getCompany(): Promise<{ company: Company; plan: SaasPlan | null; usage: CompanyUsage }> {
+    return http('/company');
+  },
+  async updateCompany(data: Partial<Pick<Company, 'name' | 'email' | 'phone' | 'city' | 'tagline' | 'logo' | 'primaryColor' | 'accentColor' | 'onboarding'>>): Promise<Company> {
+    return (await http<{ company: Company }>('/company', { method: 'PUT', body: JSON.stringify(data) })).company;
+  },
+  async subscription(): Promise<SubscriptionInfo> {
+    return http('/subscription');
+  },
+  /** Test mode only: no card is asked for and no money moves. */
+  async checkout(planId: string, cycle: 'monthly' | 'yearly'): Promise<{ company: Company; invoice: SaasInvoice; paymentsMode: string }> {
+    return http('/subscription/checkout', { method: 'POST', body: JSON.stringify({ planId, cycle }) });
+  },
+  async platformCompanies(): Promise<PlatformCompany[]> {
+    return http('/platform/companies');
+  },
+  async platformUpdateCompany(id: string, data: { status?: Company['status']; planId?: string; extendTrialDays?: number; paidUntil?: string | null; notes?: string }): Promise<Company> {
+    return http(`/platform/companies/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) });
+  },
+  async platformPlans(): Promise<SaasPlan[]> {
+    return http('/platform/plans');
+  },
+  async platformUpdatePlan(id: string, data: Partial<Omit<SaasPlan, 'id' | 'sortOrder'>>): Promise<SaasPlan> {
+    return http(`/platform/plans/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) });
   },
 
   /* ---------- Materials ---------- */
@@ -235,7 +275,12 @@ export const api = {
     return { ...DEFAULT_PRICING, ...saved, kitchen: withKitchenDefaults(saved.kitchen) };
   },
   async savePricing(rules: PricingRules): Promise<PricingRules> {
-    if (mode === 'server') return http<PricingRules>('/pricing', { method: 'PUT', body: JSON.stringify(rules) });
+    if (mode === 'server') {
+      const saved = await http<PricingRules>('/pricing', { method: 'PUT', body: JSON.stringify(rules) });
+      // Ticks "Set your rates" on a new company's getting-started card.
+      http('/company', { method: 'PUT', body: JSON.stringify({ onboarding: { prices: true } }) }).catch(() => undefined);
+      return saved;
+    }
     LS.set('pricing', rules);
     return rules;
   },

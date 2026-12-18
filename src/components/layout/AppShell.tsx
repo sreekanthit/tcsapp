@@ -39,11 +39,16 @@ import FollowIcon from '@mui/icons-material/EventRepeatOutlined';
 import ReportIcon from '@mui/icons-material/BarChartRounded';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
 import ExpandIcon from '@mui/icons-material/ExpandMoreRounded';
-import { Logo } from './Logo';
+import CompanyIcon from '@mui/icons-material/StorefrontOutlined';
+import PlanCardIcon from '@mui/icons-material/WorkspacePremiumOutlined';
+import PlatformIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
+import { Logo, LogoMark } from './Logo';
+import { useBrand } from './BrandedTheme';
+import { alpha } from '../../features/brand';
+import { TrialBanner } from './TrialBanner';
 import { TopBar } from './TopBar';
 import { useAppSelector } from '../../hooks/store';
 import { journeyApi } from '../../features/journey/api';
-import { brand } from '../../theme';
 import { PageLoader } from '../../App';
 
 const SIDEBAR_W = 248;
@@ -53,6 +58,10 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   admin?: boolean;
+  /** The Cubik Spaces team only (super admin). */
+  platform?: boolean;
+  /** Needs the server (hidden in the online demo). */
+  server?: boolean;
   badge?: string;
 }
 
@@ -130,6 +139,14 @@ const MORE: { title: string; items: NavItem[] }[] = [
       { to: '/attendance', label: 'Attendance', icon: <AttendanceIcon /> },
     ],
   },
+  {
+    title: 'Your company',
+    items: [
+      { to: '/company', label: 'Company Profile', icon: <CompanyIcon />, admin: true, server: true },
+      { to: '/subscription', label: 'Subscription', icon: <PlanCardIcon />, server: true },
+      { to: '/platform', label: 'Super Admin', icon: <PlatformIcon />, platform: true, server: true },
+    ],
+  },
 ];
 const MORE_PATHS = MORE.flatMap((g) => g.items.map((i) => i.to));
 
@@ -157,21 +174,23 @@ export function AppShell() {
       return !r;
     });
   const narrow = rail && !tablet;
+  const b = useBrand();
   const width = narrow ? RAIL_W : SIDEBAR_W;
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#F8F7F4' }}>
       {tablet ? (
-        <Drawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: { width: SIDEBAR_W, bgcolor: brand.charcoal } }}>
+        <Drawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: { width: SIDEBAR_W, bgcolor: b.primary } }}>
           <Sidebar rail={false} onNavigate={() => setOpen(false)} />
         </Drawer>
       ) : (
-        <Box component="nav" aria-label="Main menu" sx={{ width, flexShrink: 0, bgcolor: '#252525', position: 'sticky', top: 0, height: '100vh', transition: 'width .22s ease', overflow: 'hidden' }}>
+        <Box component="nav" aria-label="Main menu" sx={{ width, flexShrink: 0, bgcolor: b.primary, position: 'sticky', top: 0, height: '100vh', transition: 'width .22s ease', overflow: 'hidden' }}>
           <Sidebar rail={narrow} onToggle={toggleRail} onNavigate={() => undefined} />
         </Box>
       )}
       <Box component="main" sx={{ flex: 1, minWidth: 0 }}>
         <TopBar onMenu={tablet ? () => setOpen(true) : undefined} />
+        <TrialBanner />
         <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1680, mx: 'auto' }} className="page-fade">
           {/* A failing screen shows its error with a Reload button; the menu stays usable. */}
           <AppErrorBoundary area="page" key={location.pathname}>
@@ -189,6 +208,9 @@ const pathActive = (pathname: string, to: string) => (to === '/' ? pathname === 
 
 function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () => void; onNavigate: () => void }) {
   const user = useAppSelector((s) => s.auth.user);
+  const backend = useAppSelector((s) => s.auth.backend);
+  const b = useBrand();
+  const A = b.accent;
   const location = useLocation();
   const navigate = useNavigate();
   const leadBadge = useNewLeadCount();
@@ -214,18 +236,18 @@ function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () 
     transition: 'background-color .18s, color .18s',
     '& .MuiListItemIcon-root': { color: 'inherit', minWidth: rail ? 0 : small ? 30 : 36, '& svg': { fontSize: small ? 17 : 20 } },
     '&:hover': { bgcolor: 'rgba(255,255,255,0.06)', color: '#fff' },
-    '&:focus-visible': { outline: '2px solid #C6A77B', outlineOffset: -2 },
+    '&:focus-visible': { outline: `2px solid ${A}`, outlineOffset: -2 },
   });
   const activeSx = {
-    bgcolor: 'rgba(198,167,123,0.16)',
+    bgcolor: alpha(A, 0.16),
     color: '#fff',
-    '& .MuiListItemIcon-root': { color: '#C6A77B' },
-    '&::before': { content: '""', position: 'absolute', left: rail ? -10 : -12, top: 8, bottom: 8, width: 3, borderRadius: 3, bgcolor: '#C6A77B' },
+    '& .MuiListItemIcon-root': { color: A },
+    '&::before': { content: '""', position: 'absolute', left: rail ? -10 : -12, top: 8, bottom: 8, width: 3, borderRadius: 3, bgcolor: A },
   };
   const wrap = (label: string, node: ReactNode) => (rail ? <Tooltip key={label} title={label} placement="right" arrow>{node as React.ReactElement}</Tooltip> : node);
 
   const item = (n: NavItem, small = false) =>
-    n.admin && user?.role !== 'admin'
+    (n.admin && user?.role !== 'admin') || (n.platform && !user?.platformAdmin) || (n.server && backend !== 'server')
       ? null
       : wrap(
           n.label,
@@ -240,7 +262,7 @@ function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () 
           >
             <ListItemIcon>{n.icon}</ListItemIcon>
             {!rail && <ListItemText primary={n.label} primaryTypographyProps={{ fontSize: small ? 12.75 : 13.75, fontWeight: 500 }} />}
-            {!rail && n.to === '/leads' && leadBadge > 0 && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: '#C6A77B', color: '#252525' }} />}
+            {!rail && n.to === '/leads' && leadBadge > 0 && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: A, color: b.primary }} />}
             {!rail && n.badge && <Chip size="small" label={n.badge} sx={{ height: 17, fontSize: 9.5, bgcolor: 'rgba(255,255,255,0.12)', color: '#fff' }} />}
           </ListItemButton>,
         );
@@ -253,15 +275,15 @@ function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () 
         g.label,
         <ListItemButton key={g.key} aria-label={g.label} onClick={() => { navigate(g.children[0].to); onNavigate(); }} sx={{ ...rowSx(false), ...(active ? activeSx : {}) }}>
           <ListItemIcon>{g.icon}</ListItemIcon>
-          {g.key === 'leads' && leadBadge > 0 && <Box sx={{ position: 'absolute', top: 6, right: 12, width: 8, height: 8, borderRadius: '50%', bgcolor: '#C6A77B' }} />}
+          {g.key === 'leads' && leadBadge > 0 && <Box sx={{ position: 'absolute', top: 6, right: 12, width: 8, height: 8, borderRadius: '50%', bgcolor: A }} />}
         </ListItemButton>,
       );
     return (
       <Box key={g.key}>
         <ListItemButton onClick={() => setOpenGroups((o) => ({ ...o, [g.key]: !isOpen }))} aria-expanded={isOpen} sx={{ ...rowSx(false), ...(active && !isOpen ? activeSx : {}), color: active ? '#fff' : rowSx(false).color }}>
-          <ListItemIcon sx={{ color: active ? '#C6A77B !important' : undefined }}>{g.icon}</ListItemIcon>
+          <ListItemIcon sx={{ color: active ? `${A} !important` : undefined }}>{g.icon}</ListItemIcon>
           <ListItemText primary={g.label} primaryTypographyProps={{ fontSize: 13.75, fontWeight: 500 }} />
-          {g.key === 'leads' && leadBadge > 0 && !isOpen && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: '#C6A77B', color: '#252525', mr: 0.5 }} />}
+          {g.key === 'leads' && leadBadge > 0 && !isOpen && <Chip size="small" label={leadBadge} sx={{ height: 19, minWidth: 26, fontSize: 10.5, fontWeight: 700, bgcolor: A, color: b.primary, mr: 0.5 }} />}
           <ExpandIcon sx={{ fontSize: 18, opacity: 0.6, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
         </ListItemButton>
         <Collapse in={isOpen}>{g.children.map((c) => item(c, true))}</Collapse>
@@ -273,7 +295,7 @@ function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () 
     <Stack sx={{ height: '100%', color: '#fff', width: rail ? RAIL_W : SIDEBAR_W }}>
       <Stack direction="row" alignItems="center" sx={{ px: rail ? 0 : 2.5, pt: 2.4, pb: 1.8, justifyContent: rail ? 'center' : 'space-between', minHeight: 64 }}>
         {rail ? (
-          <Box sx={{ width: 36, height: 36, borderRadius: '10px', bgcolor: 'rgba(198,167,123,0.18)', color: '#C6A77B', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 15, letterSpacing: 0.5 }}>TC</Box>
+          <LogoMark size={36} />
         ) : (
           <Logo light />
         )}

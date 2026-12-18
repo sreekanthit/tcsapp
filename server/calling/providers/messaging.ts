@@ -21,6 +21,7 @@
  */
 import { callingEnv } from '../env.js';
 import type { Lang } from '../prompts.js';
+import { brandText } from '../../services/tenant.js';
 
 export type MessageKind = 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer' | 'payment_reminder' | 'payment_receipt' | 'agreement';
 export type MessageChannel = 'whatsapp' | 'email';
@@ -35,7 +36,7 @@ const STOP: Record<Lang, { updates: string; offers: string }> = {
 };
 
 /** The message text in the customer's language (also the preview of the WhatsApp template). */
-export function messageText(kind: MessageKind, lang: Lang, name: string, detail: string, withStop = true) {
+function messageTextRaw(kind: MessageKind, lang: Lang, name: string, detail: string, withStop = true) {
   const n = name.split(/\s+/)[0] || '';
   const stop = !withStop ? '' : isMarketing(kind) ? STOP[lang].offers : STOP[lang].updates;
   if (kind === 'appointment') {
@@ -87,7 +88,7 @@ export function messageText(kind: MessageKind, lang: Lang, name: string, detail:
 }
 
 /** Email subject per kind. */
-export function emailSubject(kind: MessageKind, lang: Lang, title?: string) {
+function emailSubjectRaw(kind: MessageKind, lang: Lang, title?: string) {
   const t = {
     follow_up: { en: 'Your home interiors enquiry – The Cubik Spaces', te: 'మీ హోమ్ ఇంటీరియర్స్ ఎంక్వైరీ – The Cubik Spaces', hi: 'आपकी होम इंटीरियर्स पूछताछ – The Cubik Spaces' },
     appointment: { en: 'Your design consultation – The Cubik Spaces', te: 'మీ డిజైన్ కన్సల్టేషన్ – The Cubik Spaces', hi: 'आपका डिज़ाइन कंसल्टेशन – The Cubik Spaces' },
@@ -143,3 +144,9 @@ export function whatsappTemplateFor(kind: MessageKind) {
   if (kind === 'payment_reminder' || kind === 'payment_receipt' || kind === 'agreement') return w.billingTemplate || w.updateTemplate;
   return w.followUpTemplate;
 }
+
+/** messageText with the signed-in company's name in place of The Cubik Spaces. */
+export const messageText = (...a: Parameters<typeof messageTextRaw>) => brandText(messageTextRaw(...a));
+
+/** emailSubject with the signed-in company's name in place of The Cubik Spaces. */
+export const emailSubject = (...a: Parameters<typeof emailSubjectRaw>) => brandText(emailSubjectRaw(...a));

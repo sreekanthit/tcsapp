@@ -107,3 +107,25 @@ export const theme = createTheme({
     MuiTab: { styleOverrides: { root: { textTransform: 'none', fontWeight: 600 } } },
   },
 });
+
+/**
+ * The theme for the signed-in company. The Cubik Spaces keeps the theme above
+ * exactly; other companies get their own main and highlight colours.
+ */
+export function themeForBrand(b: { primary: string; accent: string; isOwner: boolean }) {
+  if (b.isOwner && b.primary.toLowerCase() === '#252525' && b.accent.toLowerCase() === '#c6a77b') return theme;
+  return createTheme(theme, {
+    palette: {
+      primary: theme.palette.augmentColor({ color: { main: b.primary } }),
+      secondary: theme.palette.augmentColor({ color: { main: b.accent } }),
+    },
+    components: {
+      MuiButton: {
+        styleOverrides: {
+          containedPrimary: { '&:hover': { backgroundColor: b.primary, filter: 'brightness(0.92)' } },
+          containedSecondary: { '&:hover': { backgroundColor: b.accent, filter: 'brightness(0.92)' } },
+        },
+      },
+    },
+  });
+}

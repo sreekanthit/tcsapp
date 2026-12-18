@@ -45,25 +45,32 @@ enum QuotationStatus {
 // ---------------------------------------------------------------------
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(designer)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId     String   @default(dbgenerated("current_setting('app.company_id'::text)"))
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(designer)
+  isActive      Boolean  @default(true)
+  /// Can see and manage every company (The Cubik Spaces team only).
+  platformAdmin Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   projects           Project[]     @relation("ProjectCreatedBy")
   quotationsCreated  Quotation[]   @relation("QuotationCreatedBy")
   quotationsApproved Quotation[]   @relation("QuotationApprovedBy")
   pricingRules       PricingRule[]
 
+  @@index([companyId])
   @@map("users")
 }
 
 model Customer {
   id        String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   name      String
   phone     String
   email     String?
@@ -78,6 +85,7 @@ model Customer {
   orders     BillingOrder[]
 
   @@index([phone])
+  @@index([companyId])
   @@map("customers")
 }
 
@@ -96,6 +104,8 @@ model RoomType {
 
 model Project {
   id              String        @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId       String        @default(dbgenerated("current_setting('app.company_id'::text)"))
   name            String
   status          ProjectStatus @default(Draft)
   discountPercent Decimal       @default(0) @db.Decimal(5, 2)
@@ -116,6 +126,7 @@ model Project {
   quotations    Quotation[]
 
   @@index([customerId])
+  @@index([companyId])
   @@map("projects")
 }
 
@@ -136,6 +147,8 @@ model WardrobeModel {
 /// The editable design of a wardrobe project (one per project). All sizes in mm.
 model WardrobeConfiguration {
   id           String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId    String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   name         String
   width        Int
   height       Int
@@ -163,22 +176,26 @@ model WardrobeConfiguration {
 
   sections WardrobeSection[]
 
+  @@index([companyId])
   @@map("wardrobe_configurations")
 }
 
 /// One vertical bay of a wardrobe, ordered left to right by `position`.
 model WardrobeSection {
-  id       String  @id @default(cuid())
-  position Int
-  width    Int
-  drawers  Int     @default(0)
-  shelves  Int     @default(0)
-  hanging  Boolean @default(false)
+  id        String  @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String  @default(dbgenerated("current_setting('app.company_id'::text)"))
+  position  Int
+  width     Int
+  drawers   Int     @default(0)
+  shelves   Int     @default(0)
+  hanging   Boolean @default(false)
 
   configurationId String
   configuration   WardrobeConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
 
   @@unique([configurationId, position])
+  @@index([companyId])
   @@map("wardrobe_sections")
 }
 
@@ -187,6 +204,8 @@ model WardrobeSection {
 /// JSON document with all sizes in INCHES, exactly as the designer edits it.
 model KitchenConfiguration {
   id        String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   name      String
   shape     String // straight | l-shape | u-shape | parallel
   data      Json
@@ -196,12 +215,15 @@ model KitchenConfiguration {
   projectId String  @unique
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
+  @@index([companyId])
   @@map("kitchen_configurations")
 }
 
 /// Images of a design: project thumbnails and the screenshot used on a quotation.
 model DesignSnapshot {
   id         String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId  String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   kind       String // thumbnail | quotation
   imageUrl   String
   configJson Json
@@ -213,6 +235,7 @@ model DesignSnapshot {
   quotations Quotation[]
 
   @@index([projectId])
+  @@index([companyId])
   @@map("design_snapshots")
 }
 
@@ -281,6 +304,8 @@ model Hardware {
 /// quotations still point at the exact rates they were priced with.
 model PricingRule {
   id                    String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId             String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   isActive              Boolean  @default(true)
   baseRatePerSqft       Decimal  @db.Decimal(10, 2)
   baseMaterialLabel     String
@@ -299,6 +324,8 @@ model PricingRule {
   quotationValidityDays Int      @default(15)
   company               Json
   quotationTerms        String[]
+  /// This company's accessory price list (older Cubik rules use the Hardware table)
+  accessories           Json?
   kitchen               Json? // modular kitchen rates, drawer trays and accessories
   createdAt             DateTime @default(now())
 
@@ -307,6 +334,7 @@ model PricingRule {
   quotations  Quotation[]
 
   @@index([isActive])
+  @@index([companyId])
   @@map("pricing_rules")
 }
 
@@ -316,7 +344,9 @@ model PricingRule {
 
 model Quotation {
   id                   String          @id @default(cuid())
-  number               String          @unique // CS-2026-0001
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId            String          @default(dbgenerated("current_setting('app.company_id'::text)"))
+  number               String // CS-2026-0001
   status               QuotationStatus @default(Estimated)
   subtotal             Decimal         @db.Decimal(12, 2)
   installation         Decimal         @db.Decimal(12, 2)
@@ -349,8 +379,10 @@ model Quotation {
   approvedBy    User?           @relation("QuotationApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   orders        BillingOrder[]
 
+  @@unique([companyId, number])
   @@index([projectId])
   @@index([customerId])
+  @@index([companyId])
   @@map("quotations")
 }
 
@@ -358,6 +390,8 @@ model Quotation {
 /// Rooms, scale and the designs made from each room live in `data` (JSON).
 model FloorPlan {
   id         String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId  String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   customerId String   @unique
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   name       String
@@ -366,6 +400,7 @@ model FloorPlan {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  @@index([companyId])
   @@map("floor_plans")
 }
 
@@ -380,8 +415,10 @@ model FloorPlan {
 /// Phone numbers are stored as +91XXXXXXXXXX.
 model Lead {
   id                String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId         String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   name              String
-  phone             String    @unique
+  phone             String
   email             String?
   /// facebook | instagram | website | whatsapp | manual | customer | inbound_call | import
   source            String    @default("manual")
@@ -438,7 +475,7 @@ model Lead {
   convertedAt       DateTime?
   // ----- customer journey (desktop app spec, Dec 15, 2026) -----
   /// LD-2026-0001
-  leadCode          String?   @unique
+  leadCode          String?
   campaign          String?
   sourceDetail      String?
   receivedAt        DateTime  @default(now())
@@ -465,15 +502,20 @@ model Lead {
   followUps     FollowUp[]
   activity      ActivityLog[]
 
+  @@unique([companyId, phone])
+  @@unique([companyId, leadCode])
   @@index([status])
   @@index([nextFollowUpAt])
   @@index([stage])
+  @@index([companyId])
   @@map("leads")
 }
 
 /// One call or message with a lead (AI voice call, WhatsApp or SMS).
 model CallLog {
   id               String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId        String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId           String
   lead             Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
   /// outbound | inbound
@@ -517,6 +559,7 @@ model CallLog {
   @@index([providerCallId])
   @@index([createdAt])
   @@index([offerId])
+  @@index([companyId])
   @@map("call_logs")
 }
 
@@ -524,6 +567,8 @@ model CallLog {
 /// the wording they agreed to, where it came from and who recorded it.
 model ConsentRecord {
   id         String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId  String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId     String
   lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   /// call | whatsapp | email | offers
@@ -541,12 +586,15 @@ model ConsentRecord {
   createdAt  DateTime @default(now())
 
   @@index([leadId, createdAt])
+  @@index([companyId])
   @@map("consent_records")
 }
 
 /// Design consultation booked by the AI or by the team.
 model Appointment {
   id               String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId        String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId           String
   lead             Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   startsAt         DateTime
@@ -563,6 +611,7 @@ model Appointment {
   updatedAt        DateTime @updatedAt
 
   @@index([startsAt])
+  @@index([companyId])
   @@map("appointments")
 }
 
@@ -611,6 +660,8 @@ model CallingSettings {
 /// An offer or promotion sent by WhatsApp or email to leads who agreed to receive offers.
 model Offer {
   id        String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   title     String
   /// Offer text per language: { en, te?, hi? }. Missing languages use English.
   text      Json      @default("{}")
@@ -627,12 +678,15 @@ model Offer {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
+  @@index([companyId])
   @@map("offers")
 }
 
 /// What happened at the client's site on a day. Saving it can message the client (WhatsApp or email).
 model SiteUpdate {
   id            String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId     String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId        String
   /// The day of the work at site (India date, YYYY-MM-DD)
   day           String
@@ -647,6 +701,7 @@ model SiteUpdate {
   createdAt     DateTime @default(now())
 
   @@index([leadId])
+  @@index([companyId])
   @@map("site_updates")
 }
 
@@ -658,7 +713,9 @@ model SiteUpdate {
 /// A confirmed job for a customer: contract value, payment schedule, payments and agreement.
 model BillingOrder {
   id          String    @id @default(cuid())
-  number      String    @unique // TCS-ORD-2026-0001
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId   String    @default(dbgenerated("current_setting('app.company_id'::text)"))
+  number      String // TCS-ORD-2026-0001
   title       String // e.g. "3BHK interiors, Kokapet"
   total       Decimal   @db.Decimal(12, 2) // contract value including GST
   gstIncluded Boolean   @default(true)
@@ -689,13 +746,17 @@ model BillingOrder {
   milestones  Milestone[]
   chat        ChatMessage[]
 
+  @@unique([companyId, number])
   @@index([customerId])
+  @@index([companyId])
   @@map("billing_orders")
 }
 
 /// One step of the payment schedule ("Advance 50%", "Before dispatch 40%"...).
 model PaymentInstalment {
   id               String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId        String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   position         Int
   label            String
   amount           Decimal   @db.Decimal(12, 2)
@@ -709,6 +770,7 @@ model PaymentInstalment {
   order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
+  @@index([companyId])
   @@map("payment_instalments")
 }
 
@@ -716,7 +778,9 @@ model PaymentInstalment {
 /// the totals at that moment (received so far, pending balance).
 model Payment {
   id             String   @id @default(cuid())
-  invoiceNumber  String   @unique // TCS-INV-2026-0001
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId      String   @default(dbgenerated("current_setting('app.company_id'::text)"))
+  invoiceNumber  String // TCS-INV-2026-0001
   amount         Decimal  @db.Decimal(12, 2)
   receivedAt     DateTime // India date at midnight UTC
   method         String // upi | bank | cash | cheque | card | other
@@ -731,7 +795,9 @@ model Payment {
   orderId String
   order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
+  @@unique([companyId, invoiceNumber])
   @@index([orderId])
+  @@index([companyId])
   @@map("payments")
 }
 
@@ -739,7 +805,9 @@ model Payment {
 /// team edits, shares with the client to review, and both sign themselves.
 model Agreement {
   id         String    @id @default(cuid())
-  number     String    @unique // TCS-AGR-2026-0001
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId  String    @default(dbgenerated("current_setting('app.company_id'::text)"))
+  number     String // TCS-AGR-2026-0001
   status     String    @default("draft") // draft | shared | signed | cancelled
   sections   Json // [{ title, body }]
   sharedAt   DateTime?
@@ -752,7 +820,9 @@ model Agreement {
   orderId String
   order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
+  @@unique([companyId, number])
   @@index([orderId])
+  @@index([companyId])
   @@map("agreements")
 }
 
@@ -762,6 +832,8 @@ model Agreement {
 
 model Vendor {
   id        String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   name      String
   /// plywood, hardware, lighting, laminates, labour…
   category  String?
@@ -774,13 +846,16 @@ model Vendor {
   orders   PurchaseOrder[]
   expenses Expense[]
 
+  @@index([companyId])
   @@map("vendors")
 }
 
 /// A purchase order to a vendor, for one site project (or the workshop when orderId is empty).
 model PurchaseOrder {
   id           String    @id @default(cuid())
-  number       String    @unique // TCS-PO-2026-0001
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId    String    @default(dbgenerated("current_setting('app.company_id'::text)"))
+  number       String // TCS-PO-2026-0001
   title        String
   /// [{ name, qty, unit, rate }]
   items        Json      @default("[]")
@@ -802,14 +877,18 @@ model PurchaseOrder {
   orderId  String?
   order    BillingOrder? @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
+  @@unique([companyId, number])
   @@index([orderId])
   @@index([vendorId])
+  @@index([companyId])
   @@map("purchase_orders")
 }
 
 /// Other money going out for a site project: labour, transport, site costs.
 model Expense {
   id         String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId  String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   title      String
   /// labour | transport | site | design | other
   category   String    @default("other")
@@ -827,12 +906,15 @@ model Expense {
   vendor   Vendor?      @relation(fields: [vendorId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([companyId])
   @@map("expenses")
 }
 
 /// One step of a site project's plan (design sign-off, factory, delivery, installation…).
 model Milestone {
   id           String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId    String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   position     Int
   title        String
   plannedStart DateTime?
@@ -847,12 +929,15 @@ model Milestone {
   order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
+  @@index([companyId])
   @@map("milestones")
 }
 
 /// Team chat, one conversation per site project.
 model ChatMessage {
   id        String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   userId    String?
   userName  String
   body      String
@@ -864,6 +949,7 @@ model ChatMessage {
   order   BillingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId, createdAt])
+  @@index([companyId])
   @@map("chat_messages")
 }
 
@@ -879,6 +965,8 @@ model ChatRead {
 /// One person's day: check in / out, where they worked, visits.
 model Attendance {
   id           String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId    String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   userId       String
   /// India date, YYYY-MM-DD
   day          String
@@ -898,6 +986,7 @@ model Attendance {
 
   @@unique([userId, day])
   @@index([day])
+  @@index([companyId])
   @@map("attendance")
 }
 
@@ -911,6 +1000,8 @@ model Attendance {
 /// A customer requirement meeting (phone, video or in person).
 model Consultation {
   id             String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId      String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId         String
   lead           Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
   scheduledAt    DateTime?
@@ -944,12 +1035,15 @@ model Consultation {
   updatedAt      DateTime  @updatedAt
 
   @@index([leadId])
+  @@index([companyId])
   @@map("consultations")
 }
 
 /// A visit to the site to measure it.
 model SiteVisit {
   id                   String            @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId            String            @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId               String
   lead                 Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
   scheduledAt          DateTime?
@@ -977,12 +1071,15 @@ model SiteVisit {
   designs              Design[]
 
   @@index([leadId])
+  @@index([companyId])
   @@map("site_visits")
 }
 
 /// One room measured on a site visit. Sizes are in `unit` (ft by default).
 model RoomMeasurement {
   id           String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId    String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   siteVisitId  String
   siteVisit    SiteVisit @relation(fields: [siteVisitId], references: [id], onDelete: Cascade)
   position     Int       @default(0)
@@ -1006,12 +1103,15 @@ model RoomMeasurement {
   boxes        Json      @default("[]")
 
   @@index([siteVisitId])
+  @@index([companyId])
   @@map("room_measurements")
 }
 
 /// A design version for a lead, made in the office discussion. Never holds prices.
 model Design {
   id                 String       @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId          String       @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId             String
   lead               Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
   siteVisitId        String?
@@ -1041,12 +1141,15 @@ model Design {
 
   @@unique([leadId, version])
   @@index([leadId])
+  @@index([companyId])
   @@map("designs")
 }
 
 /// One room or space inside a design version.
 model DesignRoom {
   id            String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId     String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   designId      String
   design        Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
   position      Int      @default(0)
@@ -1066,14 +1169,17 @@ model DesignRoom {
   updatedAt     DateTime @updatedAt
 
   @@index([designId])
+  @@index([companyId])
   @@map("design_rooms")
 }
 
 /// A unique, never-changing reference made only by the Generate Design Code action.
 model DesignCode {
   id            String          @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId     String          @default(dbgenerated("current_setting('app.company_id'::text)"))
   /// CUB-2026-000123
-  code          String          @unique
+  code          String
   designId      String
   design        Design          @relation(fields: [designId], references: [id], onDelete: Restrict)
   leadId        String
@@ -1086,74 +1192,81 @@ model DesignCode {
   generatedAt   DateTime        @default(now())
   quotations    CodeQuotation[]
 
+  @@unique([companyId, code])
   @@index([leadId])
+  @@index([companyId])
   @@map("design_codes")
 }
 
 /// A priced quotation built from a design code. The only place prices appear.
 model CodeQuotation {
-  id               String     @id @default(cuid())
+  id               String      @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId        String      @default(dbgenerated("current_setting('app.company_id'::text)"))
   /// QT-2026-0001; every version of one quotation shares the number
   number           String
-  version          Int        @default(1)
+  version          Int         @default(1)
   /// Empty for a quotation made without a design code (new, quick or from a template)
   designCodeId     String?
   designCode       DesignCode? @relation(fields: [designCodeId], references: [id], onDelete: Restrict)
   leadId           String
   /// Draft | Sent | Viewed | Negotiation | Approved | Rejected | Expired
-  status           String     @default("Draft")
-  customerName     String     @default("")
-  customerPhone    String     @default("")
-  customerEmail    String     @default("")
-  projectName      String     @default("")
-  projectLocation  String     @default("")
+  status           String      @default("Draft")
+  customerName     String      @default("")
+  customerPhone    String      @default("")
+  customerEmail    String      @default("")
+  projectName      String      @default("")
+  projectLocation  String      @default("")
   /// full_home | kitchen | wardrobe | custom
-  projectType      String     @default("custom")
-  bhk              String     @default("")
+  projectType      String      @default("custom")
+  bhk              String      @default("")
   /// exclusive: GST added on top; inclusive: rates already include GST
-  gstMode          String     @default("exclusive")
+  gstMode          String      @default("exclusive")
   /// Optional material details shown on the quotation: { include, plywood, laminateBrand, ... }
-  materials        Json       @default("{}")
+  materials        Json        @default("{}")
   /// Optional Basic / Premium / Luxury packages: [{ name, materials, work, services, price }]
-  packages         Json       @default("[]")
+  packages         Json        @default("[]")
   viewedAt         DateTime?
   approvedAt       DateTime?
   lastFollowUpAt   DateTime?
   nextFollowUpAt   DateTime?
-  followUpNote     String     @default("")
+  followUpNote     String      @default("")
   /// Kept on record; hidden from lists once deleted
   deletedAt        DateTime?
   /// [{ room, description, size, material, hardware, finish, quantity, unit, rate, amount }]
-  items            Json       @default("[]")
-  labour           Decimal    @default(0) @db.Decimal(12, 2)
-  installation     Decimal    @default(0) @db.Decimal(12, 2)
-  transport        Decimal    @default(0) @db.Decimal(12, 2)
-  discount         Decimal    @default(0) @db.Decimal(12, 2)
-  taxPercent       Decimal    @default(18) @db.Decimal(5, 2)
-  subtotal         Decimal    @default(0) @db.Decimal(12, 2)
-  tax              Decimal    @default(0) @db.Decimal(12, 2)
-  grandTotal       Decimal    @default(0) @db.Decimal(12, 2)
-  inclusions       String     @default("")
-  exclusions       String     @default("")
-  assumptions      String     @default("")
+  items            Json        @default("[]")
+  labour           Decimal     @default(0) @db.Decimal(12, 2)
+  installation     Decimal     @default(0) @db.Decimal(12, 2)
+  transport        Decimal     @default(0) @db.Decimal(12, 2)
+  discount         Decimal     @default(0) @db.Decimal(12, 2)
+  taxPercent       Decimal     @default(18) @db.Decimal(5, 2)
+  subtotal         Decimal     @default(0) @db.Decimal(12, 2)
+  tax              Decimal     @default(0) @db.Decimal(12, 2)
+  grandTotal       Decimal     @default(0) @db.Decimal(12, 2)
+  inclusions       String      @default("")
+  exclusions       String      @default("")
+  assumptions      String      @default("")
   /// [{ label, percent }]
-  milestones       Json       @default("[]")
+  milestones       Json        @default("[]")
   validUntil       DateTime?
-  deliveryTimeline String     @default("")
+  deliveryTimeline String      @default("")
   sharedAt         DateTime?
   createdBy        String?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
-  @@unique([number, version])
+  @@unique([companyId, number, version])
   @@index([designCodeId])
   @@index([leadId])
+  @@index([companyId])
   @@map("code_quotations")
 }
 
 /// A reusable quotation layout: rooms and items without forced prices.
 model QuoteTemplate {
   id          String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId   String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   name        String
   projectType String   @default("custom")
   bhk         String   @default("")
@@ -1163,12 +1276,15 @@ model QuoteTemplate {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@index([companyId])
   @@map("quote_templates")
 }
 
 /// A saved item with its usual rate. Picking it fills the line; saved quotations never change.
 model QuotePreset {
   id          String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId   String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   name        String
   description String   @default("")
   unit        String   @default("sqft")
@@ -1176,12 +1292,15 @@ model QuotePreset {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@index([companyId])
   @@map("quote_presets")
 }
 
 /// A follow-up task with a lead: a call, WhatsApp, email or an office meeting.
 model FollowUp {
   id               String    @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId        String    @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId           String
   lead             Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
   owner            String?
@@ -1207,12 +1326,15 @@ model FollowUp {
 
   @@index([leadId])
   @@index([dueAt])
+  @@index([companyId])
   @@map("follow_ups")
 }
 
 /// Who did what and when, with the values before and after a sensitive change.
 model ActivityLog {
   id        String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId String   @default(dbgenerated("current_setting('app.company_id'::text)"))
   leadId    String?
   lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
   userId    String?
@@ -1228,5 +1350,81 @@ model ActivityLog {
 
   @@index([leadId])
   @@index([createdAt])
+  @@index([companyId])
   @@map("activity_logs")
+}
+
+// =====================================================================
+//  Software as a service: companies, plans and the plan bills
+// =====================================================================
+
+/// One interior company using the app. "tcs" is The Cubik Spaces (the owner of the app).
+model Company {
+  id           String    @id @default(cuid())
+  name         String
+  /// Short letters used in order, invoice and PO numbers (TCS-INV-2026-0001)
+  code         String    @unique
+  email        String    @default("")
+  phone        String    @default("")
+  city         String    @default("")
+  /// Logo as an image data URL (PNG / JPG, kept small)
+  logo         String?
+  primaryColor String    @default("#252525")
+  accentColor  String    @default("#C6A77B")
+  tagline      String    @default("Interiors")
+  /// trial | active | past_due | suspended | cancelled
+  status       String    @default("trial")
+  planId       String    @default("trial")
+  trialEndsAt  DateTime?
+  /// Paid until this date (end of the current billing period)
+  paidUntil    DateTime?
+  billingCycle String    @default("monthly")
+  /// Getting started steps the company has finished
+  onboarding   Json      @default("{}")
+  notes        String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("companies")
+}
+
+/// A subscription plan. Prices and limits can be changed in the super admin screen.
+model SaasPlan {
+  id           String   @id
+  name         String
+  /// Rupees per month, and per year when paid yearly
+  priceMonthly Decimal  @default(0) @db.Decimal(12, 2)
+  priceYearly  Decimal  @default(0) @db.Decimal(12, 2)
+  /// 0 = no limit
+  maxUsers     Int      @default(0)
+  maxLeads     Int      @default(0)
+  features     Json     @default("[]")
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("saas_plans")
+}
+
+/// A plan bill for a company. While payments are in test mode no money is taken.
+model SaasInvoice {
+  id          String   @id @default(cuid())
+  companyId   String
+  number      String   @unique
+  planId      String
+  cycle       String   @default("monthly")
+  amount      Decimal  @default(0) @db.Decimal(12, 2)
+  gst         Decimal  @default(0) @db.Decimal(12, 2)
+  total       Decimal  @default(0) @db.Decimal(12, 2)
+  periodStart DateTime
+  periodEnd   DateTime
+  /// test_paid | paid | failed
+  status      String   @default("test_paid")
+  gateway     String   @default("test")
+  gatewayRef  String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([companyId])
+  @@map("saas_invoices")
 }

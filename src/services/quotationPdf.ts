@@ -8,7 +8,7 @@
  * Note: the standard PDF fonts have no "₹" symbol, so amounts are printed as "Rs.".
  */
 import { handleText } from '../features/handles';
-import { LOGO_MARK_PNG, LOGO_MARK_RATIO } from '../assets/brand/logoMarkData';
+import { addBrandLogo } from './pdfLogo';
 import { BRAND, companyPhone } from '../features/brand';
 import { jsPDF } from 'jspdf';
 import { autoTable, type RowInput } from 'jspdf-autotable';
@@ -55,10 +55,9 @@ export function amountInWords(n: number): string {
 }
 
 /** Vector version of the logo mark drawn directly in the PDF. */
-function drawLogo(doc: jsPDF, x: number, y: number, s: number) {
-  // The gold TCS cube from the company logo.
-  const h = s * 1.15;
-  doc.addImage(LOGO_MARK_PNG, 'PNG', x, y - s * 0.08, h * LOGO_MARK_RATIO, h);
+function drawLogo(doc: jsPDF, x: number, y: number, s: number): number {
+  // The company's logo, or the gold TCS cube for The Cubik Spaces.
+  return addBrandLogo(doc, x, y - s * 0.08, s * 1.15);
 }
 
 interface Input {
@@ -77,15 +76,16 @@ function drawTop(doc: jsPDF, q: Quotation, rules: PricingRules, title: string) {
   doc.setFontSize(20);
   const badgeX = doc.getTextWidth(title) + 6;
   /* ---------- Header ---------- */
-  drawLogo(doc, M, 12, 14);
+  const lw = drawLogo(doc, M, 12, 14);
+  const tx = M + (lw ? lw + 3.3 : 0);
   doc.setFont('times', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(...C.ink);
-  doc.text(rules.company.name, M + 18, 19);
+  doc.text(rules.company.name, tx, 19);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(...C.muted);
-  doc.text(BRAND.tagline.toUpperCase(), M + 18, 23.5, { charSpace: 0.8 });
+  doc.text(BRAND.tagline.toUpperCase(), tx, 23.5, { charSpace: 0.8 });
   doc.setFontSize(8);
   doc.text([rules.company.address, `${companyPhone(rules.company.phone)} · ${rules.company.email}`, `GSTIN: ${rules.company.gstin}`], W - M, 14, { align: 'right' });
 

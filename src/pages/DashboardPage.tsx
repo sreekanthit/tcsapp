@@ -26,6 +26,8 @@ import { NewDesignDialog } from '../components/dashboard/NewDesignDialog';
 import { ProjectCard } from '../components/dashboard/ProjectCard';
 import { LeadsInsight } from '../components/dashboard/LeadsInsight';
 import { JourneyDashboard } from '../components/dashboard/JourneyDashboard';
+import { GettingStarted } from '../components/dashboard/GettingStarted';
+import { BRAND } from '../features/brand';
 import JourneyIcon from '@mui/icons-material/AltRouteRounded';
 import { AttendanceOverview, CommunicationOverview, PaymentsOverview, ProcurementOverview, ProjectsOverview } from '../components/dashboard/ModuleOverviews';
 import SalesIcon from '@mui/icons-material/TrendingUpRounded';
@@ -134,7 +136,7 @@ export default function DashboardPage() {
         <Box sx={{ position: 'absolute', right: { md: 40, lg: 72 }, top: '50%', transform: 'translateY(-50%)', display: { xs: 'none', md: 'block' }, opacity: 0.9 }}>
           <HeroPlan />
         </Box>
-        <Typography variant="overline" sx={{ color: brand.beige }}>The Cubik Spaces</Typography>
+        <Typography variant="overline" sx={{ color: brand.beige }}>{BRAND.name}</Typography>
         <Typography variant="h3" sx={{ fontSize: { xs: 32, md: 42 }, mt: 0.5, mb: 1 }}>Live 3D Interior Designer</Typography>
         <Typography sx={{ opacity: 0.75, maxWidth: 560, mb: 3 }}>
           Start from the customer's floor plan, design every room in 3D in front of them, and share one full house quotation in minutes.
@@ -205,6 +207,7 @@ export default function DashboardPage() {
         <Typography variant="h4" sx={{ fontSize: { xs: 26, md: 32 } }}>{area.title}</Typography>
         <Typography color="text.secondary">{area.sub}</Typography>
       </Box>
+      <GettingStarted />
       {/* One tab per area, so each part of the business has its own screen. */}
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', pb: 2, borderBottom: `1px solid ${brand.line}` }}>
         {AREAS.map((a) => {

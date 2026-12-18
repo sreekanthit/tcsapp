@@ -13,6 +13,7 @@
  * the few verbs marked "(f)" below.
  */
 import { knowledgeText, type KnowledgeBase } from './knowledge.js';
+import { brandText } from '../services/tenant.js';
 
 export type Lang = 'en' | 'te' | 'hi';
 export const LANGS: Lang[] = ['en', 'te', 'hi'];
@@ -222,7 +223,7 @@ export const PHRASES = {
 
 export type PhraseKey = keyof typeof PHRASES;
 
-export function say(key: PhraseKey, lang: Lang, vars: Record<string, string | number> = {}) {
+function sayRaw(key: PhraseKey, lang: Lang, vars: Record<string, string | number> = {}) {
   let t: string = PHRASES[key][lang];
   for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
   return t.replace(/\{\w+\}/g, '');
@@ -249,7 +250,7 @@ English: "${PHRASES.greetInbound.en}"
 Telugu: "${PHRASES.greetInbound.te}"
 Hindi: "${PHRASES.greetInbound.hi}"`;
 
-export function systemPrompt(c: PromptContext) {
+function systemPromptRaw(c: PromptContext) {
   return `You are the AI voice assistant of The Cubik Spaces, a residential interior design and execution company in Hyderabad, India. You are on a live phone call (${c.direction === 'outbound' ? 'you called a customer who enquired' : 'a customer called the company'}). Today is ${c.today} (India time).
 
 HONESTY RULES (never break these):
@@ -296,7 +297,7 @@ REPLY FORMAT: reply ONLY with one JSON object:
 }
 
 /** Prompt for the after-call summary (OpenAI / Gemini). */
-export function summaryPrompt(transcript: string, known: Record<string, unknown>) {
+function summaryPromptRaw(transcript: string, known: Record<string, unknown>) {
   return `You are reviewing a sales call of The Cubik Spaces (home interiors, Hyderabad). Read the transcript and reply ONLY with JSON:
 {"summary": "3-4 short English sentences for the sales team: what the customer needs, property, budget, timeline, and what was agreed",
  "sentiment": "positive" | "neutral" | "negative",
@@ -306,3 +307,12 @@ Details captured: ${JSON.stringify(known)}
 Transcript:
 ${transcript}`;
 }
+
+/** say with the signed-in company's name in place of The Cubik Spaces. */
+export const say = (...a: Parameters<typeof sayRaw>) => brandText(sayRaw(...a));
+
+/** systemPrompt with the signed-in company's name in place of The Cubik Spaces. */
+export const systemPrompt = (...a: Parameters<typeof systemPromptRaw>) => brandText(systemPromptRaw(...a));
+
+/** summaryPrompt with the signed-in company's name in place of The Cubik Spaces. */
+export const summaryPrompt = (...a: Parameters<typeof summaryPromptRaw>) => brandText(summaryPromptRaw(...a));

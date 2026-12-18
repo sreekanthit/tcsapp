@@ -322,6 +322,100 @@ export interface User {
   name: string;
   email: string;
   role: 'admin' | 'designer';
+  /** The company this person works for (server mode). */
+  companyId?: string;
+  /** The Cubik Spaces team: can see and manage every company. */
+  platformAdmin?: boolean;
+  isActive?: boolean;
+  createdAt?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Companies using the app as a service                                */
+/* ------------------------------------------------------------------ */
+
+export type CompanyAccessState = 'owner' | 'paused' | 'trial' | 'expired' | 'active' | 'grace';
+
+export interface CompanyAccess {
+  state: CompanyAccessState;
+  canWrite: boolean;
+  daysLeft: number | null;
+  message: string;
+}
+
+export interface Company {
+  id: string;
+  name: string;
+  code: string;
+  email: string;
+  phone: string;
+  city: string;
+  logo: string | null;
+  primaryColor: string;
+  accentColor: string;
+  tagline: string;
+  status: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
+  planId: string;
+  trialEndsAt: string | null;
+  paidUntil: string | null;
+  billingCycle: string;
+  onboarding: Record<string, boolean>;
+  isOwner: boolean;
+  access: CompanyAccess;
+  createdAt: string;
+}
+
+export interface SaasPlan {
+  id: string;
+  name: string;
+  priceMonthly: number;
+  priceYearly: number;
+  /** 0 means no limit */
+  maxUsers: number;
+  maxLeads: number;
+  features: string[];
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface SaasInvoice {
+  id: string;
+  number: string;
+  planId: string;
+  cycle: string;
+  amount: number;
+  gst: number;
+  total: number;
+  periodStart: string;
+  periodEnd: string;
+  status: string;
+  gateway: string;
+  createdAt: string;
+}
+
+export interface CompanyUsage {
+  users: number;
+  leads: number;
+  quotations: number;
+}
+
+export interface SubscriptionInfo {
+  company: Company;
+  plans: SaasPlan[];
+  invoices: SaasInvoice[];
+  usage: CompanyUsage;
+  paymentsMode: 'test' | 'live';
+  gstPercent: number;
+  trialDays: number;
+}
+
+export interface PlatformCompany extends Omit<Company, 'logo'> {
+  notes: string;
+  users: number;
+  leads: number;
+  quotations: number;
+  billed: number;
+  owner: { name: string; email: string } | null;
 }
 
 /* ------------------------------------------------------------------ */

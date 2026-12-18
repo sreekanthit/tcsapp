@@ -819,7 +819,7 @@ export async function listCodes(req: Request, res: Response) {
 }
 
 export async function codeByValue(req: Request, res: Response) {
-  const c = await prisma.designCode.findUnique({ where: { code: param(req, 'code').toUpperCase() }, include: { design: { select: { id: true, name: true, version: true, lead: { select: { id: true, name: true, leadCode: true, location: true, bhk: true, phone: true, email: true } } } } } });
+  const c = await prisma.designCode.findFirst({ where: { code: param(req, 'code').toUpperCase() }, include: { design: { select: { id: true, name: true, version: true, lead: { select: { id: true, name: true, leadCode: true, location: true, bhk: true, phone: true, email: true } } } } } });
   if (!c) throw new HttpError(404, 'No design with this code');
   res.json(c);
 }
@@ -1095,7 +1095,7 @@ async function leadFor(c: z.infer<typeof manualBody>['customer'], extra: { locat
   }
   const phone = normalizePhone(c.phone);
   if (!phone) throw new HttpError(400, 'Please enter a valid 10 digit mobile number');
-  const byPhone = await prisma.lead.findUnique({ where: { phone } });
+  const byPhone = await prisma.lead.findFirst({ where: { phone } });
   if (byPhone) return c.customerId && !byPhone.customerId ? prisma.lead.update({ where: { id: byPhone.id }, data: { customerId: c.customerId } }) : byPhone;
   return withUniqueRetry(async () => prisma.lead.create({ data: { name: c.name, phone, email: c.email || null, location: extra.location || null, bhk: extra.bhk || null, source: c.customerId ? 'customer' : 'manual', customerId: c.customerId ?? null, leadCode: await nextLeadCode() } }));
 }
@@ -1104,7 +1104,7 @@ async function leadFor(c: z.infer<typeof manualBody>['customer'], extra: { locat
 export async function createQuotation(req: Request, res: Response) {
   if (req.body && typeof req.body.code === 'string') {
     const { code } = z.object({ code: z.string().trim().min(1, 'Please choose a design code') }).parse(req.body);
-    const dc = await prisma.designCode.findUnique({ where: { code: code.toUpperCase() }, include: { design: { select: { name: true } } } });
+    const dc = await prisma.designCode.findFirst({ where: { code: code.toUpperCase() }, include: { design: { select: { name: true } } } });
     if (!dc) throw new HttpError(404, 'No design with this code');
     const lead = await prisma.lead.findUnique({ where: { id: dc.leadId } });
     const items = itemsFromCode(dc.snapshot);

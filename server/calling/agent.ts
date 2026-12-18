@@ -19,6 +19,7 @@ import { freeSlots, slotIdToDate, type Slot } from './appointments.js';
 import { chatJson, llmAvailable, type ChatMessage } from './providers/llm.js';
 import { nextCallingWindow } from './compliance.js';
 import type { KnowledgeBase } from './knowledge.js';
+import { brandText } from '../services/tenant.js';
 
 export interface Collected {
   customerName?: string;
@@ -187,7 +188,7 @@ function topicAnswer(topic: P.Topic, lang: Lang, kb: KnowledgeBase): { text: str
   if (topic === 'price') return { text: kb.priceApproved ? say('priceAnswer', lang, { price }) : say('priceAnswerNoPrice', lang), known: true };
   if (topic === 'ai') {
     const t = { en: 'Yes, I am an AI assistant of The Cubik Spaces. I can also connect you to our team whenever you like.', te: 'అవును, నేను The Cubik Spaces AI అసిస్టెంట్‌ని. మీకు కావాలంటే ఎప్పుడైనా మా టీమ్‌కి కనెక్ట్ చేస్తాను.', hi: 'जी हाँ, मैं The Cubik Spaces की AI असिस्टेंट हूँ। आप चाहें तो कभी भी आपको हमारी टीम से जोड़ सकती हूँ।' }[lang];
-    return { text: t, known: true };
+    return { text: brandText(t), known: true };
   }
   const field: Record<Exclude<P.Topic, 'price' | 'ai'>, string> = {
     plywood: kb.plywood, laminates: kb.laminates, hardware: kb.hardware, warranty: kb.warranty, payment: kb.paymentSchedule, timeline: kb.executionTimeline, portfolio: kb.portfolio, address: kb.officeAddress,

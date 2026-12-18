@@ -5,6 +5,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
+import { runAsCompany } from '../services/tenant.js';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -16,7 +17,11 @@ export class HttpError extends Error {
 export const asyncHandler =
   (fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
   (req, res, next) => {
-    fn(req, res, next).catch(next);
+    // Enter the signed-in user's company again: file uploads and some body readers
+    // call the next step from a stream event, where the company would be lost.
+    const run = () => fn(req, res, next).catch(next);
+    if (req.user?.companyId) runAsCompany(req.user.companyId, run);
+    else run();
   };
 
 export function notFound(_req: Request, res: Response) {

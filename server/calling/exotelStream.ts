@@ -106,7 +106,7 @@ class StreamCall {
       // Inbound: someone called our ExoPhone.
       const phone = normalizePhone(start.from);
       if (!phone) return this.ws.close();
-      let lead = await prisma.lead.findUnique({ where: { phone } });
+      let lead = await prisma.lead.findFirst({ where: { phone } });
       lead ??= await prisma.lead.create({ data: { name: 'Caller', phone, source: 'inbound_call', consentNote: `Called us on ${new Date().toISOString().slice(0, 10)}` } });
       // Someone who opted out can still call us; we just never call them back.
       this.session = await CallSession.create(lead, { mode: 'live', direction: 'inbound', triggeredBy: 'inbound', provider: 'exotel', providerCallId: callSid || null });

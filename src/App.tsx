@@ -44,6 +44,10 @@ const QuotationBuilderPage = lazy(() => import('./pages/journey/QuotationBuilder
 const FollowUpsPage = lazy(() => import('./pages/journey/FollowUpsPage'));
 const ReportsPage = lazy(() => import('./pages/journey/ReportsPage'));
 const SettingsPage = lazy(() => import('./pages/journey/SettingsPage'));
+const SignupPage = lazy(() => import('./pages/SignupPage'));
+const CompanyPage = lazy(() => import('./pages/CompanyPage'));
+const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage'));
+const PlatformPage = lazy(() => import('./pages/PlatformPage'));
 
 export function PageLoader() {
   return (
@@ -54,11 +58,12 @@ export function PageLoader() {
 }
 
 /** Sends visitors to the login page until they sign in. */
-function RequireAuth({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+function RequireAuth({ children, admin = false, platform = false }: { children: ReactNode; admin?: boolean; platform?: boolean }) {
   const user = useAppSelector((s) => s.auth.user);
   const location = useLocation();
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (admin && user.role !== 'admin') return <Navigate to="/" replace />;
+  if (platform && !user.platformAdmin) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -87,6 +92,7 @@ export default function App() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
         <Route path="/designer" element={<RequireAuth><DesignerPage /></RequireAuth>} />
         <Route path="/designer/:projectId" element={<RequireAuth><DesignerPage /></RequireAuth>} />
         <Route path="/kitchen" element={<RequireAuth><KitchenDesignerPage /></RequireAuth>} />
@@ -124,6 +130,9 @@ export default function App() {
           <Route path="/team-chat" element={<TeamChatPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/calling-settings" element={<RequireAuth admin><CallingSettingsPage /></RequireAuth>} />
+          <Route path="/company" element={<RequireAuth admin><CompanyPage /></RequireAuth>} />
+          <Route path="/subscription" element={<SubscriptionPage />} />
+          <Route path="/platform" element={<RequireAuth platform><PlatformPage /></RequireAuth>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

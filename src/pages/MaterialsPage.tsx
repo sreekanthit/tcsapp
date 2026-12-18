@@ -29,7 +29,9 @@ export default function MaterialsPage() {
   const dispatch = useAppDispatch();
   const notify = useNotify();
   const materials = useAppSelector((s) => s.materials.items);
-  const isAdmin = useAppSelector((s) => s.auth.user?.role === 'admin');
+  // The catalogue is shared by every company; on the server only The Cubik Spaces team edits it.
+  const isAdmin = useAppSelector((s) => s.auth.user?.role === 'admin' && (s.auth.backend !== 'server' || !!s.auth.user?.platformAdmin));
+  const sharedNote = useAppSelector((s) => s.auth.backend === 'server' && !s.auth.user?.platformAdmin);
   const [cat, setCat] = useState<'all' | MaterialCategory>('all');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ m: Material; isNew: boolean } | null>(null);
@@ -48,6 +50,7 @@ export default function MaterialsPage() {
         subtitle={`${laminates.length} laminates & finishes${isAdmin ? ' · click a material to edit' : ''}`}
         actions={isAdmin && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({ m: blank(), isNew: true })}>Add material</Button>}
       />
+      {sharedNote && <Alert severity="info" sx={{ mb: 2 }}>This material catalogue is shared by every company on the app and kept up to date by The Cubik Spaces. Your own rates are set in Price Management.</Alert>}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>
         <Tabs value={cat} onChange={(_, v) => setCat(v)} variant="scrollable" textColor="inherit" TabIndicatorProps={{ sx: { bgcolor: 'secondary.main' } }} sx={{ flex: 1 }}>
           <Tab value="all" label="All" />

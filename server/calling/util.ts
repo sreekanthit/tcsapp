@@ -1,6 +1,7 @@
 /** Small helpers for the calling module: phone numbers, India time, settings. */
 import { prisma } from '../services/prisma.js';
 import { DEFAULT_KNOWLEDGE, type KnowledgeBase } from './knowledge.js';
+import { currentCompanyId, isOwnerCompany } from '../services/tenant.js';
 
 /** "98765 43210", "+91-9876543210", "09876543210" → "+919876543210". Returns null if not an Indian mobile. */
 export function normalizePhone(raw: string | null | undefined): string | null {
@@ -56,9 +57,18 @@ export interface SalesPerson {
 
 export type Settings = Awaited<ReturnType<typeof getSettings>>;
 
-/** The one settings row, created with defaults the first time. */
+/** Each company's settings row: "default" for The Cubik Spaces, the company id for others. */
+export function callingSettingsId() {
+  return isOwnerCompany() ? 'default' : currentCompanyId();
+}
+
+/** The company's settings row, created with defaults the first time. */
 export async function getSettings() {
-  const row = await prisma.callingSettings.upsert({ where: { id: 'default' }, update: {}, create: { id: 'default', knowledgeBase: DEFAULT_KNOWLEDGE as object } });
+  const id = callingSettingsId();
+  const row = await prisma.callingSettings.upsert({ where: { id }, update: {}, create: { id, knowledgeBase: DEFAULT_KNOWLEDGE as object, ...(isOwnerCompany() ? {} : { autoCallNewLeads: false, autoFollowUps: false, autoBillReminders: false }) } });
+  // Calls, WhatsApp and email go out from The Cubik Spaces' own numbers and accounts, so
+  // for every other company they always stay in test mode: nothing is sent for them.
+  if (!isOwnerCompany()) row.testMode = true;
   const kb = { ...DEFAULT_KNOWLEDGE, ...((row.knowledgeBase ?? {}) as Partial<KnowledgeBase>) } as KnowledgeBase;
   return { ...row, knowledgeBase: kb, salesTeam: (Array.isArray(row.salesTeam) ? row.salesTeam : []) as unknown as SalesPerson[] };
 }

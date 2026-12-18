@@ -7,7 +7,7 @@
  */
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
-import { LOGO_MARK_PNG, LOGO_MARK_RATIO } from '../assets/brand/logoMarkData';
+import { addBrandLogo } from './pdfLogo';
 import { BRAND, companyPhone } from '../features/brand';
 import type { CompanyDetails } from '../types';
 import type { CodeQuotation } from '../features/journey/types';
@@ -28,15 +28,16 @@ export function buildPricingTablePdf(q: CodeQuotation, company: CompanyDetails, 
   const M = 14;
   const lead = q.designCode?.design.lead ?? {};
 
-  doc.addImage(LOGO_MARK_PNG, 'PNG', M, 10.5, 16 * LOGO_MARK_RATIO, 16);
+  const lw1 = addBrandLogo(doc, M, 10.5, 16);
+  const tx1 = M + (lw1 ? lw1 + 3.3 : 0);
   doc.setFont('times', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(...INK);
-  doc.text(company.name || BRAND.name, M + 18, 19);
+  doc.text(company.name || BRAND.name, tx1, 19);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(...MUTED);
-  doc.text(BRAND.tagline.toUpperCase(), M + 18, 23.5, { charSpace: 0.8 });
+  doc.text(BRAND.tagline.toUpperCase(), tx1, 23.5, { charSpace: 0.8 });
   doc.setFontSize(8);
   doc.text([company.address, `${companyPhone(company.phone)} · ${company.email}`, company.gstin ? `GSTIN: ${company.gstin}` : ''].filter(Boolean), W - M, 14, { align: 'right' });
   doc.setDrawColor(...GOLD);
@@ -215,15 +216,16 @@ export function buildCodeQuotationPdf(q: CodeQuotation, company: CompanyDetails,
   const lastY = () => ((doc as any).lastAutoTable?.finalY as number) ?? 60;
 
   // Header
-  doc.addImage(LOGO_MARK_PNG, 'PNG', M, 13, 14 * LOGO_MARK_RATIO, 14);
+  const lw2 = addBrandLogo(doc, M, 13, 14);
+  const tx2 = M + (lw2 ? lw2 + 3.2 : 0);
   doc.setFont('times', 'bold');
   doc.setFontSize(16);
   doc.setTextColor(...CHAR);
-  doc.text(company.name || BRAND.name, M + 16, 20);
+  doc.text(company.name || BRAND.name, tx2, 20);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   doc.setTextColor(...GREY);
-  doc.text(BRAND.tagline.toUpperCase(), M + 16, 24.5, { charSpace: 0.7 });
+  doc.text(BRAND.tagline.toUpperCase(), tx2, 24.5, { charSpace: 0.7 });
   doc.setFontSize(8);
   doc.text([company.address, [companyPhone(company.phone), company.email].filter(Boolean).join('  ·  '), company.gstin && !/not set/i.test(company.gstin) ? `GSTIN ${company.gstin}` : ''].filter(Boolean), W - M, 15, { align: 'right' });
   doc.setDrawColor(...SAND);

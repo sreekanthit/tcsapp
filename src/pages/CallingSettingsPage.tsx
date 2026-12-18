@@ -12,6 +12,7 @@ import { useNotify } from '../components/common/Notifier';
 import { callingApi, CallingError, needsServerMessage } from '../features/calling/api';
 import { getMode } from '../services/api';
 import type { CallingSettings, KnowledgeBase, Providers } from '../features/calling/types';
+import { useAppSelector } from '../hooks/store';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const KB_FIELDS: [keyof KnowledgeBase, string, string][] = [
@@ -35,6 +36,8 @@ export default function CallingSettingsPage() {
   const [s, setS] = useState<CallingSettings | null>(null);
   const [p, setP] = useState<Providers | null>(null);
   const [error, setError] = useState('');
+  // Other companies on the app stay in test mode until they bring their own phone number and WhatsApp account.
+  const shared = useAppSelector((st) => !!st.auth.company && !st.auth.company.isOwner);
 
   useEffect(() => {
     if (getMode() !== 'server') return setError(needsServerMessage);
@@ -80,7 +83,8 @@ export default function CallingSettingsPage() {
         <Grid item xs={12} md={7}>
           <Card sx={{ p: 2, mb: 2 }}>
             <Typography variant="subtitle1" fontWeight={600}>Mode</Typography>
-            <FormControlLabel control={<Switch checked={s.testMode} onChange={(e) => set('testMode', e.target.checked)} />} label={s.testMode ? 'Test mode: calls run in the browser, messages are only saved' : 'Live: real calls, WhatsApp messages and emails'} />
+            {shared && <Alert severity="info" sx={{ my: 1 }}>Calls, WhatsApp and emails stay in test mode for your company: nothing is sent to customers. Live sending needs your own phone number and WhatsApp account. Please contact The Cubik Spaces to set them up.</Alert>}
+            <FormControlLabel control={<Switch checked={s.testMode} disabled={shared} onChange={(e) => set('testMode', e.target.checked)} />} label={s.testMode ? 'Test mode: calls run in the browser, messages are only saved' : 'Live: real calls, WhatsApp messages and emails'} />
             <FormControlLabel control={<Switch checked={s.autoFollowUps} onChange={(e) => set('autoFollowUps', e.target.checked)} />} label="Automatic follow-up calls (only when live)" />
             <FormControlLabel control={<Switch checked={s.autoCallNewLeads} onChange={(e) => set('autoCallNewLeads', e.target.checked)} />} label="Call new leads automatically when they agreed to calls (only when live)" />
           </Card>
