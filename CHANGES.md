@@ -1,3 +1,17 @@
+# 1.18.1 (22 Dec 2026): set a new password from the computer
+
+If the sign-in page says "Incorrect email or password", you can set a new password on the
+computer that runs the app. It lists the accounts, so you also see which email to sign in with.
+
+1. In the project folder: `git pull`
+2. `npm --prefix server run reset-password`
+3. Type the email, then the new password twice. The password shows as stars and stays in your
+   own database.
+4. Open the app and sign in with that email and the new password.
+
+The app asks everyone to sign in again after an update, because it clears what it saved from the
+older version. No database step is needed for this update.
+
 # What's new: kitchen drawings with sizes (1.18.0, 22 Dec 2026)
 
 ## How to update
