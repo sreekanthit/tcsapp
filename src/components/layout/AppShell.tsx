@@ -19,6 +19,7 @@ import TvIcon from '@mui/icons-material/TvOutlined';
 import TempleIcon from '@mui/icons-material/TempleHinduOutlined';
 import HouseIcon from '@mui/icons-material/HomeWorkOutlined';
 import AgentIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import LayoutIcon from '@mui/icons-material/DashboardCustomizeOutlined';
 import PlanIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import HomeIcon from '@mui/icons-material/GridViewRounded';
 import CrockeryIcon from '@mui/icons-material/TableRestaurantOutlined';
@@ -76,45 +77,55 @@ interface NavGroup {
 type NavEntry = NavItem | NavGroup;
 const isGroup = (e: NavEntry): e is NavGroup => 'children' in e;
 
-const MAIN: NavEntry[] = [
-  { to: '/', label: 'Dashboard', icon: <HomeIcon /> },
+/** The main menu in three headed sections; everything used less often is under "More". */
+const SECTIONS: { title: string; entries: NavEntry[] }[] = [
   {
-    key: 'leads',
-    label: 'Leads',
-    icon: <FunnelIcon />,
-    children: [
-      { to: '/leads', label: 'All Leads', icon: <FunnelIcon /> },
-      { to: '/consultations', label: 'Consultations', icon: <ConsultIcon /> },
-      { to: '/site-visits', label: 'Site Visits', icon: <SiteIcon /> },
-      { to: '/follow-ups', label: 'Follow Ups', icon: <FollowIcon /> },
+    title: 'Work',
+    entries: [
+      { to: '/', label: 'Dashboard', icon: <HomeIcon /> },
+      {
+        key: 'leads',
+        label: 'Leads',
+        icon: <FunnelIcon />,
+        children: [
+          { to: '/leads', label: 'All Leads', icon: <FunnelIcon /> },
+          { to: '/consultations', label: 'Consultations', icon: <ConsultIcon /> },
+          { to: '/site-visits', label: 'Site Visits', icon: <SiteIcon /> },
+          { to: '/follow-ups', label: 'Follow Ups', icon: <FollowIcon /> },
+        ],
+      },
+      { to: '/customers', label: 'Customers', icon: <PeopleIcon /> },
+      { to: '/projects', label: 'Projects', icon: <FolderIcon /> },
     ],
   },
-  { to: '/customers', label: 'Customers', icon: <PeopleIcon /> },
-  { to: '/design-agent', label: 'Design Agent', icon: <AgentIcon /> },
   {
-    key: 'designs',
-    label: 'Designs',
-    icon: <SofaIcon />,
-    children: [
+    title: 'Designs',
+    entries: [
+      { to: '/design-agent', label: 'Design Agent', icon: <AgentIcon /> },
+      { to: '/quote-layout', label: 'Layout from Quote', icon: <LayoutIcon /> },
       { to: '/design-studio', label: 'Design Studio', icon: <SofaIcon /> },
-      { to: '/code-generator', label: 'Code Generator', icon: <CodeIcon /> },
       { to: '/plans', label: 'Floor Plans', icon: <PlanIcon /> },
       { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
       { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },
     ],
   },
-  { to: '/journey-quotations', label: 'Quotations', icon: <QuoteIcon /> },
-  { to: '/projects', label: 'Projects', icon: <FolderIcon /> },
-  { to: '/finance', label: 'Payments', icon: <FinanceIcon /> },
-  { to: '/reports', label: 'Reports', icon: <ReportIcon /> },
-  { to: '/settings', label: 'Settings', icon: <SettingsIcon /> },
+  {
+    title: 'Money',
+    entries: [
+      { to: '/journey-quotations', label: 'Quotations', icon: <QuoteIcon /> },
+      { to: '/finance', label: 'Payments', icon: <FinanceIcon /> },
+      { to: '/reports', label: 'Reports', icon: <ReportIcon /> },
+    ],
+  },
 ];
+const MAIN: NavEntry[] = SECTIONS.flatMap((x) => x.entries);
 
-/** Everything else stays one click away under "More tools". */
+/** Everything else stays one click away under "More". */
 const MORE: { title: string; items: NavItem[] }[] = [
   {
     title: 'More design tools',
     items: [
+      { to: '/code-generator', label: 'Code Generator', icon: <CodeIcon /> },
       { to: '/modules/tv-unit', label: 'TV Unit', icon: <TvIcon /> },
       { to: '/modules/pooja-unit', label: 'Puja Unit', icon: <TempleIcon /> },
       { to: '/modules/crockery', label: 'Crockery Unit', icon: <CrockeryIcon /> },
@@ -144,6 +155,7 @@ const MORE: { title: string; items: NavItem[] }[] = [
   {
     title: 'Your company',
     items: [
+      { to: '/settings', label: 'Settings', icon: <SettingsIcon /> },
       { to: '/company', label: 'Company Profile', icon: <CompanyIcon />, admin: true, server: true },
       { to: '/subscription', label: 'Subscription', icon: <PlanCardIcon />, server: true },
       { to: '/platform', label: 'Super Admin', icon: <PlatformIcon />, platform: true, server: true },
@@ -303,18 +315,27 @@ function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () 
         )}
       </Stack>
       <List dense sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }} className="scroll-panel">
-        {MAIN.map((e) => (isGroup(e) ? group(e) : item(e)))}
+        {SECTIONS.map((sec, k) => (
+          <Box key={sec.title} sx={{ mb: rail ? 0.5 : 1 }}>
+            {rail ? (
+              k > 0 && <Box sx={{ mx: 2, my: 1, borderTop: '1px solid rgba(255,255,255,0.1)' }} />
+            ) : (
+              <Typography sx={{ px: 3, mt: k ? 1.5 : 0.5, mb: 0.5, fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.42)', letterSpacing: 0.8, textTransform: 'uppercase' }}>{sec.title}</Typography>
+            )}
+            {sec.entries.map((e) => (isGroup(e) ? group(e) : item(e)))}
+          </Box>
+        ))}
         {rail ? (
           wrap(
-            'More tools',
-            <ListItemButton key="more" aria-label="More tools" onClick={() => { onToggle?.(); setMore(true); }} sx={{ ...rowSx(false), mt: 1 }}>
+            'More',
+            <ListItemButton key="more" aria-label="More" onClick={() => { onToggle?.(); setMore(true); }} sx={{ ...rowSx(false), mt: 1 }}>
               <ListItemIcon><MoreIcon /></ListItemIcon>
             </ListItemButton>,
           )
         ) : (
           <>
             <ListItemButton onClick={() => setMore((m) => !m)} sx={{ mx: 1.5, mt: 1.5, borderRadius: '10px', py: 0.6, color: 'rgba(255,255,255,0.45)', '&:hover': { color: '#fff' } }}>
-              <ListItemText primary="More tools" primaryTypographyProps={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.7, textTransform: 'uppercase' }} />
+              <ListItemText primary="More" primaryTypographyProps={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase' }} />
               <ExpandIcon sx={{ fontSize: 18, transform: more ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
             </ListItemButton>
             <Collapse in={more}>
@@ -328,7 +349,12 @@ function Sidebar({ rail, onToggle, onNavigate }: { rail: boolean; onToggle?: () 
           </>
         )}
       </List>
-      {!rail && <SidebarRoom />}
+      {/* The picture only shows when the window is tall enough for the whole menu. */}
+      {!rail && (
+        <Box sx={{ '@media (max-height: 1040px)': { display: 'none' } }}>
+          <SidebarRoom />
+        </Box>
+      )}
       {onToggle && (
         <Box sx={{ borderTop: '1px solid rgba(255,255,255,0.08)', p: 1, display: 'flex', justifyContent: rail ? 'center' : 'flex-end' }}>
           <Tooltip title={rail ? 'Show the full menu' : 'Make the menu narrow'} placement="right">

@@ -34,7 +34,7 @@ export const theme = createTheme({
     h3: { fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600, letterSpacing: -0.3 },
     h4: { fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600 },
     h5: { fontFamily: '"Cormorant Garamond", Georgia, serif', fontWeight: 600 },
-    h6: { fontWeight: 600, fontSize: '1rem' },
+    h6: { fontWeight: 600, fontSize: '1.125rem' },
     subtitle2: { fontWeight: 600, letterSpacing: 0.2 },
     overline: { letterSpacing: 1.6, fontWeight: 600, fontSize: '0.68rem' },
     button: { textTransform: 'none', fontWeight: 600 },

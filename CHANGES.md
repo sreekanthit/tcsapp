@@ -1,3 +1,38 @@
+# 1.21.0 (22 Dec 2026): layout from a quotation, neater menu and Design Agent tabs
+
+## How to update
+
+1. Close the app and any terminal running it. In Task Manager end any "Node.js JavaScript
+   Runtime" tasks (or restart the PC).
+2. Check that Docker Desktop (or PostgreSQL) is running.
+3. In the project folder: `git pull`, then `npm --prefix server run prepare-db`, then
+   `npm run build`.
+4. Open the app. No new database change in this version.
+
+## What changed
+
+1. **Layout from Quote** (left menu, under Designs): upload the customer's floor plan and the
+   quotation, or pick a saved floor plan and one of your quotations.
+   - The plan: a PDF plan gives the room names, sizes (from sizes like 12'0" x 11'0" printed on
+     it), doors and windows. A scanned picture is read only if an AI model is set up on the
+     server; otherwise type the rooms and sizes in the table.
+   - The quotation: picked quotations are used as they are; a quotation PDF is read line by line
+     (your app's quotation PDFs with Width / Depth / Height in mm work). Check and correct the
+     items in the table.
+   - Each quotation room is matched to a plan room (Master Bedroom to M. Bed Room and so on); you
+     can change any match.
+   - Every room is drawn to scale with its units, door swing, windows, sizes along each wall and
+     walking space. Kitchen runs go on one wall or turn the corner.
+   - Items that do not fit are listed with the reason. Ceilings, lofts, wall cabinets, labour and
+     similar lines are listed as not drawn.
+2. **Menu:** grouped under Work (Dashboard, Leads, Customers, Projects), Designs (Design Agent,
+   Layout from Quote, Design Studio, Floor Plans, Kitchen and Wardrobe Designers) and Money
+   (Quotations, Payments, Reports). Code Generator, Settings and the other less used screens are
+   under More. Nothing was removed.
+3. **Design Agent:** results in tabs (2D Layout, Units, Materials, 3D Prompt, Client Summary),
+   one main button in each.
+4. **Look:** bigger page headings and section titles, more space between sections.
+
 # 1.20.2 (22 Dec 2026): no more EPERM on the Prisma engine file during updates
 
 The "EPERM: operation not permitted, rename ... query_engine-windows.dll.node" error came from

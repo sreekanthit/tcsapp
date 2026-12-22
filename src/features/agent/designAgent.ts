@@ -1128,8 +1128,170 @@ export function positionText(it: PlacedItem): string {
 }
 
 /** Walking space in front of a wall unit, inches (null for free-standing units). */
-export function walkingSpace(r: AgentResult, it: PlacedItem): number | null {
+export function walkingSpace(r: { items: PlacedItem[]; L: number; W: number }, it: PlacedItem): number | null {
   return it.wall ? frontClear(r, it) : null;
 }
 
 export const sizeText = (s: [number, number, number]) => `${ft(s[0])} x ${ft(s[1])}${s[2] ? ` x ${ft(s[2])} H` : ''}`;
+
+/* ------------------------------------------------------------------ */
+/* Laying out a given list of units in one room (quotation + plan)      */
+/* ------------------------------------------------------------------ */
+
+export type LayoutType = 'kitchen' | 'bed' | 'side-table' | 'wardrobe' | 'tv' | 'sofa' | 'coffee-table' | 'dining' | 'tall' | 'wall-unit' | 'table' | 'pooja';
+
+export interface LayoutUnit {
+  /** Name shown on the drawing. */
+  label: string;
+  type: LayoutType;
+  /** Width along the wall, depth, height: inches. */
+  w: number;
+  d: number;
+  h: number;
+  /** Where it came from in the quotation, to list it when it does not fit. */
+  source: string;
+}
+
+export interface RoomLayout {
+  L: number;
+  W: number;
+  door: Opening;
+  windows: Opening[];
+  items: PlacedItem[];
+  notFit: { label: string; source: string; reason: string }[];
+  notes: string[];
+  warnings: AgentWarning[];
+}
+
+const KIND_OF: Record<LayoutType, PlacedItem['kind']> = { kitchen: 'counter', bed: 'bed', 'side-table': 'table', wardrobe: 'storage', tv: 'storage', sofa: 'seating', 'coffee-table': 'table', dining: 'table', tall: 'storage', 'wall-unit': 'storage', table: 'table', pooja: 'storage' };
+const CLEAR_OF: Record<LayoutType, number> = { kitchen: 42, bed: 24, 'side-table': 0, wardrobe: 36, tv: 36, sofa: 18, 'coffee-table': 0, dining: 36, tall: 30, 'wall-unit': 24, table: 30, pooja: 30 };
+const ORDER: LayoutType[] = ['kitchen', 'bed', 'wardrobe', 'tv', 'sofa', 'dining', 'tall', 'pooja', 'table', 'wall-unit', 'side-table', 'coffee-table'];
+
+/** Places the units from a quotation in a room of a floor plan, and says which ones do not fit. */
+export function layoutRoom(o: { L: number; W: number; door: Opening; windows: Opening[]; swingIn?: boolean; units: LayoutUnit[] }): RoomLayout {
+  const p = new Planner(o.L, o.W, o.door, o.windows, o.swingIn !== false);
+  const notFit: RoomLayout['notFit'] = [];
+  const notes: string[] = [];
+  const warnings: AgentWarning[] = [];
+  const units = [...o.units].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || b.w - a.w);
+  /** The longest unit of this depth that fits on any wall now. */
+  const longestFree = (d: number, clear: number, tall?: boolean) => {
+    let best = 0;
+    for (const w of ['top', 'right', 'bottom', 'left'] as Wall[]) {
+      for (let l = Math.min(p.len(w), best ? p.len(w) : 1e9); l > best; l -= 3) {
+        if (p.along(w, l, d, { clear, tall }) !== null) {
+          best = l;
+          break;
+        }
+      }
+    }
+    return best;
+  };
+  const miss = (u: LayoutUnit, why?: string) => {
+    const free = longestFree(u.d, CLEAR_OF[u.type], u.type === 'wardrobe' || u.type === 'tall');
+    notFit.push({ label: u.label, source: u.source, reason: why ?? (free ? `Needs ${ft(u.w)} of free wall; the longest free stretch left is ${ft(free)}.` : 'No free wall is left (door, windows or other units in the way).') });
+  };
+  let sofa: PlacedItem | null = null;
+  let tvWall: Wall | null = null;
+  let bed: PlacedItem | null = null;
+  for (const u of units) {
+    const spec: ItemSpec = { label: u.label, size: [u.w, u.d, u.h], kind: KIND_OF[u.type], clear: CLEAR_OF[u.type], note: u.source };
+    const tall = u.type === 'wardrobe' || u.type === 'tall' || u.type === 'tv';
+    if (u.type === 'kitchen') {
+      // One run, or two meeting at a corner (or facing) when one wall is not long enough.
+      const score = (w: Wall) => (w === p.door.wall ? 100 : 0) - p.len(w) / 100;
+      const walls = (['top', 'right', 'bottom', 'left'] as Wall[]).sort((a, b) => score(a) - score(b));
+      let left = u.w;
+      const runs: PlacedItem[] = [];
+      // After the first run: the walls next to it first (an L), the facing wall last.
+      const next = () => {
+        if (!runs.length) return walls;
+        const done = runs.map((r) => r.wall!);
+        const adj = walls.filter((w) => !done.includes(w) && done.some((d) => opposite[d] !== w));
+        return [...adj, ...walls.filter((w) => !done.includes(w) && !adj.includes(w))];
+      };
+      const tried = new Set<Wall>();
+      for (let k = 0; k < 4 && runs.length < 3; k++) {
+        const w = next().find((x) => !tried.has(x));
+        if (!w || left < 24) break;
+        tried.add(w);
+        for (let len = Math.min(left, p.len(w)); len >= 24; len -= 3) {
+          const s = p.along(w, len, 24, { clear: 42, prefer: 'corner', ignoreZones: runs.length > 0 });
+          if (s === null) continue;
+          runs.push(p.put({ ...spec, label: `${u.label}${runs.length ? ` (part ${runs.length + 1})` : ''}`, size: [len, 24, u.h], wall: w, wallCabinets: true }, p.body(w, s, len, 24)));
+          left -= len;
+          break;
+        }
+      }
+      if (!runs.length) miss(u);
+      else if (left >= 6) notFit.push({ label: u.label, source: u.source, reason: `Only ${ft(u.w - left)} of the ${ft(u.w)} run fits on the free walls; ${ft(left)} is left over.` });
+      if (runs.length > 1) notes.push(`${u.label}: the ${ft(u.w)} run is split over ${runs.length} walls.`);
+      continue;
+    }
+    if (u.type === 'bed') {
+      const walls = [opposite[p.door.wall], ...p.wallOrder([opposite[p.door.wall]])];
+      let s: number | null = null;
+      let wall: Wall | null = null;
+      for (const w of walls) {
+        // Leave 18" each side for side tables where the wall allows it.
+        s = p.along(w, u.w + 36, u.d, { clear: 24, prefer: 'center' });
+        if (s !== null) {
+          s += 18;
+          wall = w;
+          break;
+        }
+        s = p.along(w, u.w, u.d, { clear: 24, prefer: 'center' });
+        if (s !== null) {
+          wall = w;
+          break;
+        }
+      }
+      if (wall === null || s === null) miss(u);
+      else bed = p.put({ ...spec, wall }, p.body(wall, s, u.w, u.d));
+      continue;
+    }
+    if (u.type === 'side-table' && bed?.wall) {
+      const bs = horiz(bed.wall) ? bed.x : bed.y;
+      const spots = [bs - u.w, bs + bed.size[0]];
+      const at = spots.find((s) => s >= 0 && p.free(p.body(bed!.wall!, s, u.w, u.d)));
+      if (at !== undefined) {
+        p.put({ ...spec, wall: bed.wall }, p.body(bed.wall, at, u.w, u.d));
+        continue;
+      }
+    }
+    if (u.type === 'sofa' && tvWall) {
+      const seatWall = opposite[tvWall];
+      const s = p.along(seatWall, u.w, u.d, { clear: 18, prefer: 'center' });
+      if (s !== null) {
+        sofa = p.put({ ...spec, wall: seatWall }, p.body(seatWall, s, u.w, u.d));
+        continue;
+      }
+    }
+    if (u.type === 'coffee-table' && sofa?.wall) {
+      const sw = sofa.wall;
+      const r: Rect = horiz(sw) ? { x: sofa.x + (sofa.w - u.w) / 2, y: sw === 'top' ? sofa.y + sofa.h + 18 : sofa.y - 18 - u.d, w: u.w, h: u.d } : { x: sw === 'left' ? sofa.x + sofa.w + 18 : sofa.x - 18 - u.d, y: sofa.y + (sofa.h - u.w) / 2, w: u.d, h: u.w };
+      if (p.free(r)) {
+        p.put(spec, r);
+        continue;
+      }
+    }
+    if (u.type === 'dining') {
+      const along = p.L >= p.W;
+      const w = along ? u.w : u.d;
+      const h = along ? u.d : u.w;
+      const r: Rect = { x: (p.L - w) / 2, y: (p.W - h) / 2, w, h };
+      if (p.free(r) && p.free({ x: r.x - 30, y: r.y - 30, w: r.w + 60, h: r.h + 60 }, undefined, true)) {
+        const it = p.put(spec, r);
+        p.zones.push({ rect: { x: r.x - 36, y: r.y - 36, w: r.w + 72, h: r.h + 72 }, owner: it.key });
+      } else miss(u, `Needs about ${ft(w + 60)} x ${ft(h + 60)} of open floor with the chairs; there is not that much free.`);
+      continue;
+    }
+    const prefer = u.type === 'tv' ? 'center' : u.type === 'table' ? 'window' : 'corner';
+    const walls = u.type === 'table' && p.windowsOn[0] ? [p.windowsOn[0].wall, ...p.wallOrder([p.windowsOn[0].wall])] : p.wallOrder();
+    const it = p.onWall(spec, walls, u.d, { tall, prefer });
+    if (!it) miss(u);
+    else if (u.type === 'tv') tvWall = it.wall ?? null;
+  }
+  checkSpace(p, warnings, notes);
+  return { L: o.L, W: o.W, door: o.door, windows: o.windows, items: p.items, notFit, notes, warnings };
+}

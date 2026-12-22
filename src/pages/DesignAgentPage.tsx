@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert, Autocomplete, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, Grid, IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Autocomplete, Box, Button, Card, Checkbox, Tab, Tabs, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, Grid, IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import AgentIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import SaveIcon from '@mui/icons-material/SaveOutlined';
@@ -26,7 +26,7 @@ import WarnIcon from '@mui/icons-material/WarningAmberRounded';
 import UndoIcon from '@mui/icons-material/UndoRounded';
 import { PageHeader } from '../components/common/PageHeader';
 import { useNotify } from '../components/common/Notifier';
-import { AgentPlan, downloadPlanPng } from '../components/agent/AgentPlan';
+import { AgentPlan, downloadPlanPng, viewOfResult } from '../components/agent/AgentPlan';
 import {
   BUDGET_INFO, NEED_LABELS, ROOM_LABELS, STYLE_INFO, WALL_LABELS, positionText, runDesignAgent, sizeText, spotLabels,
   type AgentInput, type AgentQuestion, type AgentResult, type AgentRoom, type AgentStyle, type AgentWindow, type Budget, type Need, type PlacedItem, type Spot, type Wall,
@@ -87,9 +87,9 @@ function FeetInput({ label, value, onChange, optional, helper }: { label: string
 
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <Box sx={{ mb: 2.25 }}>
-      <Stack direction="row" alignItems="center" sx={{ mb: 1 }}>
-        <Typography variant="overline" sx={{ fontWeight: 700, color: 'text.secondary', letterSpacing: 0.8, mr: 'auto', lineHeight: 1.6 }}>
+    <Box sx={{ mb: 3 }}>
+      <Stack direction="row" alignItems="center" sx={{ mb: 1.25 }}>
+        <Typography sx={{ fontWeight: 700, fontSize: 16, mr: 'auto' }}>
           {title}
         </Typography>
         {action}
@@ -99,12 +99,12 @@ function Section({ title, children, action }: { title: string; children: ReactNo
   );
 }
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+function CopyButton({ text, label, main, quiet }: { text: string; label: string; main?: boolean; quiet?: boolean }) {
   const notify = useNotify();
   return (
     <Button
-      size="small"
-      variant="outlined"
+      size={main ? 'medium' : 'small'}
+      variant={main ? 'contained' : quiet ? 'text' : 'outlined'}
       startIcon={<CopyIcon fontSize="small" />}
       onClick={() => {
         navigator.clipboard?.writeText(text).then(
@@ -396,8 +396,20 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
   const [sendWhat, setSendWhat] = useState<'units' | 'materials' | 'both'>('units');
   const edited = r.input.sizes ?? {};
   const fileBase = `${(r.input.clientName ?? 'client').trim().replace(/[^\w]+/g, '-')}-${r.input.room}`;
+  const [tab, setTab] = useState(() => {
+    const t = Number(sessionStorage.getItem('cubik.agent.tab'));
+    return t >= 0 && t <= 4 ? t : 0;
+  });
+  const pick = (t: number) => {
+    setTab(t);
+    try {
+      sessionStorage.setItem('cubik.agent.tab', String(t));
+    } catch {
+      /* ignore */
+    }
+  };
   return (
-    <Stack spacing={2}>
+    <Stack spacing={2.5}>
       {r.warnings.length > 0 && (
         <Alert severity="warning" icon={<WarnIcon />}>
           <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>
@@ -420,15 +432,23 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
         </Alert>
       )}
 
-      <Card sx={{ p: { xs: 1.5, md: 2 } }}>
+      <Card sx={{ px: 1 }}>
+        <Tabs value={tab} onChange={(_, v) => pick(v)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile data-testid="agent-tabs">
+          {['2D Layout', 'Units', 'Materials', '3D Prompt', 'Client Summary'].map((l) => (
+            <Tab key={l} label={l} sx={{ textTransform: 'none', fontWeight: 600, fontSize: 15, minHeight: 52 }} />
+          ))}
+        </Tabs>
+      </Card>
+      {tab === 0 && (
+      <Card sx={{ p: { xs: 2, md: 3 } }}>
         <Stack direction="row" alignItems="center" sx={{ mb: 1 }} spacing={1}>
-          <Typography sx={{ fontWeight: 700, mr: 'auto' }}>1. 2D layout</Typography>
-          <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={() => svgRef.current && downloadPlanPng(svgRef.current, `${fileBase}-plan.png`).catch((e) => notify((e as Error).message, 'error'))}>
+          <Typography variant="h5" sx={{ fontSize: 24, mr: 'auto' }}>2D layout</Typography>
+          <Button variant="contained" startIcon={<DownloadIcon />} onClick={() => svgRef.current && downloadPlanPng(svgRef.current, `${fileBase}-plan.png`).catch((e) => notify((e as Error).message, 'error'))}>
             Download
           </Button>
         </Stack>
         <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }} data-testid="agent-plan">
-          <AgentPlan ref={svgRef} r={r} />
+          <AgentPlan ref={svgRef} r={viewOfResult(r)} />
         </Box>
         {r.notes.length > 0 && (
           <Box component="ul" sx={{ m: 0, mt: 1.25, pl: 2.5 }}>
@@ -440,9 +460,11 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
           </Box>
         )}
       </Card>
+      )}
 
-      <Card sx={{ p: { xs: 1.5, md: 2 } }}>
-        <Typography sx={{ fontWeight: 700, mb: 1 }}>2. Unit list</Typography>
+      {tab === 1 && (
+      <Card sx={{ p: { xs: 2, md: 3 } }}>
+        <Typography variant="h5" sx={{ fontSize: 24, mb: 2 }}>Unit list</Typography>
         <Box sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ minWidth: 720 }} data-testid="agent-units">
             <TableHead>
@@ -483,9 +505,11 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
           </Table>
         </Box>
       </Card>
+      )}
 
-      <Card sx={{ p: { xs: 1.5, md: 2 } }}>
-        <Typography sx={{ fontWeight: 700, mb: 1 }}>3. Materials list</Typography>
+      {tab === 2 && (
+      <Card sx={{ p: { xs: 2, md: 3 } }}>
+        <Typography variant="h5" sx={{ fontSize: 24, mb: 2 }}>Materials list</Typography>
         <Box sx={{ overflowX: 'auto' }}>
           <Table size="small" sx={{ minWidth: 520 }} data-testid="agent-materials">
             <TableHead>
@@ -544,12 +568,14 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
           Opens a new quotation with these lines and the rates left blank for you to fill.
         </Typography>
       </Card>
+      )}
 
-      <Card sx={{ p: { xs: 1.5, md: 2 } }}>
+      {tab === 3 && (
+      <Card sx={{ p: { xs: 2, md: 3 } }}>
         <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }} flexWrap="wrap" useFlexGap>
-          <Typography sx={{ fontWeight: 700, mr: 'auto' }}>4. 3D render prompt</Typography>
-          <CopyButton text={r.prompt} label="Copy prompt" />
-          <CopyButton text={r.negativePrompt} label="Copy negative" />
+          <Typography variant="h5" sx={{ fontSize: 24, mr: 'auto' }}>3D render prompt</Typography>
+          <CopyButton text={r.negativePrompt} label="Copy negative" quiet />
+          <CopyButton text={r.prompt} label="Copy prompt" main />
         </Stack>
         <Box sx={{ p: 1.5, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 2, fontSize: 14, lineHeight: 1.55 }} data-testid="agent-prompt">
           {r.prompt}
@@ -561,9 +587,11 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
           Paste it into any image tool to get the 3D picture. The app does not make the image itself, so nothing is charged.
         </Typography>
       </Card>
+      )}
 
-      <Card sx={{ p: { xs: 1.5, md: 2 } }}>
-        <Typography sx={{ fontWeight: 700, mb: 1 }}>5. Client summary (no price)</Typography>
+      {tab === 4 && (
+      <Card sx={{ p: { xs: 2, md: 3 } }}>
+        <Typography variant="h5" sx={{ fontSize: 24, mb: 2 }}>Client summary (no price)</Typography>
         <Grid container spacing={1.5}>
           {(
             [
@@ -577,7 +605,7 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
                   <Typography variant="caption" sx={{ fontWeight: 700, mr: 'auto' }}>
                     {lang}
                   </Typography>
-                  <CopyButton text={text} label="Copy" />
+                  <CopyButton text={text} label="Copy" main={lang === 'English'} />
                 </Stack>
                 <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
                   {text}
@@ -590,6 +618,7 @@ function Results({ r, onEditSize, onFix, onQuote }: { r: AgentResult; onEditSize
           Copy it and paste it into WhatsApp yourself. Nothing is sent from here.
         </Typography>
       </Card>
+      )}
     </Stack>
   );
 }
@@ -675,8 +704,16 @@ export default function DesignAgentPage() {
   const current = saved.find((s) => s.id === savedId) ?? null;
   return (
     <Box>
-      <PageHeader title="Design Agent" subtitle="Room plan, unit list, materials, 3D prompt and client summary. Built in and free: no AI key, nothing is charged." />
-      <Card sx={{ p: 1.5, mb: 2, display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+      <PageHeader
+        title="Design Agent"
+        subtitle="Room plan, unit list, materials, 3D prompt and client summary. Built in and free: no AI key, nothing is charged."
+        actions={
+          <Button variant="outlined" startIcon={<QuoteIcon />} onClick={() => navigate('/quote-layout')}>
+            Layout from a quotation
+          </Button>
+        }
+      />
+      <Card sx={{ p: 2, mb: 3, display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
         <Box sx={{ width: 38, height: 38, borderRadius: '12px', display: { xs: 'none', sm: 'grid' }, placeItems: 'center', bgcolor: 'rgba(176,141,87,0.12)', color: 'primary.main' }}>
           <AgentIcon />
         </Box>
@@ -732,9 +769,9 @@ export default function DesignAgentPage() {
           {result.ok ? 'See the plan' : 'See questions'}
         </Button>
       </Card>
-      <Grid container spacing={2}>
+      <Grid container spacing={3}>
         <Grid item xs={12} md={5} lg={4}>
-          <Card sx={{ p: 2 }}>
+          <Card sx={{ p: { xs: 2, md: 2.5 } }}>
             <AgentForm input={input} set={set} />
             {Object.keys(input.sizes ?? {}).length > 0 && (
               <>

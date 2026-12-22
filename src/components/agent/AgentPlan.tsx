@@ -6,6 +6,35 @@
 import { forwardRef } from 'react';
 import type { AgentResult, PlacedItem, Wall } from '../../features/agent/designAgent';
 import { ROOM_LABELS, walkingSpace } from '../../features/agent/designAgent';
+
+/** What the drawing needs: a room, its openings and units, and the title lines. */
+export interface PlanView {
+  L: number;
+  W: number;
+  door: AgentResult['door'];
+  windows: AgentResult['windows'];
+  items: PlacedItem[];
+  title: string;
+  subtitle: string;
+  north?: Wall;
+  /** The door opens outward (small rooms). */
+  swingOut?: boolean;
+}
+
+/** The drawing's view of a Design Agent result. */
+export function viewOfResult(r: AgentResult): PlanView {
+  return {
+    L: r.L,
+    W: r.W,
+    door: r.door,
+    windows: r.windows,
+    items: r.items,
+    title: `${r.input.clientName ?? ''} · ${r.input.projectName ?? ''}`,
+    subtitle: `${ROOM_LABELS[r.input.room]} · ${ft(r.L)} x ${ft(r.W)} · ceiling ${ft(r.input.ceiling * 12)} · top view, sizes in feet and inches`,
+    north: r.input.northWall,
+    swingOut: r.notes.some((n) => n.startsWith('The room is small, so the door should open outward')),
+  };
+}
 import { inchesText as ft } from '../../utils/format';
 
 const T = 5; // wall thickness
@@ -64,7 +93,7 @@ function Dim({ x1, y1, x2, y2, label, side = -1, size = 7 }: { x1: number; y1: n
 }
 
 /** Point `s` inches along a wall, on its inside face. */
-function along(r: AgentResult, w: Wall, s: number): [number, number] {
+function along(r: PlanView, w: Wall, s: number): [number, number] {
   if (w === 'top') return [s, 0];
   if (w === 'bottom') return [s, r.W];
   if (w === 'left') return [0, s];
@@ -72,12 +101,12 @@ function along(r: AgentResult, w: Wall, s: number): [number, number] {
 }
 const inward: Record<Wall, [number, number]> = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
 
-function WallGap({ r, w, from, width }: { r: AgentResult; w: Wall; from: number; width: number }) {
+function WallGap({ r, w, from, width }: { r: PlanView; w: Wall; from: number; width: number }) {
   const [x, y] = along(r, w, from);
   return horiz(w) ? <rect x={x} y={w === 'top' ? -T - 0.5 : r.W - 0.5} width={width} height={T + 1} fill="#fff" /> : <rect x={w === 'left' ? -T - 0.5 : r.L - 0.5} y={y} width={T + 1} height={width} fill="#fff" />;
 }
 
-function ItemShape({ it, r }: { it: PlacedItem; r: AgentResult }) {
+function ItemShape({ it, r }: { it: PlacedItem; r: PlanView }) {
   const [fill, stroke] = FILL[it.kind];
   const vertical = it.h > it.w * 1.3;
   const minSide = Math.min(it.w, it.h);
@@ -161,7 +190,7 @@ function ItemShape({ it, r }: { it: PlacedItem; r: AgentResult }) {
   );
 }
 
-export const AgentPlan = forwardRef<SVGSVGElement, { r: AgentResult }>(function AgentPlan({ r }, ref) {
+export const AgentPlan = forwardRef<SVGSVGElement, { r: PlanView }>(function AgentPlan({ r }, ref) {
   const { L, W } = r;
   const M = 44; // room for size chains on top / left
   const E = 30; // right / bottom
@@ -186,20 +215,20 @@ export const AgentPlan = forwardRef<SVGSVGElement, { r: AgentResult }>(function 
     return { w, segs: list.slice(1).map((v, k) => [list[k], v] as [number, number]).filter(([a, b]) => b - a >= 1) };
   });
   const chainLine = (w: Wall, off: number) => (w === 'top' ? -T - off : w === 'bottom' ? W + T + off : w === 'left' ? -T - off : L + T + off);
-  const north = r.input.northWall;
+  const north = r.north;
   const walks = r.items
     .filter((it) => it.wall && !it.byClient && (it.kind === 'counter' || it.label === 'Wardrobe' || it.key === 'tv-unit' || it.key === 'bed'))
     .map((it) => ({ it, c: walkingSpace(r, it) ?? 0 }))
     .filter((x) => x.c >= 12);
-  const swingIn = !r.notes.some((n) => n.startsWith('The room is small, so the door should open outward'));
+  const swingIn = !r.swingOut;
   return (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} style={{ width: '100%', height: 'auto', display: 'block', fontFamily: 'Inter, Arial, sans-serif', background: '#fff' }}>
       {/* Title */}
       <text x={-M + 2} y={-M - head + 9} fontSize={8} fontWeight={700} fill="#2b2b2b">
-        {`${r.input.clientName ?? ''} · ${r.input.projectName ?? ''}`}
+        {r.title}
       </text>
       <text x={-M + 2} y={-M - head + 18} fontSize={6} fill="#666">
-        {`${ROOM_LABELS[r.input.room]} · ${ft(L)} x ${ft(W)} · ceiling ${ft(r.input.ceiling * 12)} · top view, sizes in feet and inches`}
+        {r.subtitle}
       </text>
       {/* Walls and floor */}
       <rect x={-T} y={-T} width={L + 2 * T} height={W + 2 * T} fill="#3d3d3d" />

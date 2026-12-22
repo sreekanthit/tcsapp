@@ -12,6 +12,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.21.0',
+    date: '22 Dec 2026',
+    title: 'Layout from a quotation, and a neater menu',
+    items: [
+      'New "Layout from Quote": upload a floor plan (PDF, or a picture) and a quotation (PDF, or pick one of your quotations). The app puts each item in its room with sizes and draws every room.',
+      'Items that do not fit are listed with the reason, such as "needs 12\' of free wall; the longest free stretch is 3\' 3\"" or "no Living room on the plan".',
+      'Room sizes, doors and items can be corrected before the layout is drawn, and each room drawing can be downloaded.',
+      'The left menu is grouped under Work, Designs and Money. Less used screens (Code Generator, Settings, TV unit and more) are under More.',
+      'Design Agent shows its results in tabs: 2D Layout, Units, Materials, 3D Prompt and Client Summary.',
+      'Bigger page headings and more space between sections.',
+    ],
+  },
+  {
     version: '1.20.2',
     date: '22 Dec 2026',
     title: 'Updates no longer stop on "EPERM ... query_engine"',
