@@ -31,11 +31,22 @@ try {
   stale = true;
 }
 if (stale) {
-  try {
-    console.log('  The data model changed in this update: rebuilding the database client…');
-    run('npx --no-install prisma generate');
-  } catch {
-    console.error('\n  Could not rebuild the database client. Close every copy of the app, then run');
+  console.log('  The data model changed in this update: rebuilding the database client…');
+  // On Windows the engine file can be locked for a moment by a server that is just closing
+  // (EPERM), so try a few times before giving up.
+  let ok = false;
+  for (let i = 0; i < 3 && !ok; i++) {
+    try {
+      if (i > 0) execSync(process.platform === 'win32' ? 'ping -n 4 127.0.0.1 >NUL' : 'sleep 3', { shell: true });
+      run('npx --no-install prisma generate');
+      ok = true;
+    } catch {
+      /* try again */
+    }
+  }
+  if (!ok) {
+    console.error('\n  Could not rebuild the database client: another copy of the server is still running.');
+    console.error('  Close the app and any terminal running it (or restart the computer), then run');
     console.error('  "npm --prefix server run db:generate" in the project folder.\n');
   }
 }
