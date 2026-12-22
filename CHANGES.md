@@ -1,3 +1,12 @@
+# 1.18.3 (22 Dec 2026): overhead units next to a tall unit
+
+Overhead units no longer go inside a tall unit. They now start right after it, in the 3D view,
+the front drawing and the size lines. The overhead strip in Units shows the tall unit's place as
+"Tall", and the free space left counts it. A loft can still sit on top of the tall unit. Designs
+that kept an "Empty" overhead box over the tall unit stay as they were.
+
+To update: close the app, `git pull`, `npm run build`, open the app.
+
 # 1.18.2 (22 Dec 2026): sign-in fix after the company update
 
 "Something went wrong on the server" at sign-in came from a step missing in the 1.17.0 update

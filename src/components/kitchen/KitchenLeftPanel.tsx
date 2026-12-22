@@ -23,7 +23,7 @@ import CloseIcon from '@mui/icons-material/CloseRounded';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
 import { ACCESSORY_SPECS, accessoryBlocker, COUNTERTOPS, KIND_INFO, KITCHEN_LIMITS, presetsFor, SHAPE_LABELS, WALL_NAMES, wallCount } from '../../features/kitchen/models';
-import { BACKSIDE_USES, backsideLabel, computeKitchenLayout, kitchenCeiling, runInfo } from '../../features/kitchen/layout';
+import { BACKSIDE_USES, backsideLabel, computeKitchenLayout, kitchenCeiling, placeRun, runInfo } from '../../features/kitchen/layout';
 import { boxName, KITCHEN_MODULES, modulesFor, type ModuleIcon } from '../../features/kitchen/modules';
 import { CATEGORY_LABELS, HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
 import { inchesText, parseFeetInches } from '../../utils/format';
@@ -196,6 +196,7 @@ function UnitsStep() {
   const wall = Math.min(k.activeWall, n - 1);
   const tier = k.activeTier;
   const info = runInfo(cfg, wall, tier);
+  const runOffsets = placeRun(cfg, wall, tier).offsets;
   const layout = useMemo(() => computeKitchenLayout(cfg), [cfg]);
   const boxes = cfg.cabinets.filter((c) => c.wall === wall && c.tier === tier);
   const [width, setWidth] = useState<number | null>(null);
@@ -231,7 +232,7 @@ function UnitsStep() {
         >
           {`${WALL_NAMES[wall]} · ${tierNames(cfg.kind)[tier]}`}
         </Label>
-        <ElevationStrip boxes={boxes} start={info.start} length={info.length} selectedId={k.selectedId} onSelect={(id) => dispatch(kitchenActions.selectBox(id))} onMove={(id, index) => dispatch(kitchenActions.moveBoxTo({ id, wall, index }))} />
+        <ElevationStrip boxes={boxes} offsets={runOffsets} usedLength={info.used} start={info.start} length={info.length} selectedId={k.selectedId} onSelect={(id) => dispatch(kitchenActions.selectBox(id))} onMove={(id, index) => dispatch(kitchenActions.moveBoxTo({ id, wall, index }))} />
         <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>Drag a box here to move it, or select it and drag it in 3D (also onto another wall).</Typography>
         <Stack direction="row" spacing={0.8} sx={{ mt: 1 }}>
           {info.remaining > 0 && (

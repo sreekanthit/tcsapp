@@ -196,9 +196,17 @@ export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenSha
 /* Elevation strip: the boxes of one run, to scale                    */
 /* ------------------------------------------------------------------ */
 
-export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onMove, height = 64 }: { boxes: KitchenCabinet[]; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; /** Drop a dragged box at this place (index) in the run. */ onMove?: (id: string, index: number) => void; height?: number }) {
-  const total = Math.max(start + length, start + boxes.reduce((a, c) => a + c.width, 0), 1);
-  const used = boxes.reduce((a, c) => a + c.width, 0);
+export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onMove, height = 64, offsets, usedLength }: { boxes: KitchenCabinet[]; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; /** Drop a dragged box at this place (index) in the run. */ onMove?: (id: string, index: number) => void; height?: number; /** Where each box sits in the run (overhead boxes move past tall units). */ offsets?: number[]; /** Run length taken by boxes and tall units. */ usedLength?: number }) {
+  const used = usedLength ?? boxes.reduce((a, c) => a + c.width, 0);
+  const total = Math.max(start + length, start + used, 1);
+  const tallBlock = (w: number, key: string) => (
+    <Tooltip key={key} title={`${inchesText(w)} taken by the tall unit below`}>
+      <Box sx={{ width: pct(w), flexShrink: 0, display: 'grid', placeItems: 'center', background: 'repeating-linear-gradient(135deg,#e6e1d8 0 4px,#f3f0ea 4px 8px)', borderRight: 1, borderColor: 'divider', color: '#8b857b', fontSize: 9.5, fontWeight: 700 }}>
+        {(w / total) * 280 > 26 ? 'Tall' : ''}
+      </Box>
+    </Tooltip>
+  );
+  let cursor = 0;
   const free = Math.round((length - used) * 2) / 2;
   const pct = (v: number) => `${(v / total) * 100}%`;
   return (
@@ -210,10 +218,14 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onM
           </Tooltip>
         )}
         {boxes.map((c, i) => {
+          const at = offsets?.[i] ?? cursor;
+          const before = at - cursor > 0.01 ? tallBlock(at - cursor, `tall-${c.id}`) : null;
+          cursor = at + c.width;
           const on = c.id === selectedId;
           const icon = iconForBox(c);
           const narrow = (c.width / total) * 280 < 30;
-          return (
+          return [
+            before,
             <Tooltip key={c.id} title={`${boxName(c)} · ${inchesText(c.width)}`}>
               <ButtonBase
                 aria-label={`${boxName(c)} ${inchesText(c.width)}`}
@@ -247,9 +259,10 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onM
                 {!narrow && <ModuleGlyph icon={icon} size={22} />}
                 <Typography sx={{ fontSize: narrow ? 9 : 10.5, fontWeight: 700, lineHeight: 1.1, mt: narrow ? 0 : 0.2, writingMode: narrow ? 'vertical-rl' : 'horizontal-tb' }}>{inchesText(c.width)}</Typography>
               </ButtonBase>
-            </Tooltip>
-          );
+            </Tooltip>,
+          ];
         })}
+        {used - cursor > 0.01 && tallBlock(used - cursor, 'tall-end')}
         {free > 0 && (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', color: 'text.disabled', fontSize: 10.5, fontWeight: 600, border: '1px dashed #cfc8bb', borderRadius: 1, m: 0.4 }}>
             {(free / total) * 280 > 34 ? `${inchesText(free)} free` : ''}

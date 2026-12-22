@@ -384,7 +384,9 @@ export function buildElevationSvg(cfg: KitchenConfig, wall: number, o: Elevation
       hDim(x, x + w, y, len(b.width), false, [counterTop, y + fs * 0.4]);
     } else if (column) {
       const topY = fridge ? (b.applianceTop ?? 68) * MM : (b.bottom + b.height) * MM;
-      vDim(x + w + fs * 0.9, 0, topY, len(fridge ? b.applianceTop ?? 68 : b.bottom + b.height), true);
+      // Outside on the right when nothing stands there (end of the wall), else just inside the unit.
+      const atEnd = x + w >= wallLen - 1;
+      vDim(atEnd ? x + w + fs * 0.9 : x + w - fs * 1.1, 0, topY, len(fridge ? b.applianceTop ?? 68 : b.bottom + b.height), atEnd);
       hDim(x, x + w, -fs * 1.3, len(b.width), true, [-fs * 1.7, 0]);
     }
   }

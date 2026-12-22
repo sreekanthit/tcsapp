@@ -78,7 +78,8 @@ function BoxDims({ b, config, unit, wallLine }: { b: PlacedBox; config: KitchenC
   } else if (column) {
     const legs = config.base.legs * I;
     const top = fridge ? (b.applianceTop ?? 68) * I - legs : H;
-    out.push(<DimLine key="h" a={[W / 2 + 70, -legs, z]} b={[W / 2 + 70, top, z]} text={lengthText(fridge ? b.applianceTop ?? 68 : b.height + config.base.legs, unit)} side={-1} />);
+    const hx = fridge ? W / 2 + 70 : W / 2 - 90;
+    out.push(<DimLine key="h" a={[hx, -legs, z]} b={[hx, top, z]} text={lengthText(fridge ? b.applianceTop ?? 68 : b.height + config.base.legs, unit)} side={-1} />);
     out.push(<DimLine key="w" a={[-W / 2 + 4, -legs + 40, z + 60]} b={[W / 2 - 4, -legs + 40, z + 60]} text={lengthText(b.width, unit)} side={1} />);
   }
 
