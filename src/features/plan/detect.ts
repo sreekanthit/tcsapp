@@ -36,7 +36,7 @@ export interface DetectResult {
 const ROOM_RE = /\b(m\.?\s*bed|bed\s*-?\s*room|bedroom|master|kids|children|guest|kitchen|living|dining|drawing|hall|toilet|bath|wc|puja|pooja|prayer|utility|wash|balcony|sit\s*-?\s*out|study|office|foyer|lobby|dress(?:ing)?|store|family|lounge|servant|home\s*theat(?:er|re)|deck|terrace)\b/i;
 const WARDROBE_RE = /\b(w\s*\/\s*robe|w\.?\s*robe|wardrobe|wrd|wdrb|almirah|cup\s*-?\s*board|closet|walk\s*-?\s*in)\b|^\s*(wr|w\.r\.?|wd|ward\.?)\s*$/i;
 const PANTRY_RE = /\bpantry\b/i;
-const DOOR_RE = /^\s*(m\.?\s*d|md|d\s*\d{0,2}|fd|sd)\s*$/i;
+const DOOR_RE = /^\s*(m\.?\s*d|md|d\s*\d{0,2}|fd|sd|bd|td|kd|ud|pd|ed|dd)\s*$/i;
 const WINDOW_RE = /^\s*(w\s*\d{0,2}|kw\s*\d{0,2}|fw\s*\d{0,2}|v\s*\d{0,2})\s*$/i;
 const FEET_RE = /(\d{1,2})\s*['’′]\s*[-\s]?\s*(\d{1,2}(?:\.\d+)?)?\s*(?:["”″]|'')?\s*[xX×*]\s*(\d{1,2})\s*['’′]\s*[-\s]?\s*(\d{1,2}(?:\.\d+)?)?/;
 const METRIC_RE = /(\d{1,5}(?:\.\d+)?)\s*(m|mm)?\s*[xX×*]\s*(\d{1,5}(?:\.\d+)?)\s*(m|mm)?/;

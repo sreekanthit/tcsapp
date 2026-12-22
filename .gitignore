@@ -8,3 +8,4 @@ server/.env
 desktop/node_modules/
 desktop/release/
 uploads/
+public/ocr/

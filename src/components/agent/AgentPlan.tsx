@@ -11,7 +11,7 @@ import { ROOM_LABELS, walkingSpace } from '../../features/agent/designAgent';
 export interface PlanView {
   L: number;
   W: number;
-  door: AgentResult['door'];
+  door: AgentResult['door'] & { open?: boolean };
   windows: AgentResult['windows'];
   items: PlacedItem[];
   title: string;
@@ -271,6 +271,15 @@ export const AgentPlan = forwardRef<SVGSVGElement, { r: PlanView }>(function Age
         const E2: [number, number] = [ex + nx * off, ey + ny * off];
         const tip: [number, number] = [H[0] + nx * d.width, H[1] + ny * d.width];
         const cross = (E2[0] - H[0]) * (tip[1] - H[1]) - (E2[1] - H[1]) * (tip[0] - H[0]);
+        if (d.open)
+          return (
+            <g>
+              <WallGap r={r} w={d.wall} from={d.from} width={d.width} />
+              <text x={(hx + ex) / 2 + inward[d.wall][0] * 8} y={(hy + ey) / 2 + inward[d.wall][1] * 8} fontSize={5} textAnchor="middle" dominantBaseline="middle" fill="#9a7b4f" fontWeight={700}>
+                OPEN
+              </text>
+            </g>
+          );
         return (
           <g>
             <WallGap r={r} w={d.wall} from={d.from} width={d.width} />

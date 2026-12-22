@@ -1,3 +1,29 @@
+# 1.22.0 (22 Dec 2026): Layout from Quote reads real plans and quotations
+
+## How to update
+
+1. Close the app and any terminal running it. In Task Manager end any "Node.js JavaScript
+   Runtime" tasks (or restart the PC).
+2. Start Docker Desktop and wait until it says it is running, then in the project folder run
+   `docker compose up -d`.
+3. In the project folder: `git pull`, then `npm install` (new: the free text reader for plans),
+   then `npm --prefix server run prepare-db`, then `npm run build`.
+4. Open the app with `npm start`. No new database change in this version.
+
+## What changed
+
+1. Plans with no text inside (scanned PDF, phone photo) are read with Tesseract, a free text reader
+   that runs inside the app. Its files are copied to `public/ocr` by `scripts/copy-ocr.mjs` when
+   the app is built.
+2. Room sizes under the room names win over the traced outline. An outline that holds another
+   room's name is dropped. Cut sizes like `530x2440` and `5 0"x4'0"` are repaired, and a missed
+   size gets a second, closer read.
+3. Column quotations (S.No / Particulars / Description / Area) are read by column.
+4. "East wall" style items follow the compass; north is the top of the plan unless set.
+5. A room with no door marked is still drawn, with an assumed door and a note; puja areas open.
+6. Drawing Room and Dining Area share one Drawing/Dining plan room; Washrooms map to a toilet.
+7. Two kitchen lines (East and South) meet at the corner as an L.
+
 # 1.21.1 (22 Dec 2026): 2D layout button on quotations
 
 The Quotations page has a **2D layout** button next to Quick quote, and every saved quotation has

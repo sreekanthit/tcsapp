@@ -24,9 +24,10 @@ import { api, getMode, planImageFromFile } from '../services/api';
 import { journeyApi } from '../features/journey/api';
 import type { CodeQuotation } from '../features/journey/types';
 import type { FloorPlan } from '../types';
-import { detectPlan } from '../features/plan/detect';
+import { detectPlan, parseRoomSize } from '../features/plan/detect';
+import { readPlanText, renderPdfLarge } from '../features/plan/ocr';
 import { guessKind } from '../features/plan/plan';
-import { buildQuoteLayout, linesFromQuote, linesFromQuotePdf, matchRooms, roomsFromPlan, type LayoutQuoteLine, type LayoutRoomInput } from '../features/agent/quoteLayout';
+import { buildQuoteLayout, linesFromQuote, linesFromQuotePdf, matchRooms, roomsFromPlan, withPrintedSizes, northFromLabels, type LayoutQuoteLine, type LayoutRoomInput } from '../features/agent/quoteLayout';
 import { WALL_LABELS, spotLabels, type Spot, type Wall } from '../features/agent/designAgent';
 import { inchesText as ft, parseFeetInches } from '../utils/format';
 
@@ -40,15 +41,16 @@ interface Kept {
   mapping: Record<string, string>;
   planName: string;
   quoteName: string;
+  north?: Wall | '';
 }
 function loadKept(): Kept {
   try {
     const k = JSON.parse(localStorage.getItem(KEEP) ?? 'null') as Kept | null;
-    if (k && Array.isArray(k.rooms) && Array.isArray(k.lines)) return { rooms: k.rooms, lines: k.lines, mapping: k.mapping ?? {}, planName: k.planName ?? '', quoteName: k.quoteName ?? '' };
+    if (k && Array.isArray(k.rooms) && Array.isArray(k.lines)) return { rooms: k.rooms, lines: k.lines, mapping: k.mapping ?? {}, planName: k.planName ?? '', quoteName: k.quoteName ?? '', north: k.north ?? '' };
   } catch {
     /* ignore */
   }
-  return { rooms: [], lines: [], mapping: {}, planName: '', quoteName: '' };
+  return { rooms: [], lines: [], mapping: {}, planName: '', quoteName: '', north: '' };
 }
 
 /** A size in feet typed as 12, 12.5 or 12' 6"; empty = unknown. Commits on leaving the box. */
@@ -130,6 +132,8 @@ export default function QuoteLayoutPage() {
   const [mapping, setMapping] = useState<Record<string, string>>(kept.mapping);
   const [planName, setPlanName] = useState(kept.planName);
   const [quoteName, setQuoteName] = useState(kept.quoteName);
+  const [north, setNorth] = useState<Wall | ''>(kept.north ?? '');
+  const [progress, setProgress] = useState('');
   const [planImg, setPlanImg] = useState<{ src: string; w: number; h: number } | null>(null);
   const [planNotes, setPlanNotes] = useState<string[]>([]);
   const [busy, setBusy] = useState<'' | 'plan' | 'quote'>('');
@@ -138,11 +142,11 @@ export default function QuoteLayoutPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(KEEP, JSON.stringify({ rooms, lines, mapping, planName, quoteName }));
+      localStorage.setItem(KEEP, JSON.stringify({ rooms, lines, mapping, planName, quoteName, north }));
     } catch {
       /* ignore */
     }
-  }, [rooms, lines, mapping, planName, quoteName]);
+  }, [rooms, lines, mapping, planName, quoteName, north]);
   useEffect(() => {
     if (server) journeyApi.quotations().then(setQuotes, () => undefined);
   }, [server]);
@@ -157,7 +161,7 @@ export default function QuoteLayoutPage() {
   // Rooms not matched by hand are matched by name.
   const auto = useMemo(() => matchRooms(quoteRooms, rooms), [quoteRooms, rooms]);
   const map = useMemo(() => Object.fromEntries(quoteRooms.map((q) => [q, mapping[q] !== undefined && (mapping[q] === '' || rooms.some((r) => r.id === mapping[q])) ? mapping[q] : auto[q]])), [quoteRooms, mapping, auto, rooms]);
-  const result = useMemo(() => buildQuoteLayout(lines, rooms, map), [lines, rooms, map]);
+  const result = useMemo(() => buildQuoteLayout(lines, rooms, map, north || undefined), [lines, rooms, map, north]);
   const namesOnPlan = useMemo(() => {
     const o: Record<string, string> = {};
     for (const [q, id] of Object.entries(map)) if (id) o[id] = o[id] ? `${o[id]}, ${q}` : q;
@@ -165,8 +169,8 @@ export default function QuoteLayoutPage() {
   }, [map]);
 
   /* ---------- Plan ---------- */
-  const applyPlan = (plan: FloorPlan, label: string) => {
-    const rs = roomsFromPlan(plan);
+  const applyPlan = (plan: FloorPlan, label: string, labels: { text: string; x: number; y: number; w: number; h: number }[] = plan.extracted?.labels ?? []) => {
+    const rs = withPrintedSizes(roomsFromPlan(plan), labels, parseRoomSize);
     setRooms(rs);
     setPlanName(label);
     setPlanImg(plan.image ? { src: plan.image, w: plan.imageW, h: plan.imageH } : null);
@@ -179,46 +183,61 @@ export default function QuoteLayoutPage() {
     try {
       const img = await planImageFromFile(file);
       let labels = img.labels;
-      let method: 'pdf' | 'ai' = 'pdf';
       const notes: string[] = [];
       if (!labels.length) {
-        if (server) {
+        // No text inside (a scan, a photo or a PDF of lines): read the words with the built-in reader.
+        setProgress('Reading the words on the plan…');
+        try {
+          const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+          const hiRes = isPdf ? await renderPdfLarge(file) : undefined;
+          labels = await readPlanText(img.dataUrl, img.width, img.height, (p) => setProgress(`Reading the words on the plan… ${Math.round(p * 100)}%`), hiRes);
+          notes.push('The plan has no text inside, so the app read its words from the drawing. Check the room names and sizes below.');
+        } catch {
+          notes.push('The words on this plan could not be read. Type the rooms and their sizes below.');
+        }
+        if (!labels.some((l) => parseRoomSize(l.text)) && server) {
           try {
-            labels = (await api.analyzePlan(img.dataUrl, img.width, img.height)).labels;
-            method = 'ai';
+            labels = [...labels, ...(await api.analyzePlan(img.dataUrl, img.width, img.height)).labels];
           } catch {
-            notes.push('This picture has no text the app can read, and no AI model is set up to read scans. Type the rooms and their sizes below, or upload the plan as a PDF.');
+            /* no AI model set up: the built-in reader is all there is */
           }
-        } else notes.push('This picture has no text the app can read. Type the rooms and their sizes below, or upload the plan as a PDF.');
+        }
       }
+      setProgress('Finding the rooms…');
       const plan: FloorPlan = { id: 'upload', customerId: '', name: file.name, image: img.dataUrl, imageW: img.width, imageH: img.height, pxPerInch: 0, rooms: [], items: [], openings: [], createdAt: '', updatedAt: '' };
       if (labels.length) {
-        const res = await detectPlan(plan, labels, method);
+        const res = await detectPlan(plan, labels, 'pdf');
         plan.rooms = res.rooms;
         plan.openings = res.openings;
         plan.pxPerInch = res.scale?.pxPerInch ?? 0;
-        notes.push(...res.notes);
-        if (!plan.pxPerInch && res.rooms.length) notes.push('No room size was printed clearly enough to read the scale. Type each room size below.');
       }
-      const rs = applyPlan(plan, file.name);
+      const n = northFromLabels(labels);
+      if (n) {
+        setNorth(n);
+        notes.push(`The compass on the plan shows north at the ${n === 'top' ? 'top' : n === 'bottom' ? 'bottom' : n}. Items like "Base unit – East" go on that wall.`);
+      }
+      const rs = applyPlan(plan, file.name, labels);
       notes.unshift(rs.length ? `Found ${rs.length} room${rs.length > 1 ? 's' : ''} on the plan. Check the names, sizes and doors below.` : 'No rooms were found on the plan.');
       setPlanNotes(notes);
     } catch (e) {
       notify((e as Error).message, 'error');
     } finally {
       setBusy('');
+      setProgress('');
     }
   };
   const setRoom = (id: string, patch: Partial<LayoutRoomInput>) => setRooms((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const addRoom = () => setRooms((rs) => [...rs, { id: `room-${Date.now().toString(36)}`, name: `Room ${rs.length + 1}`, kind: 'other', L: 0, W: 0, door: null, windows: [] }]);
-  const doorSpot = (r: LayoutRoomInput): Spot | '' => {
+  const doorSpot = (r: LayoutRoomInput): Spot | 'open' | '' => {
     if (!r.door) return '';
+    if (r.door.open) return 'open';
     const len = r.door.wall === 'top' || r.door.wall === 'bottom' ? r.L : r.W;
     const mid = r.door.from + r.door.width / 2;
     return mid < len / 3 ? 'start' : mid > (2 * len) / 3 ? 'end' : 'center';
   };
-  const setDoor = (r: LayoutRoomInput, wall: Wall, spot: Spot, width = r.door?.width ?? 36) => {
+  const setDoor = (r: LayoutRoomInput, wall: Wall, spot: Spot | 'open', width = r.door && !r.door.open ? r.door.width : 36) => {
     const len = wall === 'top' || wall === 'bottom' ? r.L : r.W;
+    if (spot === 'open') return setRoom(r.id, { door: { wall, from: 0, width: len, open: true } });
     const from = spot === 'start' ? 6 : spot === 'end' ? Math.max(0, len - width - 6) : Math.round((len - width) / 2);
     setRoom(r.id, { door: { wall, from: Math.max(0, from), width } });
   };
@@ -303,6 +322,12 @@ export default function QuoteLayoutPage() {
                 ))}
               </Alert>
             )}
+            {progress && (
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+                <CircularProgress size={18} />
+                <Typography variant="body2">{progress}</Typography>
+              </Stack>
+            )}
             {planImg && rooms.some((r) => r.rect) && <Overview image={planImg.src} w={planImg.w} h={planImg.h} rooms={rooms} names={namesOnPlan} />}
             <Box sx={{ overflowX: 'auto', mt: 1.5 }}>
               <Table size="small" sx={{ minWidth: 600 }} data-testid="layout-rooms">
@@ -336,13 +361,18 @@ export default function QuoteLayoutPage() {
                               </MenuItem>
                             ))}
                           </TextField>
-                          <TextField select size="small" label="Where" value={doorSpot(r)} disabled={!r.door} onChange={(e) => r.door && setDoor(r, r.door.wall, e.target.value as Spot)} sx={{ width: 110 }}>
+                          <TextField select size="small" label="Where" value={doorSpot(r)} disabled={!r.door} onChange={(e) => r.door && setDoor(r, r.door.wall, e.target.value as Spot | 'open')} sx={{ width: 130 }}>
                             {r.door &&
-                              (Object.entries(spotLabels(r.door.wall)) as [Spot, string][]).map(([v, l]) => (
-                                <MenuItem key={v} value={v}>
-                                  {l}
-                                </MenuItem>
-                              ))}
+                              [
+                                ...(Object.entries(spotLabels(r.door.wall)) as [Spot, string][]).map(([v, l]) => (
+                                  <MenuItem key={v} value={v}>
+                                    {l}
+                                  </MenuItem>
+                                )),
+                                <MenuItem key="open" value="open">
+                                  Open side (no door)
+                                </MenuItem>,
+                              ]}
                           </TextField>
                         </Stack>
                       </TableCell>
@@ -356,9 +386,21 @@ export default function QuoteLayoutPage() {
                 </TableBody>
               </Table>
             </Box>
-            <Button size="small" startIcon={<AddIcon />} onClick={addRoom} sx={{ mt: 1 }}>
-              Add a room
-            </Button>
+            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
+              <Button size="small" startIcon={<AddIcon />} onClick={addRoom}>
+                Add a room
+              </Button>
+              <TextField select size="small" label="North on the plan" value={north} onChange={(e) => setNorth(e.target.value as Wall | '')} sx={{ minWidth: 170 }} helperText="For items like Base unit – East wall">
+                <MenuItem value="">
+                  <em>Not known</em>
+                </MenuItem>
+                {WALLS.map((w) => (
+                  <MenuItem key={w} value={w}>
+                    {`${WALL_LABELS[w][0].toUpperCase()}${WALL_LABELS[w].slice(1, -5)} of the plan`}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
           </Step>
         </Grid>
 
@@ -460,6 +502,11 @@ export default function QuoteLayoutPage() {
 
       {(drawn.length > 0 || result.notFit.length > 0 || asks.length > 0) && (
         <Step n={4} title="Furniture layout">
+          {result.northAssumed && (
+            <Alert severity="info" sx={{ mb: 1.5 }}>
+              Your quotation names walls by direction (like East or South). The layout takes north as the top of the plan. If north is on another side, set "North on the plan" in step 1.
+            </Alert>
+          )}
           {asks.length > 0 && (
             <Alert severity="info" sx={{ mb: 1.5 }}>
               {asks.map((a) => (
@@ -483,12 +530,17 @@ export default function QuoteLayoutPage() {
             </Alert>
           )}
           <Grid container spacing={2}>
-            {drawn.map(({ room, quoteRooms: qrs, layout }) => (
+            {drawn.map(({ room, quoteRooms: qrs, layout, assumedDoor }) => (
               <Grid item xs={12} md={6} xl={4} key={room.id}>
                 <RoomCard
                   view={{ ...layout!, title: room.name, subtitle: `${ft(layout!.L)} x ${ft(layout!.W)} · items from ${qrs.join(', ')} · sizes in feet and inches` }}
                   fileName={`${room.name.replace(/[^\w]+/g, '-')}-layout.png`}
                 >
+                  {assumedDoor && (
+                    <Typography variant="caption" color="info.main" sx={{ display: 'block', mt: 1 }}>
+                      {assumedDoor}
+                    </Typography>
+                  )}
                   {layout!.warnings.length > 0 && (
                     <Box sx={{ mt: 1 }}>
                       {layout!.warnings.map((w) => (

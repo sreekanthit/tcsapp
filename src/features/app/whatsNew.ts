@@ -12,6 +12,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.22.0',
+    date: '22 Dec 2026',
+    title: 'Layout from Quote reads real plans and quotations',
+    items: [
+      'A floor plan with no text inside (a scanned PDF or a phone photo) is now read by a free reader built into the app: room names and sizes like 10\'0"x12\'0" or 3050x3660. No AI key needed, nothing is sent anywhere.',
+      'A size the reader misses is read again with a closer look under the room name.',
+      'Quotations laid out in columns (S.No, Particulars, Description, Area) are read item by item, with sizes and the room heading above them.',
+      'Items say which wall they go on ("Base unit – East wall") and the layout follows it. North is taken as the top of the plan unless you set it.',
+      'Rooms whose door the plan does not mark are still drawn, with the door at a sensible place and a note to move it. A puja area is drawn with an open side.',
+      'Drawing Room and Dining Area in the quotation both go to a Drawing/Dining room on the plan. Washrooms go to a toilet.',
+      'Panels, beadings, lofts, overhead cabinets and services are listed under "Not drawn" instead of "does not fit".',
+    ],
+  },
+  {
     version: '1.21.1',
     date: '22 Dec 2026',
     title: '2D layout button on quotations',

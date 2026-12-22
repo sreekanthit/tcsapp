@@ -1150,6 +1150,8 @@ export interface LayoutUnit {
   h: number;
   /** Where it came from in the quotation, to list it when it does not fit. */
   source: string;
+  /** "East wall" in the quotation: the compass side it belongs on. */
+  compass?: 'north' | 'south' | 'east' | 'west';
 }
 
 export interface RoomLayout {
@@ -1168,8 +1170,14 @@ const CLEAR_OF: Record<LayoutType, number> = { kitchen: 42, bed: 24, 'side-table
 const ORDER: LayoutType[] = ['kitchen', 'bed', 'wardrobe', 'tv', 'sofa', 'dining', 'tall', 'pooja', 'table', 'wall-unit', 'side-table', 'coffee-table'];
 
 /** Places the units from a quotation in a room of a floor plan, and says which ones do not fit. */
-export function layoutRoom(o: { L: number; W: number; door: Opening; windows: Opening[]; swingIn?: boolean; units: LayoutUnit[] }): RoomLayout {
+export function layoutRoom(o: { L: number; W: number; door: Opening; windows: Opening[]; swingIn?: boolean; north?: Wall; units: LayoutUnit[] }): RoomLayout {
   const p = new Planner(o.L, o.W, o.door, o.windows, o.swingIn !== false);
+  /** The wall a unit asks for ("East wall"), when the plan's north is known. */
+  const asked = (u: LayoutUnit): Wall | null => (u.compass && o.north ? wallFacing(o.north, u.compass) : null);
+  const first = (u: LayoutUnit, walls: Wall[]) => {
+    const a = asked(u);
+    return a ? [a, ...walls.filter((w) => w !== a)] : walls;
+  };
   const notFit: RoomLayout['notFit'] = [];
   const notes: string[] = [];
   const warnings: AgentWarning[] = [];
@@ -1194,18 +1202,20 @@ export function layoutRoom(o: { L: number; W: number; door: Opening; windows: Op
   let sofa: PlacedItem | null = null;
   let tvWall: Wall | null = null;
   let bed: PlacedItem | null = null;
+  /** Kitchen runs already placed: a second run (another quotation line) may meet them at the corner. */
+  let kitchenRuns = 0;
   for (const u of units) {
     const spec: ItemSpec = { label: u.label, size: [u.w, u.d, u.h], kind: KIND_OF[u.type], clear: CLEAR_OF[u.type], note: u.source };
     const tall = u.type === 'wardrobe' || u.type === 'tall' || u.type === 'tv';
     if (u.type === 'kitchen') {
       // One run, or two meeting at a corner (or facing) when one wall is not long enough.
       const score = (w: Wall) => (w === p.door.wall ? 100 : 0) - p.len(w) / 100;
-      const walls = (['top', 'right', 'bottom', 'left'] as Wall[]).sort((a, b) => score(a) - score(b));
+      const walls = first(u, (['top', 'right', 'bottom', 'left'] as Wall[]).sort((a, b) => score(a) - score(b)));
       let left = u.w;
       const runs: PlacedItem[] = [];
       // After the first run: the walls next to it first (an L), the facing wall last.
       const next = () => {
-        if (!runs.length) return walls;
+        if (!runs.length || asked(u)) return walls;
         const done = runs.map((r) => r.wall!);
         const adj = walls.filter((w) => !done.includes(w) && done.some((d) => opposite[d] !== w));
         return [...adj, ...walls.filter((w) => !done.includes(w) && !adj.includes(w))];
@@ -1216,8 +1226,9 @@ export function layoutRoom(o: { L: number; W: number; door: Opening; windows: Op
         if (!w || left < 24) break;
         tried.add(w);
         for (let len = Math.min(left, p.len(w)); len >= 24; len -= 3) {
-          const s = p.along(w, len, 24, { clear: 42, prefer: 'corner', ignoreZones: runs.length > 0 });
+          const s = p.along(w, len, 24, { clear: 42, prefer: 'corner', ignoreZones: runs.length > 0 || kitchenRuns > 0 });
           if (s === null) continue;
+          kitchenRuns++;
           runs.push(p.put({ ...spec, label: `${u.label}${runs.length ? ` (part ${runs.length + 1})` : ''}`, size: [len, 24, u.h], wall: w, wallCabinets: true }, p.body(w, s, len, 24)));
           left -= len;
           break;
@@ -1286,8 +1297,20 @@ export function layoutRoom(o: { L: number; W: number; door: Opening; windows: Op
       } else miss(u, `Needs about ${ft(w + 60)} x ${ft(h + 60)} of open floor with the chairs; there is not that much free.`);
       continue;
     }
+    // A tall unit for the TV ("TV tall unit, left side") stands right beside the TV unit.
+    const tvUnit = p.items.find((x) => x.wall && x.wall === tvWall);
+    if (u.type === 'tall' && /\btv\b/i.test(u.label) && tvUnit?.wall) {
+      const ts = horiz(tvUnit.wall) ? tvUnit.x : tvUnit.y;
+      const leftFirst = /\bleft\b/i.test(u.label);
+      const spots = leftFirst ? [ts - u.w, ts + tvUnit.size[0]] : [ts + tvUnit.size[0], ts - u.w];
+      const at = spots.find((sp) => sp >= 0 && sp + u.w <= p.len(tvUnit.wall!) && !p.underWindow(tvUnit.wall!, sp, u.w) && p.free(p.body(tvUnit.wall!, sp, u.w, u.d)));
+      if (at !== undefined) {
+        p.put({ ...spec, wall: tvUnit.wall, tall: true }, p.body(tvUnit.wall, at, u.w, u.d));
+        continue;
+      }
+    }
     const prefer = u.type === 'tv' ? 'center' : u.type === 'table' ? 'window' : 'corner';
-    const walls = u.type === 'table' && p.windowsOn[0] ? [p.windowsOn[0].wall, ...p.wallOrder([p.windowsOn[0].wall])] : p.wallOrder();
+    const walls = first(u, u.type === 'table' && p.windowsOn[0] ? [p.windowsOn[0].wall, ...p.wallOrder([p.windowsOn[0].wall])] : p.wallOrder());
     const it = p.onWall(spec, walls, u.d, { tall, prefer });
     if (!it) miss(u);
     else if (u.type === 'tv') tvWall = it.wall ?? null;
