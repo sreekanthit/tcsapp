@@ -1,3 +1,9 @@
+# 1.20.1 (22 Dec 2026): Design Agent easier to find
+
+Design Agent now has its own item in the left menu (under Customers) and a **Design Agent**
+button on the dashboard. Update the same way as 1.20.0 below (including `prepare-db` if you
+have not updated to 1.20.0 yet).
+
 # 1.20.0 (22 Dec 2026): Design Agent
 
 ## How to update

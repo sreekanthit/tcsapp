@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.20.1',
+    date: '22 Dec 2026',
+    title: 'Design Agent is easier to find',
+    items: ['Design Agent now has its own item in the left menu, and a Design Agent button on the dashboard.'],
+  },
+  {
     version: '1.20.0',
     date: '22 Dec 2026',
     title: 'Design Agent: room plan, units, materials, 3D prompt and client summary',

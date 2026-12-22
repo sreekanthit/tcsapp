@@ -90,6 +90,7 @@ const MAIN: NavEntry[] = [
     ],
   },
   { to: '/customers', label: 'Customers', icon: <PeopleIcon /> },
+  { to: '/design-agent', label: 'Design Agent', icon: <AgentIcon /> },
   {
     key: 'designs',
     label: 'Designs',
@@ -97,7 +98,6 @@ const MAIN: NavEntry[] = [
     children: [
       { to: '/design-studio', label: 'Design Studio', icon: <SofaIcon /> },
       { to: '/code-generator', label: 'Code Generator', icon: <CodeIcon /> },
-      { to: '/design-agent', label: 'Design Agent', icon: <AgentIcon /> },
       { to: '/plans', label: 'Floor Plans', icon: <PlanIcon /> },
       { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
       { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },

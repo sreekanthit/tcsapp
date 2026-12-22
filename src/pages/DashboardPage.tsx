@@ -11,6 +11,7 @@ import FolderIcon from '@mui/icons-material/FolderOutlined';
 import WardrobeIcon from '@mui/icons-material/DoorSlidingOutlined';
 import KitchenIcon from '@mui/icons-material/KitchenOutlined';
 import PlanIcon from '@mui/icons-material/SpaceDashboardOutlined';
+import AgentIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CrockeryIcon from '@mui/icons-material/TableRestaurantOutlined';
 import UtilityIcon from '@mui/icons-material/LocalLaundryServiceOutlined';
 import HouseIcon from '@mui/icons-material/HomeWorkOutlined';
@@ -144,6 +145,9 @@ export default function DashboardPage() {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
           <Button variant="contained" color="secondary" size="large" startIcon={<PlanIcon />} onClick={() => navigate('/plans')}>
             Start from a floor plan
+          </Button>
+          <Button variant="contained" color="secondary" size="large" startIcon={<AgentIcon />} onClick={() => navigate('/design-agent')}>
+            Design Agent
           </Button>
           <Button variant="outlined" size="large" startIcon={<AddIcon />} sx={{ color: '#fff', borderColor: 'rgba(255,255,255,0.35)', '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,0.06)' } }} onClick={() => setNewOpen(true)}>
             New customer design
