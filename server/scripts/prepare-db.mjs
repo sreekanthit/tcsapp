@@ -6,7 +6,7 @@
  * If a step fails, the reason is printed and the server still starts, so the app can show it.
  */
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,6 +34,35 @@ if (stale) {
   console.log('  The data model changed in this update: rebuilding the database client…');
   // On Windows the engine file can be locked for a moment by a server that is just closing
   // (EPERM), so try a few times before giving up.
+  // Windows does not let a running server's engine file be replaced (EPERM), but it does let it
+  // be renamed. So move the old engine aside first: a server still running keeps using the old
+  // file, and the new one is written in its place. Old copies are removed once they are free.
+  const clientDir = path.join(root, 'node_modules', '.prisma', 'client');
+  const engine = path.join(clientDir, 'query_engine-windows.dll.node');
+  let movedTo = null;
+  if (process.platform === 'win32') {
+    try {
+      for (const f of readdirSync(clientDir)) {
+        if (f.startsWith('query_engine-windows.dll.node.old-')) {
+          try {
+            unlinkSync(path.join(clientDir, f));
+          } catch {
+            /* still in use: removed next time */
+          }
+        }
+      }
+    } catch {
+      /* no client folder yet */
+    }
+    if (existsSync(engine)) {
+      try {
+        movedTo = `${engine}.old-${Date.now()}`;
+        renameSync(engine, movedTo);
+      } catch {
+        movedTo = null;
+      }
+    }
+  }
   let ok = false;
   for (let i = 0; i < 3 && !ok; i++) {
     try {
@@ -42,6 +71,14 @@ if (stale) {
       ok = true;
     } catch {
       /* try again */
+    }
+  }
+  // Never leave the server without an engine: put the old one back if the rebuild failed.
+  if (!ok && movedTo && !existsSync(engine)) {
+    try {
+      renameSync(movedTo, engine);
+    } catch {
+      /* nothing more to do */
     }
   }
   if (!ok) {

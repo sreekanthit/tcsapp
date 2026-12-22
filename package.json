@@ -1,7 +1,7 @@
 {
   "name": "cubik-spaces-designer",
   "private": true,
-  "version": "1.20.1",
+  "version": "1.20.2",
   "type": "module",
   "scripts": {
     "setup": "npm install && npm --prefix server install && npm --prefix server run db:deploy && npm --prefix server run db:seed",

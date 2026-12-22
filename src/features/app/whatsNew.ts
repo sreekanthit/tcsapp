@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.20.2',
+    date: '22 Dec 2026',
+    title: 'Updates no longer stop on "EPERM ... query_engine"',
+    items: ['The database step of an update now works even when another copy of the server is still running on the PC.'],
+  },
+  {
     version: '1.20.1',
     date: '22 Dec 2026',
     title: 'Design Agent is easier to find',

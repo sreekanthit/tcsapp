@@ -1,3 +1,21 @@
+# 1.20.2 (22 Dec 2026): no more EPERM on the Prisma engine file during updates
+
+The "EPERM: operation not permitted, rename ... query_engine-windows.dll.node" error came from
+rebuilding the database client while a server was still running (for example `npm start` open in
+another terminal, or the desktop app's server). Windows will not replace a file that is in use,
+but it lets it be renamed, so `prepare-db` now moves the old engine file aside first and writes
+the new one in its place. If the rebuild still fails, the old file is put back so the server can
+start.
+
+## How to update
+
+1. Close the app and every terminal running the app. In Task Manager end any "Node.js JavaScript
+   Runtime" tasks (or restart the PC).
+2. Check that Docker Desktop (or PostgreSQL) is running.
+3. In the project folder: `git pull`, then `npm --prefix server run prepare-db`, then
+   `npm run build`.
+4. Open the app.
+
 # 1.20.1 (22 Dec 2026): Design Agent easier to find
 
 Design Agent now has its own item in the left menu (under Customers) and a **Design Agent**
