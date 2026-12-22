@@ -39,6 +39,8 @@ import { useNotify } from '../../components/common/Notifier';
 import { useAppSelector } from '../../hooks/store';
 import { buildCodeQuotationPdf } from '../../services/codeQuotationPdf';
 import { QuotePreview } from './QuotePreview';
+import LayoutIcon from '@mui/icons-material/DashboardCustomizeOutlined';
+import { useNavigate } from 'react-router-dom';
 import { clearQuoteHandoff, peekQuoteHandoff } from '../agent/agentApi';
 import { BHK_OPTIONS, OPEN, PALETTE as P, PROJECT_TYPES, ROOMS, UNITS, blankItem, byRoom, isoDay, liveTotals, projectTypeLabel, qtyFromDims, roomsFor, whatsappLink } from './model';
 
@@ -74,6 +76,7 @@ export function QuoteWizard({ id, templateId, leadId, fromAgent, step: initialSt
   const notify = useNotify();
   const rules = useAppSelector((s) => s.pricing.rules);
   const wide = useMediaQuery('(min-width:1100px)');
+  const navigate = useNavigate();
   // Lines sent from the Design Agent (rates left blank to fill in here).
   const [agent] = useState(() => (fromAgent && !id ? peekQuoteHandoff() : null));
   const [d, setD] = useState<CodeQuotation | null>(id ? null : agent ? { ...emptyQuote(), customerName: agent.customerName, projectName: agent.projectName, projectType: agent.projectType } : emptyQuote());
@@ -280,6 +283,11 @@ export function QuoteWizard({ id, templateId, leadId, fromAgent, step: initialSt
           <Typography sx={{ fontSize: 12.5, color: P.grey }} noWrap>{[d.customerName, d.projectName || projectTypeLabel(d.projectType)].filter(Boolean).join(' · ') || 'Fill in the steps below'}</Typography>
         </Box>
         <SaveState created={created} editable={editable} saving={saving} dirty={dirty} />
+        {created && (
+          <Tooltip title="2D furniture layout of this quotation on a floor plan">
+            <Button size="small" color="inherit" startIcon={<LayoutIcon />} onClick={async () => { if (dirty) await save(); navigate(`/quote-layout?quote=${d.id}`); }} data-testid="quote-2d">2D layout</Button>
+          </Tooltip>
+        )}
         {created && (
           <Tooltip title="Table view with column options, CSV and Excel">
             <Button size="small" color="inherit" startIcon={<TableIcon />} onClick={async () => { if (dirty) await save(); onTable(d.id); }} sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>Table view</Button>

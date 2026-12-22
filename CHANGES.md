@@ -1,3 +1,9 @@
+# 1.21.1 (22 Dec 2026): 2D layout button on quotations
+
+The Quotations page has a **2D layout** button next to Quick quote, and every saved quotation has
+a **2D layout** button at the top. It opens Layout from Quote with that quotation's items filled
+in; upload the floor plan there to get the room drawings. Update the same way as 1.21.0.
+
 # 1.21.0 (22 Dec 2026): layout from a quotation, neater menu and Design Agent tabs
 
 ## How to update

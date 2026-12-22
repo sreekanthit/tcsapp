@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.21.1',
+    date: '22 Dec 2026',
+    title: '2D layout button on quotations',
+    items: ['Quotations has a "2D layout" button, and each quotation has one at the top. It opens Layout from Quote with that quotation filled in; then upload the floor plan.'],
+  },
+  {
     version: '1.21.0',
     date: '22 Dec 2026',
     title: 'Layout from a quotation, and a neater menu',

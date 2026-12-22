@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton, InputAdornment, ListItemIcon, Menu, MenuItem, Skeleton, Stack, Tab, Tabs, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
+import LayoutIcon from '@mui/icons-material/DashboardCustomizeOutlined';
+import { useNavigate } from 'react-router-dom';
 import BoltIcon from '@mui/icons-material/BoltRounded';
 import SearchIcon from '@mui/icons-material/SearchRounded';
 import MoreIcon from '@mui/icons-material/MoreVertRounded';
@@ -40,6 +42,7 @@ import { OPEN, PALETTE as P, PROJECT_TYPES, STATUSES, isoDay, monthLabel, projec
 export type HomeTab = 'dashboard' | 'list' | 'followups' | 'library';
 
 export function QuotesHome({ tab, onTab, onNew, onQuick, onOpen, onUseTemplate }: { tab: HomeTab; onTab: (t: HomeTab) => void; onNew: () => void; onQuick: () => void; onOpen: (id: string, step?: number) => void; onUseTemplate: (id: string) => void }) {
+  const navigate = useNavigate();
   return (
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} spacing={1.5} sx={{ mb: 2 }}>
@@ -48,6 +51,7 @@ export function QuotesHome({ tab, onTab, onNew, onQuick, onOpen, onUseTemplate }
           <Typography sx={{ fontSize: 13.5, color: P.grey }}>Create, share and follow up on every quotation in one place</Typography>
         </Box>
         <Stack direction="row" spacing={1}>
+          <Button variant="outlined" color="inherit" startIcon={<LayoutIcon />} onClick={() => navigate('/quote-layout')} sx={{ borderColor: P.line, bgcolor: P.surface, whiteSpace: 'nowrap', flex: { xs: 1, sm: 'none' } }} data-testid="quote-layout-open">2D layout</Button>
           <Button variant="outlined" color="inherit" startIcon={<BoltIcon />} onClick={onQuick} sx={{ borderColor: P.line, bgcolor: P.surface, whiteSpace: 'nowrap', flex: { xs: 1, sm: 'none' } }} data-testid="quick-open">Quick quote</Button>
           <Button variant="contained" size="large" startIcon={<AddIcon />} onClick={onNew} sx={{ bgcolor: P.charcoal, '&:hover': { bgcolor: '#000' }, px: 2.5, whiteSpace: 'nowrap', flex: { xs: 1.6, sm: 'none' }, boxShadow: '0 6px 16px rgba(37,37,37,0.18)' }} data-testid="new-quote">Create New Quotation</Button>
         </Stack>

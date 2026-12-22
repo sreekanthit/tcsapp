@@ -6,7 +6,7 @@
  * Built in, no AI key needed (a scanned plan picture is read by the AI model only if one is set up).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert, Autocomplete, Box, Button, Card, Chip, CircularProgress, Grid, IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
@@ -146,6 +146,12 @@ export default function QuoteLayoutPage() {
   useEffect(() => {
     if (server) journeyApi.quotations().then(setQuotes, () => undefined);
   }, [server]);
+  // Opened from a quotation ("2D layout" button): use that quotation.
+  const [params] = useSearchParams();
+  const fromQuote = params.get('quote');
+  useEffect(() => {
+    if (fromQuote && server) journeyApi.quotation(fromQuote).then((q) => applyQuote(q), (e) => notify((e as Error).message, 'error'));
+  }, [fromQuote, server]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const quoteRooms = useMemo(() => [...new Set(lines.map((l) => l.room))], [lines]);
   // Rooms not matched by hand are matched by name.
