@@ -14,6 +14,7 @@
  *  GET/PUT /pricing                   pricing rules (changes: admin)
  *  GET/POST/PUT/DELETE /customers
  *  GET/POST/PUT/DELETE /projects
+ *  GET/POST/PUT/DELETE /agent-designs   Design Agent plans saved per client and project
  *  GET/POST/PUT/DELETE /quotations    (approve/reject: admin)
  *  POST /quotations/:id/pdf           store the quotation PDF
  *  GET /floor-plans                   every customer's floor plan
@@ -91,6 +92,7 @@ import * as floorPlans from '../controllers/floorPlansController.js';
 import * as materials from '../controllers/materialsController.js';
 import * as pricing from '../controllers/pricingController.js';
 import * as projects from '../controllers/projectsController.js';
+import * as agentDesigns from '../controllers/agentDesignsController.js';
 import * as quotations from '../controllers/quotationsController.js';
 import { prisma } from '../services/prisma.js';
 import { storageMode } from '../services/storage.js';
@@ -152,6 +154,10 @@ api.get('/projects', h(projects.list));
 api.post('/projects', h(projects.create));
 api.put('/projects/:id', h(projects.update));
 api.delete('/projects/:id', h(projects.remove));
+api.get('/agent-designs', h(agentDesigns.list));
+api.post('/agent-designs', h(agentDesigns.create));
+api.put('/agent-designs/:id', h(agentDesigns.update));
+api.delete('/agent-designs/:id', h(agentDesigns.remove));
 
 api.get('/quotations', h(quotations.list));
 api.post('/quotations', h(quotations.create));

@@ -83,8 +83,37 @@ function startServer() {
     shell: process.platform === 'win32',
     windowsHide: true,
   });
-  server.on('exit', () => (server = null));
+  // Read everything the server prints. Unread output fills the pipe and makes the server
+  // stop and wait, so the app would never open. It also goes to server.log for problems.
+  const logPath = serverLogFile();
+  try {
+    fs.writeFileSync(logPath, `[${new Date().toISOString()}] npm ${args.join(' ')} in ${projectDir}\n`);
+  } catch {
+    /* log is optional */
+  }
+  const keep = (chunk) => {
+    const text = chunk.toString();
+    try {
+      fs.appendFileSync(logPath, text);
+    } catch {
+      /* log is optional */
+    }
+    serverTail.push(...text.split(/\r?\n/).filter((l) => l.trim()));
+    if (serverTail.length > 60) serverTail.splice(0, serverTail.length - 60);
+  };
+  server.stdout?.on('data', keep);
+  server.stderr?.on('data', keep);
+  server.on('exit', (code) => {
+    serverExit = code ?? -1;
+    server = null;
+  });
 }
+
+const serverTail = [];
+let serverExit = null;
+const serverLogFile = () => path.join(app.getPath('userData'), 'server.log');
+/** The last lines the server printed, without colour codes. */
+const lastServerLines = (n) => serverTail.slice(-n).map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').slice(0, 160)).join('\n');
 
 function stopServer() {
   if (!server || !server.pid) return;
@@ -101,6 +130,8 @@ async function waitFor(u, ms) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (await reachable(u)) return true;
+    // The server stopped by itself: no point waiting.
+    if (serverExit !== null && !server) return false;
     await new Promise((r) => setTimeout(r, 1000));
   }
   return false;
@@ -253,7 +284,14 @@ if (!app.requestSingleInstanceLock()) {
       up = await waitFor(url, 4 * 60 * 1000);
     }
     if (!up) {
-      dialog.showErrorBox('The Cubik Spaces Designer', `The designer did not start at ${url}.\n\nCheck that the database is running (Docker Desktop or PostgreSQL), then open the app again.`);
+      const tail = lastServerLines(12);
+      const why = serverExit !== null ? 'The server stopped while starting.' : `The designer did not start at ${url}.`;
+      dialog.showErrorBox(
+        'The Cubik Spaces Designer',
+        `${why}\n\nCheck that the database is running (Docker Desktop or PostgreSQL), then open the app again.` +
+          (tail ? `\n\nLast lines from the server:\n${tail}` : '') +
+          `\n\nFull log: ${serverLogFile()}`,
+      );
       stopServer();
       app.quit();
       return;

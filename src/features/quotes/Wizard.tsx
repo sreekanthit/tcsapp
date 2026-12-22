@@ -39,6 +39,7 @@ import { useNotify } from '../../components/common/Notifier';
 import { useAppSelector } from '../../hooks/store';
 import { buildCodeQuotationPdf } from '../../services/codeQuotationPdf';
 import { QuotePreview } from './QuotePreview';
+import { clearQuoteHandoff, peekQuoteHandoff } from '../agent/agentApi';
 import { BHK_OPTIONS, OPEN, PALETTE as P, PROJECT_TYPES, ROOMS, UNITS, blankItem, byRoom, isoDay, liveTotals, projectTypeLabel, qtyFromDims, roomsFor, whatsappLink } from './model';
 
 const STEPS = ['Customer', 'Project type', 'Rooms and items', 'Pricing', 'Preview and share'];
@@ -69,11 +70,13 @@ const payload = (q: CodeQuotation) => ({
   materials: q.materials ?? {}, packages: q.packages ?? [],
 });
 
-export function QuoteWizard({ id, templateId, leadId, step: initialStep, onExit, onOpen, onTable }: { id?: string | null; templateId?: string | null; leadId?: string | null; step?: number; onExit: () => void; onOpen: (id: string, step?: number) => void; onTable: (id: string) => void }) {
+export function QuoteWizard({ id, templateId, leadId, fromAgent, step: initialStep, onExit, onOpen, onTable }: { id?: string | null; templateId?: string | null; leadId?: string | null; fromAgent?: boolean; step?: number; onExit: () => void; onOpen: (id: string, step?: number) => void; onTable: (id: string) => void }) {
   const notify = useNotify();
   const rules = useAppSelector((s) => s.pricing.rules);
   const wide = useMediaQuery('(min-width:1100px)');
-  const [d, setD] = useState<CodeQuotation | null>(id ? null : emptyQuote());
+  // Lines sent from the Design Agent (rates left blank to fill in here).
+  const [agent] = useState(() => (fromAgent && !id ? peekQuoteHandoff() : null));
+  const [d, setD] = useState<CodeQuotation | null>(id ? null : agent ? { ...emptyQuote(), customerName: agent.customerName, projectName: agent.projectName, projectType: agent.projectType } : emptyQuote());
   const [cust, setCust] = useState<Customer>({});
   const [step, setStep] = useState(initialStep ?? 0);
   const [saved, setSaved] = useState('');
@@ -198,9 +201,10 @@ export function QuoteWizard({ id, templateId, leadId, step: initialStep, onExit,
   const createDraft = async () => {
     const t = templates.find((x) => x.id === templatePick);
     const rooms = roomsFor(d.projectType, d.bhk);
-    const items: QuoteItem[] = t && t.items.length ? t.items.map((i) => ({ ...blankItem(i.room, i.unit), ...i, rate: Number(i.rate) || 0 })) : rooms.map((r) => blankItem(r, r === 'Kitchen' ? 'rft' : 'sqft'));
+    const items: QuoteItem[] = agent?.items.length ? agent.items.map((i) => ({ ...blankItem(i.room, i.unit), ...i, rate: Number(i.rate) || 0 })) : t && t.items.length ? t.items.map((i) => ({ ...blankItem(i.room, i.unit), ...i, rate: Number(i.rate) || 0 })) : rooms.map((r) => blankItem(r, r === 'Kitchen' ? 'rft' : 'sqft'));
     const r = await run(() => journeyApi.createManualQuotation({ customer: { ...cust, name: d.customerName.trim(), phone: d.customerPhone, email: d.customerEmail }, projectName: d.projectName, projectLocation: d.projectLocation, projectType: d.projectType, bhk: d.projectType === 'full_home' ? d.bhk : '', items, gstMode: d.gstMode, taxPercent: d.taxPercent }), 'Draft quotation started');
     if (!r) return false;
+    if (agent) clearQuoteHandoff();
     setD(r);
     setSaved(JSON.stringify(payload(r)));
     onOpen(r.id, 2);

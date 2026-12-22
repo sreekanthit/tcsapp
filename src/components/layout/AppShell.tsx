@@ -18,6 +18,7 @@ import KitchenIcon from '@mui/icons-material/KitchenOutlined';
 import TvIcon from '@mui/icons-material/TvOutlined';
 import TempleIcon from '@mui/icons-material/TempleHinduOutlined';
 import HouseIcon from '@mui/icons-material/HomeWorkOutlined';
+import AgentIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import PlanIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import HomeIcon from '@mui/icons-material/GridViewRounded';
 import CrockeryIcon from '@mui/icons-material/TableRestaurantOutlined';
@@ -96,6 +97,7 @@ const MAIN: NavEntry[] = [
     children: [
       { to: '/design-studio', label: 'Design Studio', icon: <SofaIcon /> },
       { to: '/code-generator', label: 'Code Generator', icon: <CodeIcon /> },
+      { to: '/design-agent', label: 'Design Agent', icon: <AgentIcon /> },
       { to: '/plans', label: 'Floor Plans', icon: <PlanIcon /> },
       { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
       { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },

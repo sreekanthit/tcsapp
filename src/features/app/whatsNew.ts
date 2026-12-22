@@ -12,6 +12,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.20.0',
+    date: '22 Dec 2026',
+    title: 'Design Agent: room plan, units, materials, 3D prompt and client summary',
+    items: [
+      'New Designs > Design Agent. Enter the client, room type, size in feet, door, windows, style, colours, budget and special needs.',
+      'If a detail is missing, the agent asks for it with quick answers instead of guessing.',
+      'It draws a 2D top view to scale with every size, the door swing, windows and the walking space, and warns when a unit does not fit or blocks the door.',
+      'Unit list with size, material and finish. Change any unit size and the plan is drawn again.',
+      'Materials list with quantities. "Make quotation" opens a new quotation with the lines and the rates left blank.',
+      'A ready 3D render prompt to paste into an image tool, and a short client summary in English and Tenglish (no price) to copy into WhatsApp.',
+      'Save each design under the client and project name. Built in and free: no AI key, nothing is charged.',
+      'Desktop app: if the server cannot start, it now says why instead of not opening.',
+    ],
+  },
+  {
     version: '1.19.0',
     date: '22 Dec 2026',
     title: 'See the space left on a wall before you add a box',

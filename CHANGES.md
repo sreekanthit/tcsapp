@@ -1,3 +1,42 @@
+# 1.20.0 (22 Dec 2026): Design Agent
+
+## How to update
+
+1. Close the app, and end any "Node.js JavaScript Runtime" tasks in Task Manager.
+2. Check that Docker Desktop (or PostgreSQL) is running.
+3. In the project folder:
+   - `git pull`
+   - `npm --prefix server run prepare-db` (adds the table for saved designs)
+   - `npm run build`
+4. Open the app.
+
+## What changed
+
+1. **Design Agent** (Designs > Design Agent): enter the client and project name, room type
+   (kitchen, hall, bedrooms, pooja, TV unit wall, wardrobe, dining, study), length and width in
+   feet, ceiling height if known, door wall, position and width, windows, style, colours, budget
+   (budget, medium, premium) and special needs (extra storage, pooja space, study table, vastu).
+2. **It asks instead of guessing:** anything missing shows as a question with quick answers. A
+   room too small for what was asked gives a question with smaller options.
+3. **2D layout:** a top view to scale with walls, door swing, windows, every unit with its size,
+   a chain of sizes along each wall, the overall size, sink and hob on kitchen counters, wall
+   cabinets, and the walking space in front of the main units. Download it as a picture.
+4. **Warnings:** a unit that does not fit, blocks the door, covers a window or leaves too little
+   walking space is listed, with a one-tap fix when there is a size that fits.
+5. **Unit list:** size (L x W x H), where it stands, material and finish. Change any unit's size
+   and the plan is drawn again.
+6. **Materials list:** plywood, laminates, edge band, hardware, countertop, false ceiling items,
+   with quantities. **Make quotation** opens a new quotation with the quotation lines, the
+   materials or both, and the rates left blank.
+7. **3D render prompt:** room size, style, colours, units, camera and lighting, ready to copy
+   into an image tool. The app makes no image itself, so nothing is charged.
+8. **Client summary:** 4 to 5 lines in English and in Tenglish, no price, to copy into WhatsApp.
+9. **Saved designs:** each design is saved under the client and project name (per company).
+10. **Desktop app:** when the server cannot start, the app now shows the last lines from the
+    server and keeps a full log (`server.log` in %APPDATA%\The Cubik Spaces Designer), instead of
+    staying on the start screen. If you installed the desktop app with its installer, run
+    `npm run desktop:build` and install it again to get this.
+
 # 1.19.0 (22 Dec 2026): space left on the wall, and a warning when a box does not fit
 
 ## How to update

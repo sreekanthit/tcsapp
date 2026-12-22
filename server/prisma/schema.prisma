@@ -1428,3 +1428,21 @@ model SaasInvoice {
   @@index([companyId])
   @@map("saas_invoices")
 }
+
+/// A room plan made with the Design Agent, saved under a client and project name.
+model AgentDesign {
+  id          String   @id @default(cuid())
+  /// The company (tenant) this row belongs to. Filled in by the server; never set by hand.
+  companyId   String   @default(dbgenerated("current_setting('app.company_id'::text)"))
+  clientName  String
+  projectName String
+  roomType    String   @default("")
+  /// Everything typed into the agent (room, sizes, door, windows, style, needs, unit sizes).
+  input       Json     @default("{}")
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId])
+  @@map("agent_designs")
+}

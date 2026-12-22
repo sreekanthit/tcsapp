@@ -54,7 +54,7 @@ function Quotes() {
     if (id && params.get('view') === 'table')
       return <ClassicQuoteEditor key={id} id={id} onBack={() => setParams({ id })} onOpen={(nid) => setParams({ id: nid, view: 'table' })} onChanged={() => undefined} />;
     if (id || isNew)
-      return <QuoteWizard id={id} templateId={params.get('template')} leadId={params.get('lead')} step={step} onExit={() => home()} onOpen={open} onTable={(qid) => setParams({ id: qid, view: 'table' })} />;
+      return <QuoteWizard id={id} templateId={params.get('template')} leadId={params.get('lead')} fromAgent={params.get('from') === 'agent'} step={step} onExit={() => home()} onOpen={open} onTable={(qid) => setParams({ id: qid, view: 'table' })} />;
     return (
       <QuotesHome
         tab={tab}
