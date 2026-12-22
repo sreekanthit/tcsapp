@@ -8,7 +8,7 @@ const id = z.string().min(1).max(64);
 const money = z.number().finite().min(0).max(10_000_000);
 const percent = z.number().finite().min(0).max(100);
 
-export const loginSchema = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+export const loginSchema = z.object({ email: z.string().trim().toLowerCase().email('Please enter a valid email').max(200), password: z.string().min(1).max(200) });
 
 export const userCreateSchema = z.object({
   name: z.string().trim().min(2).max(100),

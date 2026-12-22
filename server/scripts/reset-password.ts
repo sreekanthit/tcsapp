@@ -34,8 +34,15 @@ function ask(question: string, hidden = false): Promise<string> {
 }
 
 async function main() {
+  // Which database this changes (the same one the app uses: DATABASE_URL in server/.env).
+  try {
+    const u = new URL(process.env.DATABASE_URL ?? '');
+    console.log(`\nDatabase: ${u.pathname.replace('/', '')} on ${u.hostname}:${u.port || '5432'}`);
+  } catch {
+    /* no URL to show */
+  }
   const users = await prismaAll.user.findMany({ orderBy: { createdAt: 'asc' } });
-  const companies = await prismaAll.company.findMany();
+  const companies = await prismaAll.company.findMany().catch(() => [] as { id: string; name: string }[]);
   const companyName = (id: string) => companies.find((c) => c.id === id)?.name ?? id;
   if (!users.length) {
     console.log('There are no accounts in this database yet. Run "npm --prefix server run db:seed" to create the first admin.');
@@ -47,7 +54,7 @@ async function main() {
   }
   console.log('');
   const email = (await ask('Email to set a new password for: ')).trim().toLowerCase();
-  const user = users.find((u) => u.email.toLowerCase() === email);
+  const user = users.find((u) => u.email.trim().toLowerCase() === email);
   if (!user) {
     console.log(`No account with the email "${email}". Nothing was changed.`);
     return;
@@ -62,7 +69,7 @@ async function main() {
     console.log('The two passwords are not the same. Nothing was changed.');
     return;
   }
-  await prismaAll.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(pw, 12), isActive: true } });
+  await prismaAll.user.update({ where: { id: user.id }, data: { email: user.email.trim().toLowerCase(), passwordHash: await bcrypt.hash(pw, 12), isActive: true } });
   console.log(`\nDone. ${user.email} can now sign in with the new password.\n`);
 }
 

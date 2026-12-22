@@ -71,14 +71,27 @@ export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-/** Very small in-memory rate limiter for the login route (10 tries / 15 min per IP). */
+/**
+ * Very small in-memory rate limiter for the login route: 10 WRONG tries in 15 minutes per IP.
+ * Only failed sign-ins count, and a successful sign-in clears the count, so people signing in
+ * on the same office computer or network never lock each other out.
+ */
 const attempts = new Map<string, { count: number; until: number }>();
-export function loginRateLimit(req: Request, _res: Response, next: NextFunction) {
+export function loginRateLimit(req: Request, res: Response, next: NextFunction) {
   const key = req.ip ?? 'unknown';
   const now = Date.now();
   const a = attempts.get(key);
-  if (a && a.until > now && a.count >= 10) return next(new HttpError(429, 'Too many sign-in attempts. Try again in 15 minutes.'));
-  if (!a || a.until <= now) attempts.set(key, { count: 1, until: now + 15 * 60 * 1000 });
-  else a.count += 1;
+  if (a && a.until > now && a.count >= 10) return next(new HttpError(429, 'Too many wrong sign-in attempts. Try again in 15 minutes, or close and open the app.'));
+  res.on('finish', () => {
+    if (res.statusCode === 200) {
+      attempts.delete(key);
+      return;
+    }
+    if (res.statusCode !== 401) return;
+    const cur = attempts.get(key);
+    const t = Date.now();
+    if (!cur || cur.until <= t) attempts.set(key, { count: 1, until: t + 15 * 60 * 1000 });
+    else cur.count += 1;
+  });
   next();
 }

@@ -14,7 +14,9 @@ const publicUser = (u: U) => ({ id: u.id, name: u.name, email: u.email, role: u.
 export async function login(req: Request, res: Response) {
   const { email, password } = loginSchema.parse(req.body);
   // Sign-in looks across every company: an email belongs to one person only.
-  const user = await prismaAll.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+  // Emails are matched without caring about capital letters (an account saved as "Srikanth@..."
+  // signs in with "srikanth@..." too).
+  const user = await prismaAll.user.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } } });
   // Same message for unknown email and wrong password (don't reveal which).
   if (!user || !user.isActive || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new HttpError(401, 'Incorrect email or password.');

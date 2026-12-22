@@ -39,6 +39,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     if (err.code === 'P2025') return res.status(404).json({ error: 'Record not found' });
     if (err.code === 'P2002') return res.status(409).json({ error: 'A record with this value already exists' });
     if (err.code === 'P2003') return res.status(409).json({ error: 'This record is still used elsewhere' });
+    // A table or column is missing: the database step of an update was not run.
+    if (err.code === 'P2021' || err.code === 'P2022') {
+      console.error(err);
+      return res.status(503).json({ error: 'The database needs the update step. Close the app, run "npm --prefix server run db:deploy" in the project folder, then open the app again.' });
+    }
   }
   if ((err as { type?: string })?.type === 'entity.too.large') return res.status(413).json({ error: 'Request is too large' });
   console.error(err);

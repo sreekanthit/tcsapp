@@ -103,7 +103,12 @@ export const api = Router();
 api.get(
   '/health',
   h(async (_req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch {
+      // The server is up but the database is not answering (yet).
+      return res.status(503).json({ status: 'database-unavailable', error: 'The database is not answering. Check that PostgreSQL or Docker Desktop is running.' });
+    }
     res.json({ status: 'ok', database: 'ok', storage: storageMode });
   }),
 );

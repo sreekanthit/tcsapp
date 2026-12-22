@@ -7,6 +7,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "tsx watch index.ts",
+    "prestart": "node scripts/prepare-db.mjs",
     "start": "tsx index.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate dev",
@@ -14,7 +15,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
-    "reset-password": "tsx scripts/reset-password.ts"
+    "reset-password": "node scripts/prepare-db.mjs && tsx scripts/reset-password.ts",
+    "prepare-db": "node scripts/prepare-db.mjs"
   },
   "prisma": {
     "schema": "prisma/schema.prisma",

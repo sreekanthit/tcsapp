@@ -53,18 +53,43 @@ export class ApiError extends Error {
   }
 }
 
-/** Checks whether the API server is reachable (2 second timeout). */
+/**
+ * Checks whether the API server is there. Demo mode is used only when there is no server at all
+ * (the health address is missing). A server that is still starting, or whose database is slow
+ * to answer, is asked again for up to about 20 seconds, so the app never falls back to demo
+ * mode by mistake (where the real email and password would not work).
+ */
 export async function detectBackend(): Promise<BackendMode> {
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 2000);
-    const res = await fetch('./api/health', { signal: ctrl.signal });
-    clearTimeout(t);
-    const json = res.ok ? await res.json().catch(() => null) : null;
-    mode = json?.status === 'ok' ? 'server' : 'demo';
-  } catch {
-    mode = 'demo';
+  let sawServer = false;
+  const once = async (): Promise<'server' | 'demo' | 'retry'> => {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      const res = await fetch('./api/health', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      const json = await res.json().catch(() => null);
+      if (json?.status === 'ok') return 'server';
+      // Our server answered, but its database is not ready yet: ask again.
+      if (json && (json.status || json.error)) {
+        sawServer = true;
+        return 'retry';
+      }
+      // No server here (a static copy of the app, or the address is not ours).
+      return res.status === 404 || !json ? 'demo' : 'retry';
+    } catch {
+      return 'retry';
+    }
+  };
+  for (let i = 0; i < 6; i++) {
+    const r = await once();
+    if (r !== 'retry') {
+      mode = r;
+      return mode;
+    }
+    await new Promise((ok) => setTimeout(ok, 1500));
   }
+  // Still no clear answer: if our server answered at all, stay with it (its errors then show on screen).
+  mode = sawServer ? 'server' : 'demo';
   return mode;
 }
 

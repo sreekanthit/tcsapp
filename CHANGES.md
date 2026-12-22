@@ -1,3 +1,33 @@
+# 1.18.2 (22 Dec 2026): sign-in fix after the company update
+
+"Something went wrong on the server" at sign-in came from a step missing in the 1.17.0 update
+steps: the server's database client was not rebuilt, so the server could not read the new
+company tables. This version fixes it once you run the steps below, and makes later updates do
+the database steps by themselves.
+
+## How to update (once)
+
+1. Check that Docker Desktop (or PostgreSQL) is running.
+2. Close the desktop app.
+3. In the project folder:
+   - `git pull`
+   - `npm --prefix server run db:deploy`
+   - `npm --prefix server run db:generate`
+   - `npm run build`
+4. Open the app and sign in.
+
+## What changed
+
+1. Each time the server starts it now applies new database changes and rebuilds the database
+   client when needed, so an update is only `git pull` and `npm run build`.
+2. A missing database step now shows a clear message with the command to run, instead of
+   "Something went wrong on the server".
+3. Sign-in: capital letters and spaces around the email no longer matter, and only wrong tries count
+   towards the 10 tries in 15 minutes limit.
+4. The app no longer drops to demo mode when the database is slow to answer at start.
+5. `npm --prefix server run reset-password` also applies the database steps first and shows which
+   database it changes.
+
 # 1.18.1 (22 Dec 2026): set a new password from the computer
 
 If the sign-in page says "Incorrect email or password", you can set a new password on the
