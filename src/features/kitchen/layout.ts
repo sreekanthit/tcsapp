@@ -170,7 +170,7 @@ export function runInfo(cfg: KitchenConfig, wall: number, tier: KitchenTier): Ru
   // Free space left: the run length minus what boxes and the tall units below them take.
   let used = end;
   if (tier === 'wall') for (const [a, b] of tallSpans(cfg, wall)) if (a >= end - 0.01) used += Math.max(0, Math.min(b, length) - Math.max(a, end));
-  return { wall, tier, start, length, used, remaining: Math.round((length - used) * 2) / 2 };
+  return { wall, tier, start, length, used, remaining: Math.round((length - used) * 1000) / 1000 };
 }
 
 export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {

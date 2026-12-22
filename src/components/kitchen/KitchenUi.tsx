@@ -31,7 +31,7 @@ export function Block({ children, sx }: { children: ReactNode; sx?: object }) {
 }
 
 /** A selectable card with an icon on top and a short label under it. */
-export function Tile({ icon, label, sub, selected, disabled, onClick, title, dense, check }: { icon: ReactNode; label: string; sub?: string; selected?: boolean; disabled?: boolean; onClick?: () => void; title?: string; dense?: boolean; /** Show a tick when selected (tiles that switch on and off). */ check?: boolean }) {
+export function Tile({ icon, label, sub, selected, disabled, onClick, title, dense, check, warn }: { icon: ReactNode; label: string; sub?: string; selected?: boolean; disabled?: boolean; onClick?: () => void; title?: string; dense?: boolean; /** Show a tick when selected (tiles that switch on and off). */ check?: boolean; /** Shown faded with a red note (for example: too wide for the space left). */ warn?: boolean }) {
   const body = (
     <ButtonBase
       onClick={onClick}
@@ -45,9 +45,9 @@ export function Tile({ icon, label, sub, selected, disabled, onClick, title, den
         px: 0.5,
         borderRadius: 2,
         border: 1.5,
-        borderColor: selected ? ACCENT : 'divider',
-        bgcolor: selected ? '#fbf3e4' : '#fff',
-        color: disabled ? 'text.disabled' : selected ? '#7a5a1f' : INK,
+        borderColor: selected ? ACCENT : warn ? '#e8c4bd' : 'divider',
+        bgcolor: selected ? '#fbf3e4' : warn ? '#fdf6f4' : '#fff',
+        color: disabled ? 'text.disabled' : selected ? '#7a5a1f' : warn ? '#9b8f86' : INK,
         transition: 'all .15s',
         '&:hover': { borderColor: disabled ? 'divider' : ACCENT, boxShadow: disabled ? 'none' : '0 2px 8px rgba(0,0,0,.06)' },
       }}
@@ -55,7 +55,7 @@ export function Tile({ icon, label, sub, selected, disabled, onClick, title, den
       {selected && check && <CheckIcon sx={{ position: 'absolute', top: 4, right: 4, fontSize: 15, color: ACCENT }} />}
       {icon}
       <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2, textAlign: 'center' }}>{label}</Typography>
-      {sub && <Typography sx={{ fontSize: 10.5, color: 'text.secondary', lineHeight: 1.2, textAlign: 'center' }}>{sub}</Typography>}
+      {sub && <Typography sx={{ fontSize: 10.5, color: warn ? 'error.main' : 'text.secondary', fontWeight: warn ? 600 : 400, lineHeight: 1.2, textAlign: 'center' }}>{sub}</Typography>}
     </ButtonBase>
   );
   return title ? (
@@ -200,20 +200,23 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onM
   const used = usedLength ?? boxes.reduce((a, c) => a + c.width, 0);
   const total = Math.max(start + length, start + used, 1);
   const tallBlock = (w: number, key: string) => (
-    <Tooltip key={key} title={`${inchesText(w)} taken by the tall unit below`}>
+    <Tooltip key={key} title={`${lt(w)} taken by the tall unit below`}>
       <Box sx={{ width: pct(w), flexShrink: 0, display: 'grid', placeItems: 'center', background: 'repeating-linear-gradient(135deg,#e6e1d8 0 4px,#f3f0ea 4px 8px)', borderRight: 1, borderColor: 'divider', color: '#8b857b', fontSize: 9.5, fontWeight: 700 }}>
         {(w / total) * 280 > 26 ? 'Tall' : ''}
       </Box>
     </Tooltip>
   );
   let cursor = 0;
-  const free = Math.round((length - used) * 2) / 2;
+  const unit = useDimUnit();
+  const lt = (v: number) => (unit === 'mm' ? `${toMm(v)}` : inchesText(v));
+  const free = Math.round((length - used) * 1000) / 1000;
+  const full = Math.abs(free) < 0.05;
   const pct = (v: number) => `${(v / total) * 100}%`;
   return (
     <Box>
       <Box sx={{ display: 'flex', height, borderRadius: 1.5, overflow: 'hidden', border: 1, borderColor: 'divider', bgcolor: '#fff' }}>
         {start > 0 && (
-          <Tooltip title={`${inchesText(start)} taken by the corner box of the other wall`}>
+          <Tooltip title={`${lt(start)} taken by the corner box of the other wall`}>
             <Box sx={{ width: pct(start), flexShrink: 0, background: 'repeating-linear-gradient(135deg,#ece7de 0 4px,#f6f3ee 4px 8px)', borderRight: 1, borderColor: 'divider' }} />
           </Tooltip>
         )}
@@ -226,9 +229,9 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onM
           const narrow = (c.width / total) * 280 < 30;
           return [
             before,
-            <Tooltip key={c.id} title={`${boxName(c)} · ${inchesText(c.width)}`}>
+            <Tooltip key={c.id} title={`${boxName(c)} · ${lt(c.width)}`}>
               <ButtonBase
-                aria-label={`${boxName(c)} ${inchesText(c.width)}`}
+                aria-label={`${boxName(c)} ${lt(c.width)}`}
                 draggable={!!onMove}
                 onDragStart={(e) => {
                   e.dataTransfer.setData('text/x-box', c.id);
@@ -257,22 +260,22 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onM
                 }}
               >
                 {!narrow && <ModuleGlyph icon={icon} size={22} />}
-                <Typography sx={{ fontSize: narrow ? 9 : 10.5, fontWeight: 700, lineHeight: 1.1, mt: narrow ? 0 : 0.2, writingMode: narrow ? 'vertical-rl' : 'horizontal-tb' }}>{inchesText(c.width)}</Typography>
+                <Typography sx={{ fontSize: narrow ? 9 : 10.5, fontWeight: 700, lineHeight: 1.1, mt: narrow ? 0 : 0.2, writingMode: narrow ? 'vertical-rl' : 'horizontal-tb' }}>{lt(c.width)}</Typography>
               </ButtonBase>
             </Tooltip>,
           ];
         })}
         {used - cursor > 0.01 && tallBlock(used - cursor, 'tall-end')}
-        {free > 0 && (
+        {free > 0.05 && (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', color: 'text.disabled', fontSize: 10.5, fontWeight: 600, border: '1px dashed #cfc8bb', borderRadius: 1, m: 0.4 }}>
-            {(free / total) * 280 > 34 ? `${inchesText(free)} free` : ''}
+            {(free / total) * 280 > 34 ? `${lt(free)} free` : ''}
           </Box>
         )}
       </Box>
       <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5 }}>
         <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{boxes.length ? `${boxes.length} ${boxes.length === 1 ? 'unit' : 'units'}` : 'No units yet'}</Typography>
-        <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: free < 0 ? 'error.main' : free === 0 ? 'success.main' : 'text.secondary' }}>
-          {free < 0 ? `${inchesText(-free)} too long` : free === 0 ? 'Wall full' : `${inchesText(free)} free of ${inchesText(length)}`}
+        <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: free < -0.05 ? 'error.main' : full ? 'success.main' : 'text.secondary' }}>
+          {free < -0.05 ? `${lt(-free)}${unit === 'mm' ? ' mm' : ''} too long` : full ? 'Wall full' : `${lt(free)}${unit === 'mm' ? ' mm' : ''} free of ${lt(length)}${unit === 'mm' ? ' mm' : ''}`}
         </Typography>
       </Stack>
     </Box>

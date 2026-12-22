@@ -6,7 +6,7 @@
  *   and a button for the full price breakdown.
  */
 import { useMemo, useState } from 'react';
-import { Box, Button, ButtonBase, Chip, Dialog, DialogContent, DialogTitle, IconButton, MenuItem, Select, Stack, Switch, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogContent, DialogTitle, IconButton, MenuItem, Select, Stack, Switch, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/AddRounded';
 import DeleteIcon from '@mui/icons-material/DeleteOutlineRounded';
 import CopyIcon from '@mui/icons-material/ContentCopyRounded';
@@ -18,7 +18,7 @@ import ReceiptIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
 import { ACCESSORY_SPECS, accessoryBlocker, accessorySize, basketWidthFor, DRAWER_KIND_LABELS, GAP_BY_TIER, GAP_LABELS, INSERTS, KIND_INFO, KITCHEN_LIMITS, TYPE_LABELS, TYPES_BY_TIER, WALL_NAMES } from '../../features/kitchen/models';
-import { computeKitchenLayout } from '../../features/kitchen/layout';
+import { computeKitchenLayout, runInfo } from '../../features/kitchen/layout';
 import { boxName, iconForBox, type ModuleIcon } from '../../features/kitchen/modules';
 import { useKitchenPrice } from '../../hooks/useKitchen';
 import { HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
@@ -148,7 +148,22 @@ function Inspector({ box }: { box: KitchenCabinet }) {
             )}
           </>
         )}
-        {placed?.overflow && <Typography sx={{ fontSize: 12, color: 'error.main', mt: 0.5 }}>This unit goes past the end of the wall.</Typography>}
+        {(() => {
+          // Space on this run: left over, or how much too long it is (and what this box would need to be).
+          const ri = runInfo(cfg, box.wall, box.tier);
+          const left = ri.length - ri.used;
+          if (left > 0.25) return <Typography sx={{ fontSize: 12, color: '#2f6b3a', mt: 0.5 }} data-testid="box-space-left">Space left on {WALL_NAMES[box.wall]}: {lengthLabel(left, unit)}. This box can grow up to {lengthLabel(Math.min(KITCHEN_LIMITS.boxWidth.max, box.width + left), unit)}.</Typography>;
+          if (left < -0.25) {
+            const fit = box.width + left;
+            return (
+              <Alert severity="warning" sx={{ mt: 0.8, py: 0, '& .MuiAlert-message': { fontSize: 12 } }} data-testid="box-too-wide"
+                action={fit >= KITCHEN_LIMITS.boxWidth.min ? <Button size="small" color="inherit" onClick={() => dispatch(kitchenActions.setBoxWidth({ id, width: Math.round(fit * 1000) / 1000 }))}>Make it {lengthText(fit, unit)}</Button> : undefined}>
+                {WALL_NAMES[box.wall]} is {lengthLabel(-left, unit)} too long. {fit >= KITCHEN_LIMITS.boxWidth.min ? `Reduce this box to ${lengthLabel(fit, unit)}, or make another box smaller.` : 'Make another box smaller or remove one.'}
+              </Alert>
+            );
+          }
+          return <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>This wall is full.</Typography>;
+        })()}
       </Block>
 
       {/* Doors: hinge side and doors in two rows */}

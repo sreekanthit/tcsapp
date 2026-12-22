@@ -12,6 +12,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.19.0',
+    date: '22 Dec 2026',
+    title: 'See the space left on a wall before you add a box',
+    items: [
+      'Kitchen: "Add a unit" shows the space left on the wall you are working on. A unit that is too wide shows "too wide", and tapping it explains how much space is left instead of adding it.',
+      'A "Fit" width fills exactly the space that is left.',
+      'When a wall is too long, the selected box shows by how much and offers to make it the size that fits.',
+      'Wardrobe: the space left on the back wall is shown, and a new box that is too wide asks you to reduce the size. Box widths only go up to what fits.',
+      'Sizes typed in mm now stay exact (700 mm stays 700 mm).',
+    ],
+  },
+  {
     version: '1.18.0',
     date: '22 Dec 2026',
     title: 'Kitchen drawings with sizes, like furniture CAD programs',

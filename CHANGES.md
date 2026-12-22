@@ -1,3 +1,24 @@
+# 1.19.0 (22 Dec 2026): space left on the wall, and a warning when a box does not fit
+
+## How to update
+
+Close the app, `git pull`, `npm run build`, open the app. No database step.
+
+## What changed
+
+1. **Kitchen, Add a unit:** a line shows the space left on the wall and row you are working on
+   (green), or that the wall is full or too long (red). A unit wider than the space shows "too
+   wide"; tapping it shows a warning with the space left and does not add it.
+2. **Fit chip:** next to the widths, "Fit" picks exactly the space that is left.
+3. **Selected box:** shows the space left and how wide it can grow. When the wall is too long it
+   says by how much, with a button to make this box the size that fits.
+4. **Wall strip:** free space and "too long" now follow the mm or feet-and-inches setting.
+5. **Wardrobe:** the space left on the back wall is shown under "Add a box". A new box that is too
+   wide asks you to reduce the size, with a button for the width that fits. The back wall now keeps
+   its width once you add or widen boxes, and a box can only be made as wide as fits.
+6. **Exact mm sizes:** widths typed in mm (or picked from the mm chips) are no longer rounded to
+   half an inch.
+
 # 1.18.3 (22 Dec 2026): overhead units next to a tall unit
 
 Overhead units no longer go inside a tall unit. They now start right after it, in the 3D view,

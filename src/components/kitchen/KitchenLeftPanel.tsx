@@ -24,6 +24,8 @@ import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
 import { ACCESSORY_SPECS, accessoryBlocker, COUNTERTOPS, KIND_INFO, KITCHEN_LIMITS, presetsFor, SHAPE_LABELS, WALL_NAMES, wallCount } from '../../features/kitchen/models';
 import { BACKSIDE_USES, backsideLabel, computeKitchenLayout, kitchenCeiling, placeRun, runInfo } from '../../features/kitchen/layout';
+import { lengthLabel, lengthText, useDimUnit } from '../../features/kitchen/units';
+import { useNotify } from '../common/Notifier';
 import { boxName, KITCHEN_MODULES, modulesFor, type ModuleIcon } from '../../features/kitchen/modules';
 import { CATEGORY_LABELS, HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
 import { inchesText, parseFeetInches } from '../../utils/format';
@@ -197,6 +199,10 @@ function UnitsStep() {
   const tier = k.activeTier;
   const info = runInfo(cfg, wall, tier);
   const runOffsets = placeRun(cfg, wall, tier).offsets;
+  // Exact space left on this run (inches); negative when the boxes are too long.
+  const spaceLeft = info.length - info.used;
+  const unit = useDimUnit();
+  const notify = useNotify();
   const layout = useMemo(() => computeKitchenLayout(cfg), [cfg]);
   const boxes = cfg.cabinets.filter((c) => c.wall === wall && c.tier === tier);
   const [width, setWidth] = useState<number | null>(null);
@@ -253,8 +259,18 @@ function UnitsStep() {
       <Block>
         <Label>Add a unit</Label>
         <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}>Pick a width, then tap a unit. It goes next to the last one.</Typography>
+        <Box data-testid="space-left" sx={{ mb: 1.2, px: 1.2, py: 0.8, borderRadius: 1.5, bgcolor: spaceLeft > 0.25 ? '#eef5ec' : spaceLeft < -0.25 ? '#fdecea' : '#f3f1ec', color: spaceLeft > 0.25 ? '#2f6b3a' : spaceLeft < -0.25 ? 'error.main' : 'text.secondary', fontSize: 12.5, fontWeight: 600 }}>
+          {spaceLeft > 0.25
+            ? `Space left on ${WALL_NAMES[wall]} ${tierNames(cfg.kind)[tier].toLowerCase()}: ${lengthLabel(spaceLeft, unit)}`
+            : spaceLeft < -0.25
+              ? `${WALL_NAMES[wall]} ${tierNames(cfg.kind)[tier].toLowerCase()} is ${lengthLabel(-spaceLeft, unit)} too long. Make a box smaller.`
+              : `${WALL_NAMES[wall]} ${tierNames(cfg.kind)[tier].toLowerCase()} is full. Make a box smaller to add another.`}
+        </Box>
         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mb: 1.2 }}>
           <Chip size="small" label="Standard" onClick={() => { setWidth(null); setCustom(''); }} color={width === null ? 'primary' : 'default'} variant={width === null ? 'filled' : 'outlined'} />
+          {spaceLeft >= KITCHEN_LIMITS.boxWidth.min && spaceLeft <= KITCHEN_LIMITS.boxWidth.max && (
+            <Chip size="small" data-testid="fit-space" label={`Fit ${lengthText(spaceLeft, unit)}`} onClick={() => { setWidth(Math.round(spaceLeft * 1000) / 1000); setCustom(''); }} color={width !== null && Math.abs(width - spaceLeft) < 0.01 && !custom ? 'success' : 'default'} variant={width !== null && Math.abs(width - spaceLeft) < 0.01 && !custom ? 'filled' : 'outlined'} />
+          )}
           {QUICK_WIDTHS.map((w) => (
             <Chip key={w} size="small" label={inchesText(w)} onClick={() => { setWidth(w); setCustom(''); }} color={width === w && !custom ? 'primary' : 'default'} variant={width === w && !custom ? 'filled' : 'outlined'} />
           ))}
@@ -270,14 +286,27 @@ function UnitsStep() {
         <TileGrid cols={3}>
           {modules.map((m) => {
             const w = width ?? m.width;
+            const fits = w <= spaceLeft + 0.01;
             return (
               <Tile
                 key={m.id}
                 icon={<ModuleGlyph icon={m.icon} />}
                 label={m.label}
-                sub={inchesText(w)}
-                title={m.hint}
-                onClick={() => dispatch(kitchenActions.addModule({ wall, tier, width: w, type: m.type, gapUse: m.gapUse, accessory: m.accessory, doorOnly: m.doorOnly }))}
+                sub={fits ? lengthText(w, unit) : `${lengthText(w, unit)} · too wide`}
+                warn={!fits}
+                title={fits ? m.hint : `Only ${lengthLabel(Math.max(0, spaceLeft), unit)} left`}
+                onClick={() => {
+                  if (!fits) {
+                    notify(
+                      spaceLeft >= KITCHEN_LIMITS.boxWidth.min
+                        ? `${m.label} (${lengthLabel(w, unit)}) does not fit: only ${lengthLabel(spaceLeft, unit)} is left on ${WALL_NAMES[wall]}. Pick a width of ${lengthLabel(spaceLeft, unit)} or less, or make another box smaller.`
+                        : `${WALL_NAMES[wall]} has no space left for ${m.label} (${lengthLabel(w, unit)}). Make another box smaller first.`,
+                      'warning',
+                    );
+                    return;
+                  }
+                  dispatch(kitchenActions.addModule({ wall, tier, width: w, type: m.type, gapUse: m.gapUse, accessory: m.accessory, doorOnly: m.doorOnly }));
+                }}
               />
             );
           })}

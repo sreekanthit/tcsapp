@@ -226,7 +226,7 @@ export function applyTypeDefaults(cab: KitchenCabinet, type: CabinetType): Kitch
 /** Splits a run length into standard box widths (24", then 18" / 15" / 12" / 9"). */
 export function splitIntoBoxes(length: number): number[] {
   const out: number[] = [];
-  let left = Math.floor(length * 2) / 2;
+  let left = Math.round(length * 1000) / 1000;
   while (left >= 24 + 9) {
     out.push(24);
     left -= 24;

@@ -53,7 +53,10 @@ export interface KitchenState {
 }
 
 const half = (v: number) => Math.round((Number.isFinite(v) ? v : 0) * 2) / 2;
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, half(v)));
+/** Sizes are kept to a thousandth of an inch, so a size typed in mm stays exact (700 mm shows 700).
+ *  Feet-and-inch entries are already rounded to ½" where they are typed. */
+const fine = (v: number) => Math.round((Number.isFinite(v) ? v : 0) * 1000) / 1000;
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, fine(v)));
 
 const initialState: KitchenState = {
   config: buildPreset('l-10x4'),

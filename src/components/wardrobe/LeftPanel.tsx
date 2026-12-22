@@ -278,7 +278,15 @@ function ConfigureTab() {
   const boxIn = parseFeetInches(boxText);
   const boxMm = boxIn === null ? null : Math.round(boxIn * 25.4);
   const boxOk = boxMm !== null && boxMm >= LIMITS.sectionWidth.min && boxMm <= LIMITS.sectionWidth.max;
-  const canAdd = config.sections.length < LIMITS.sections.max && boxOk && config.width + (boxMm ?? 0) + 18 <= LIMITS.width.max;
+  // Space left on the back wall (only when its width has been set; otherwise the room grows with the wardrobe).
+  // The back wall shown in 3D (it stops growing once a box is added; see pinWall).
+  const wallSet = true;
+  const wallIn = roomWidthOf(config);
+  const leftMm = wallSet ? Math.round(wallIn * 25.4) - config.width : Infinity;
+  // A new box also needs one more side board (18 mm).
+  const boxFits = boxMm === null || boxMm + 18 <= leftMm;
+  const fitMm = Number.isFinite(leftMm) ? leftMm - 18 : 0;
+  const canAdd = config.sections.length < LIMITS.sections.max && boxOk && boxFits && config.width + (boxMm ?? 0) + 18 <= LIMITS.width.max;
 
   // The box being changed: the one selected in 3D or the strip, else the first.
   const idx = Math.max(0, config.sections.findIndex((x) => x.id === selectedSectionId));
@@ -328,7 +336,7 @@ function ConfigureTab() {
             </Stack>
           </Box>
           <Box sx={{ mt: 1 }}>
-            <DimensionInput label="Box width" value={sec.width} min={LIMITS.sectionWidth.min} max={LIMITS.sectionWidth.max} onCommit={(v) => dispatch(designerActions.setSectionWidth({ id: sec.id, width: v }))} helper="The wardrobe width changes with it" />
+            <DimensionInput label="Box width" value={sec.width} min={LIMITS.sectionWidth.min} max={wallSet ? Math.max(LIMITS.sectionWidth.min, Math.min(LIMITS.sectionWidth.max, sec.width + leftMm)) : LIMITS.sectionWidth.max} onCommit={(v) => dispatch(designerActions.setSectionWidth({ id: sec.id, width: v }))} helper={wallSet ? `Up to ${ftIn(Math.min(LIMITS.sectionWidth.max, sec.width + leftMm))} fits on the wall` : 'The wardrobe width changes with it'} />
           </Box>
           <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 1.2, flexWrap: 'wrap', rowGap: 0.5 }}>
             <Button size="small" variant="outlined" startIcon={<SplitIcon />} disabled={config.sections.length >= LIMITS.sections.max || (sec.width - 18) / 2 < LIMITS.sectionWidth.min} onClick={() => dispatch(designerActions.splitSection(sec.id))}>
@@ -349,13 +357,20 @@ function ConfigureTab() {
           value={boxText}
           onChange={(e) => setBoxText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && canAdd && addBox()}
-          error={!boxOk}
-          helperText={boxOk ? undefined : `${ftIn(LIMITS.sectionWidth.min)} to ${ftIn(LIMITS.sectionWidth.max)}`}
+          error={!boxOk || !boxFits}
+          helperText={!boxOk ? `${ftIn(LIMITS.sectionWidth.min)} to ${ftIn(LIMITS.sectionWidth.max)}` : !boxFits ? (fitMm >= LIMITS.sectionWidth.min ? `Too wide: only ${ftIn(fitMm)} fits. Reduce the size.` : 'No space left on the wall. Make a box smaller or the wall wider.') : undefined}
           sx={{ flex: 1, minWidth: 0 }}
         />
         <Button variant="contained" color="secondary" startIcon={<AddIcon />} disabled={!canAdd} onClick={addBox} sx={{ height: 40, whiteSpace: 'nowrap', flexShrink: 0 }}>Add a box</Button>
       </Stack>
-      <Typography variant="caption" color="text.secondary" sx={{ mt: '4px !important' }}>Adds a box on the right; the wardrobe gets wider.</Typography>
+      <Box data-testid="wardrobe-space-left" sx={{ mt: '6px !important', px: 1.2, py: 0.8, borderRadius: 1.5, fontSize: 12.5, fontWeight: 600, bgcolor: leftMm > 18 ? '#eef5ec' : '#fdecea', color: leftMm > 18 ? '#2f6b3a' : 'error.main' }}>
+        {leftMm > 18
+            ? `Space left on the back wall: ${ftIn(leftMm)} (wall ${ftIn(Math.round(wallIn * 25.4))}).`
+            : 'The wardrobe fills the back wall. Make a box smaller, or the wall wider, to add another.'}
+        {wallSet && !boxFits && fitMm >= LIMITS.sectionWidth.min && (
+          <Button size="small" color="inherit" onClick={() => setBoxText(ftIn(fitMm))} sx={{ ml: 1, py: 0, fontSize: 12 }} data-testid="wardrobe-fit">Use {ftIn(fitMm)}</Button>
+        )}
+      </Box>
 
       <RoomCard />
     </Stack>

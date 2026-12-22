@@ -13,6 +13,14 @@ import { configFromModel, getModel, LIMITS, BOARD } from './models';
 import { fitSectionsToWidth, widthFromSections } from './layout';
 import { uid } from '../../utils/id';
 
+/**
+ * Keeps the back wall the width it is shown at when boxes are added or widened, so the
+ * space left on it goes down (an unset wall would otherwise grow with the wardrobe).
+ */
+function pinWall(cfg: WardrobeConfig) {
+  if (cfg.room?.width === undefined) cfg.room = { ...(cfg.room ?? {}), width: roomWidthOf(cfg) };
+}
+
 export type CameraView = 'perspective' | 'front' | 'side' | 'internal' | 'top';
 export type AppMode = 'edit' | 'presentation';
 
@@ -191,6 +199,7 @@ const designerSlice = createSlice({
 
     /* ---------------- Sections (bays) ---------------- */
     setSectionWidth(state, action: PayloadAction<{ id: string; width: number }>) {
+      pinWall(state.config);
       snapshot(state);
       const sec = state.config.sections.find((s) => s.id === action.payload.id);
       if (!sec) return;
@@ -214,6 +223,7 @@ const designerSlice = createSlice({
       const newWidth = Math.min(LIMITS.sectionWidth.max, Math.max(LIMITS.sectionWidth.min, wanted));
       if (state.config.width + newWidth + BOARD > LIMITS.width.max) return;
       snapshot(state);
+      pinWall(state.config);
       const sec: WardrobeSection = { id: uid('sec'), width: newWidth, drawers: 0, shelves: 4, hanging: false };
       state.config.sections.push(sec);
       state.config.width = widthFromSections(state.config.sections);
