@@ -152,7 +152,7 @@ export function KitchenScene({ clean = false, interactive = true, openable = fal
           doorsOpen={k.doorsOpen}
           drawersOpen={k.drawersOpen}
           selectedId={clean ? null : k.selectedId}
-          showLabels={!clean && k.showDimensions}
+          showLabels={k.showDimensions}
           onSelect={interactive && !clean ? (id) => dispatch(kitchenActions.selectBox(id)) : undefined}
           onTogglePart={openable ? (key) => dispatch(kitchenActions.togglePart(key)) : undefined}
           onBoxPointerDown={interactive && !clean ? onBoxPointerDown : undefined}

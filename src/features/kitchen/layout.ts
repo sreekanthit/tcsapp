@@ -63,7 +63,9 @@ export interface PlacedBox {
   /** Front layout. */
   drawerFronts: { id: string; y: number; h: number }[];
   /** Door area below / instead of drawers: y and height (local, from the box bottom). */
-  door: { y: number; h: number; x0: number; x1: number; count: number } | null;
+  door: { y: number; h: number; x0: number; x1: number; count: number; rows?: 1 | 2 } | null;
+  /** Fridge space: top of the fridge from the floor, inches (it stops under the box above it). */
+  applianceTop?: number;
 }
 
 export interface KitchenLayout {
@@ -223,11 +225,11 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
           const x1 = cornerSide === 'right' ? cab.width / 2 - blind - 3 : cab.width / 2;
           const doorW = x1 - x0;
           const single = cab.accessories.includes('bottle-pullout') || cab.accessories.includes('pantry') || cab.accessories.includes('lift-up') || cab.accessories.includes('rolling-shutter');
-          door = { y: 0, h: top, x0, x1, count: single || doorW <= 21 ? 1 : 2 };
+          door = { y: 0, h: top, x0, x1, count: single || doorW <= 21 ? 1 : 2, rows: cab.doorRows === 2 && top >= 16 && !single ? 2 : 1 };
         }
         // A door over the chimney: a shutter on the space above the hood.
         if (cab.type === 'gap' && cab.gapUse === 'chimney' && cab.doorOnly && height > 12) {
-          door = { y: 8, h: height - 8, x0: -cab.width / 2, x1: cab.width / 2, count: cab.width <= 21 ? 1 : 2 };
+          door = { y: 8, h: height - 8, x0: -cab.width / 2, x1: cab.width / 2, count: cab.width <= 21 ? 1 : 2, rows: cab.doorRows === 2 && height - 8 >= 16 ? 2 : 1 };
         }
 
         const along = info.start + offset + cab.width / 2;
@@ -250,6 +252,19 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
         offset += cab.width;
       });
     }
+  }
+
+  // A fridge space goes up to 5' 8", or up to the overhead box above it (a fridge column).
+  for (const b of boxes) {
+    if (b.cab.tier !== 'base' || b.cab.type !== 'gap' || b.cab.gapUse !== 'fridge') continue;
+    const a0 = b.offset;
+    const a1 = b.offset + b.width;
+    let limit = wallTop - 2;
+    for (const o of boxes) {
+      if (o.cab.wall !== b.cab.wall || o.cab.tier === 'base' || o.cab.type === 'gap') continue;
+      if (o.offset + o.width > a0 + 0.5 && o.offset < a1 - 0.5) limit = Math.min(limit, o.bottom);
+    }
+    b.applianceTop = Math.max(cfg.base.legs + cfg.base.height, Math.min(68, limit));
   }
 
   // Backside storage: on the wall facing wall A, behind the cook.

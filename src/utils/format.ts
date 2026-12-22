@@ -57,7 +57,12 @@ export function mmWithFeet(mm: number): string {
 export function parseFeetInches(text: string): number | null {
   const s = text.trim().toLowerCase().replace(/feet|foot/g, 'ft').replace(/inches|inch/g, 'in').replace(/”|″/g, '"').replace(/’|′/g, "'");
   if (!s) return null;
-  let m = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/);
+  // Millimetres ("700mm", "700 mm") and centimetres ("70cm").
+  let m = s.match(/^(\d+(?:\.\d+)?)\s*mm$/);
+  if (m) return Number(m[1]) / 25.4;
+  m = s.match(/^(\d+(?:\.\d+)?)\s*cm$/);
+  if (m) return (Number(m[1]) * 10) / 25.4;
+  m = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/);
   if (m) return Number(m[1]) * 12 + (m[2] ? Number(m[2]) : 0);
   m = s.match(/^(\d+(?:\.\d+)?)\s*(?:"|in)$/);
   if (m) return Number(m[1]);

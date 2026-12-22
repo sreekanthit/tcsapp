@@ -515,6 +515,7 @@ function FinishesStep() {
 /* ------------------------------------------------------------------ */
 
 const ACC_ICON: Record<KitchenAccessoryId, ModuleIcon> = {
+  'dish-rack': 'dishrack',
   'bottle-pullout': 'bottle',
   'waste-bin': 'bin',
   pantry: 'pantry',

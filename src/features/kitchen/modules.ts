@@ -26,7 +26,9 @@ export type ModuleIcon =
   | 'window'
   | 'tv'
   | 'washer'
-  | 'panel';
+  | 'panel'
+  | 'cooker'
+  | 'dishrack';
 
 export interface KitchenModule {
   id: string;
@@ -57,10 +59,12 @@ export const KITCHEN_MODULES: KitchenModule[] = [
   { id: 'b-open', tier: 'base', type: 'open', width: 12, icon: 'open', label: 'Open shelf', hint: 'No door' },
   { id: 'b-fridge', tier: 'base', type: 'gap', width: 33, icon: 'fridge', label: 'Fridge space', hint: 'Left empty', gapUse: 'fridge' },
   { id: 'b-dish', tier: 'base', type: 'gap', width: 24, icon: 'dishwasher', label: 'Dishwasher', hint: 'Left empty', gapUse: 'dishwasher' },
+  { id: 'b-cooker', tier: 'base', type: 'gap', width: 23.5, icon: 'cooker', label: 'Cooking range', hint: 'Stove with oven, 600 mm', gapUse: 'cooker' },
   { id: 'b-washer', tier: 'base', type: 'gap', width: 24, icon: 'washer', label: 'Washing machine', hint: 'Space under the counter', gapUse: 'washer' },
   // Overhead units
   { id: 'w-door', tier: 'wall', type: 'shutter', width: 24, icon: 'door', label: 'Door unit', hint: 'Shutter with a shelf' },
   { id: 'w-glass', tier: 'wall', type: 'shutter', width: 24, icon: 'glass', label: 'Glass door', hint: 'Aluminium profile glass', accessory: 'profile-door' },
+  { id: 'w-dishrack', tier: 'wall', type: 'shutter', width: 27.5, icon: 'dishrack', label: 'Glass + dish rack', hint: 'Glass doors, plate drainer', accessory: 'dish-rack' },
   { id: 'w-lift', tier: 'wall', type: 'shutter', width: 30, icon: 'liftup', label: 'Lift-up door', hint: 'Opens upwards', accessory: 'lift-up' },
   { id: 'w-rolling', tier: 'wall', type: 'shutter', width: 24, icon: 'rolling', label: 'Rolling shutter', hint: 'Appliance garage', accessory: 'rolling-shutter' },
   { id: 'w-corner', tier: 'wall', type: 'corner', width: 24, icon: 'corner', label: 'Corner unit', hint: 'Overhead corner' },
@@ -84,6 +88,7 @@ export function iconForBox(c: { type: CabinetType; gapUse?: GapUse; accessories:
   if (acc.includes('bottle-pullout')) return 'bottle';
   if (acc.includes('waste-bin')) return 'bin';
   if (acc.includes('pantry')) return 'pantry';
+  if (acc.includes('dish-rack')) return 'dishrack';
   if (acc.includes('profile-door')) return 'glass';
   if (acc.includes('lift-up')) return 'liftup';
   if (acc.includes('rolling-shutter')) return 'rolling';
@@ -101,7 +106,7 @@ export function iconForBox(c: { type: CabinetType; gapUse?: GapUse; accessories:
     case 'open':
       return 'open';
     case 'gap':
-      return c.gapUse === 'fridge' ? 'fridge' : c.gapUse === 'dishwasher' ? 'dishwasher' : c.gapUse === 'chimney' ? 'chimney' : c.gapUse === 'window' ? 'window' : c.gapUse === 'tv' ? 'tv' : c.gapUse === 'washer' ? 'washer' : 'space';
+      return c.gapUse === 'fridge' ? 'fridge' : c.gapUse === 'dishwasher' ? 'dishwasher' : c.gapUse === 'chimney' ? 'chimney' : c.gapUse === 'window' ? 'window' : c.gapUse === 'tv' ? 'tv' : c.gapUse === 'washer' ? 'washer' : c.gapUse === 'cooker' ? 'cooker' : 'space';
     default:
       return c.drawers.length ? 'drawers' : 'door';
   }
@@ -139,16 +144,18 @@ export const STRIP_TINT: Record<ModuleIcon, string> = {
   tv: '#e9e9ec',
   washer: '#ffffff',
   panel: '#f1ece2',
+  cooker: '#eeeeee',
+  dishrack: '#e5f0f4',
 };
 
 /** Ready units that make sense for each kind of design (kitchens see them all). */
 export function modulesFor(kind: import('../../types').UnitKind | undefined): KitchenModule[] {
   const hide: Record<string, string[]> = {
     kitchen: ['w-tv'],
-    utility: ['b-hob', 'b-corner', 'w-tv', 'w-chimney', 'b-fridge'],
-    'tv-unit': ['b-sink', 'b-hob', 'b-corner', 'b-bottle', 'b-bin', 'b-fridge', 'b-dish', 'b-washer', 'b-pantry', 'w-chimney', 'w-corner', 'w-rolling'],
-    crockery: ['b-sink', 'b-hob', 'b-corner', 'b-bottle', 'b-bin', 'b-fridge', 'b-dish', 'b-washer', 'b-pantry', 'w-chimney', 'w-corner', 'w-tv', 'w-rolling'],
-    'puja-unit': ['b-sink', 'b-hob', 'b-corner', 'b-bottle', 'b-bin', 'b-fridge', 'b-dish', 'b-washer', 'b-pantry', 'w-chimney', 'w-corner', 'w-tv', 'w-rolling', 'w-window'],
+    utility: ['b-hob', 'b-cooker', 'w-dishrack', 'b-corner', 'w-tv', 'w-chimney', 'b-fridge'],
+    'tv-unit': ['b-sink', 'b-cooker', 'w-dishrack', 'b-hob', 'b-corner', 'b-bottle', 'b-bin', 'b-fridge', 'b-dish', 'b-washer', 'b-pantry', 'w-chimney', 'w-corner', 'w-rolling'],
+    crockery: ['b-sink', 'b-cooker', 'w-dishrack', 'b-hob', 'b-corner', 'b-bottle', 'b-bin', 'b-fridge', 'b-dish', 'b-washer', 'b-pantry', 'w-chimney', 'w-corner', 'w-tv', 'w-rolling'],
+    'puja-unit': ['b-sink', 'b-cooker', 'w-dishrack', 'b-hob', 'b-corner', 'b-bottle', 'b-bin', 'b-fridge', 'b-dish', 'b-washer', 'b-pantry', 'w-chimney', 'w-corner', 'w-tv', 'w-rolling', 'w-window'],
   };
   const h = hide[kind ?? 'kitchen'] ?? [];
   return KITCHEN_MODULES.filter((m) => !h.includes(m.id));

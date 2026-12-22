@@ -12,7 +12,6 @@ import { easing } from 'maath';
 import type { KitchenConfig, KitchenDrawer } from '../../types';
 import { BACKSIDE_WALL, computeKitchenLayout, kitchenCeiling, roomWalls, wallFrame, type KitchenLayout, type PlacedBox } from '../../features/kitchen/layout';
 import { basketWidthFor, drawerDepthFor, INSERTS, KIND_INFO, wallCount, WALL_NAMES } from '../../features/kitchen/models';
-import { inchesText } from '../../utils/format';
 import type { KitchenMaterials } from '../materials/useKitchenMaterials';
 import type { SlotMaterials } from '../materials/useSlotMaterials';
 import { panelGeometry } from './geometry';
@@ -22,6 +21,8 @@ import type { Shutter } from '../../features/wardrobe/layout';
 import { subwayTileTexture } from '../materials/roomTextures';
 import { coveRecess, kitchenRoomGeo, RoomLights } from './RoomLights';
 import { RoomShell } from './RoomShell';
+import { KitchenDimensions } from './KitchenDimensions';
+import { lengthLabel, useDimUnit } from '../../features/kitchen/units';
 
 /** inches → mm */
 const I = 25.4;
@@ -68,6 +69,7 @@ export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, select
             drawersOpen={drawersOpen}
             selected={b.cab.id === selectedId}
             showLabel={showLabels || b.cab.id === selectedId}
+            cadDims={showLabels}
             onSelect={b.cab.wall === BACKSIDE_WALL ? undefined : onSelect}
             openKey={openParts.filter((p) => p === b.cab.id || p.startsWith(`${b.cab.id}:`)).join(',')}
             onTogglePart={onTogglePart}
@@ -75,6 +77,7 @@ export function ParametricKitchen({ config, mats, doorsOpen, drawersOpen, select
         </group>
       ))}
       {(KIND_INFO[config.kind] ?? KIND_INFO.kitchen).counter && <CounterTops config={config} layout={layout} mats={mats} />}
+      {showLabels && <KitchenDimensions config={config} layout={layout} />}
     </group>
     </HandleSizeContext.Provider>
   );
@@ -92,6 +95,8 @@ interface BoxProps {
   drawersOpen: boolean;
   selected: boolean;
   showLabel: boolean;
+  /** The CAD size lines are on, so the small width tag is not needed. */
+  cadDims?: boolean;
   onSelect?: (id: string) => void;
   /** Parts of this box opened by a click (comma separated keys). */
   openKey: string;
@@ -118,7 +123,8 @@ const pointer = {
   },
 };
 
-const KitchenBox = memo(function KitchenBox({ b, config, mats, doorsOpen, drawersOpen, selected, showLabel, onSelect, openKey, onTogglePart }: BoxProps) {
+const KitchenBox = memo(function KitchenBox({ b, config, mats, doorsOpen, drawersOpen, selected, showLabel, cadDims = false, onSelect, openKey, onTogglePart }: BoxProps) {
+  const unit = useDimUnit();
   const opened = openKey ? openKey.split(',') : [];
   const doorOpenByClick = opened.includes(b.cab.id);
   const { cab } = b;
@@ -210,7 +216,10 @@ const KitchenBox = memo(function KitchenBox({ b, config, mats, doorsOpen, drawer
           )}
 
           {/* Glass display unit: warm light inside and a few glasses on the shelves */}
-          {front === 'profile-door' && <Showcase W={W} H={H} D={D} shelves={cab.shelves} area={b.door ?? { y: 0, h: b.height }} mats={mats} />}
+          {front === 'profile-door' && <Showcase W={W} H={H} D={D} shelves={cab.shelves} area={b.door ?? { y: 0, h: b.height }} mats={mats} skipBottom={cab.accessories.includes('dish-rack')} />}
+
+          {/* Dish drainer rack on the bottom of an overhead box */}
+          {cab.accessories.includes('dish-rack') && <DishRack W={W} D={D} mats={mats} />}
 
           {/* LED strip under overhead units */}
           {cab.tier === 'wall' && !panelOnly && <mesh position={[0, -3, D - 45]} geometry={panelGeometry(W - 2 * T - 20, 4, 12)} material={mats.led} />}
@@ -247,9 +256,9 @@ const KitchenBox = memo(function KitchenBox({ b, config, mats, doorsOpen, drawer
         </mesh>
       )}
 
-      {showLabel && (
+      {showLabel && !cadDims && (
         <Html position={[0, cab.tier === 'base' ? H + config.base.counter * I + 60 : cab.tier === 'wall' ? -70 : H + 60, D + 20]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-          <div className={`dim-label${selected ? ' dim-label-active' : ''}`}>{inchesText(b.width)}</div>
+          <div className={`dim-label${selected ? ' dim-label-active' : ''}`}>{lengthLabel(b.width, unit)}</div>
         </Html>
       )}
     </group>
@@ -281,8 +290,8 @@ const tvBody = new THREE.MeshStandardMaterial({ name: 'TV_body', color: '#17181a
 const washerBody = new THREE.MeshStandardMaterial({ name: 'WASHER', color: '#f4f4f2', roughness: 0.3, metalness: 0.05 });
 const warmBack = new THREE.MeshStandardMaterial({ name: 'SHOW_back', color: '#f3e7d3', emissive: '#ffcf8a', emissiveIntensity: 0.32, roughness: 0.8 });
 
-function Showcase({ W, H, D, shelves, area, mats }: { W: number; H: number; D: number; shelves: number; area: { y: number; h: number }; mats: KitchenMaterials }) {
-  const levels = [T, ...Array.from({ length: shelves }).map((_, i) => (area.y + (area.h * (i + 1)) / (shelves + 1)) * I + T / 2)];
+function Showcase({ W, H, D, shelves, area, mats, skipBottom = false }: { W: number; H: number; D: number; shelves: number; area: { y: number; h: number }; mats: KitchenMaterials; skipBottom?: boolean }) {
+  const levels = [...(skipBottom ? [] : [T]), ...Array.from({ length: shelves }).map((_, i) => (area.y + (area.h * (i + 1)) / (shelves + 1)) * I + T / 2)];
   const inner = W - 2 * T;
   const n = Math.max(2, Math.floor(inner / 90));
   return (
@@ -308,6 +317,45 @@ function Showcase({ W, H, D, shelves, area, mats }: { W: number; H: number; D: n
           })}
         </group>
       ))}
+    </group>
+  );
+}
+
+const plateMat = new THREE.MeshStandardMaterial({ name: 'PLATE', color: '#f7f5f0', roughness: 0.25 });
+
+/** Stainless dish drainer: a wire frame with plates standing up and a drip tray. */
+function DishRack({ W, D, mats }: { W: number; D: number; mats: KitchenMaterials }) {
+  const inner = W - 2 * T - 30;
+  const depth = Math.min(D - 60, 260);
+  const z0 = D / 2 - 10;
+  const y0 = T + 25;
+  const wires = Math.max(6, Math.floor(inner / 28));
+  const plates = Math.max(3, Math.floor(wires * 0.6));
+  return (
+    <group position={[0, 0, z0]}>
+      {/* Drip tray */}
+      <mesh position={[0, T + 6, 0]} geometry={panelGeometry(inner, 8, depth)} material={mats.steel} receiveShadow />
+      {/* Frame rails, front and back */}
+      {[-depth / 2 + 10, depth / 2 - 10].map((z) => (
+        <group key={z}>
+          <mesh position={[0, y0 + 8, z]} geometry={panelGeometry(inner, 5, 5)} material={mats.steel} />
+          <mesh position={[0, y0 + 90, z]} geometry={panelGeometry(inner, 4, 4)} material={mats.steel} />
+        </group>
+      ))}
+      {/* Wire dividers */}
+      {Array.from({ length: wires }).map((_, i) => {
+        const x = -inner / 2 + (inner / (wires - 1)) * i;
+        return <mesh key={i} position={[x, y0 + 50, -depth / 2 + 10]} geometry={panelGeometry(3, 90, 3)} material={mats.steel} />;
+      })}
+      {/* Plates standing in the rack */}
+      {Array.from({ length: plates }).map((_, i) => {
+        const x = -inner / 2 + 40 + ((inner - 80) / Math.max(1, plates - 1)) * i;
+        return (
+          <mesh key={i} position={[x, y0 + 95, 0]} rotation-z={Math.PI / 2} material={plateMat} castShadow>
+            <cylinderGeometry args={[105, 105, 6, 28]} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }
@@ -364,14 +412,20 @@ function Doors({ b, slot, mats, style, handle, front, pullout, open }: DoorsProp
   }
 
   const count = door.count;
+  const rows = door.rows ?? 1;
   const each = totalW / count;
-  const doors = Array.from({ length: count }).map((_, i) => {
-    const cx = x0 + each * i + each / 2;
-    let hingeSide: 'left' | 'right' = count === 2 ? (i === 0 ? 'left' : 'right') : 'left';
-    if (count === 1 && b.cornerSide === 'left') hingeSide = 'right';
-    const s: Shutter = { key: `${b.cab.id}_${i}`, center: [cx, y0 + h / 2 + GAP / 2, D + T / 2], size: [each - GAP, h, T], hingeSide, track: 0, slideBy: 0, isLoft: false, sectionIndex: 0 };
-    return s;
-  });
+  const rowH = (door.h * I) / rows;
+  const doors: Shutter[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let i = 0; i < count; i++) {
+      const cx = x0 + each * i + each / 2;
+      let hingeSide: 'left' | 'right' = count === 2 ? (i === 0 ? 'left' : 'right') : b.cab.hinge ?? 'left';
+      if (count === 1 && !b.cab.hinge && b.cornerSide === 'left') hingeSide = 'right';
+      const hh = rowH - GAP;
+      const cy = y0 + rowH * r + hh / 2 + GAP / 2;
+      doors.push({ key: `${b.cab.id}_${r}_${i}`, center: [cx, cy, D + T / 2], size: [each - GAP, hh, T], hingeSide, track: 0, slideBy: 0, isLoft: false, sectionIndex: 0 });
+    }
+  }
   return (
     <>
       {doors.map((s) => (
@@ -692,9 +746,43 @@ function GapItem({ b, config, mats }: { b: PlacedBox; config: KitchenConfig; mat
   const D = b.depth * I;
   const H = b.height * I;
   switch (b.cab.gapUse) {
+    case 'cooker': {
+      // Freestanding cooking range: 4 burners on top, oven below, standing on the floor.
+      const cw = Math.min(W - 10, 24 * I);
+      const ch = (config.base.legs + config.base.height + config.base.counter) * I - 10;
+      const cd = Math.min(D - 20, 23 * I);
+      const top = ch;
+      return (
+        <group position={[0, -config.base.legs * I, 0]}>
+          <mesh position={[0, ch / 2, cd / 2 + 10]} geometry={panelGeometry(cw, ch, cd)} material={mats.steel} castShadow receiveShadow />
+          {/* Control panel with knobs */}
+          <mesh position={[0, ch - 60, cd + 12]} geometry={panelGeometry(cw - 20, 80, 4)} material={mats.appliance} />
+          {[-0.3, -0.1, 0.1, 0.3].map((f) => (
+            <mesh key={f} position={[cw * f, ch - 60, cd + 22]} rotation-x={Math.PI / 2} material={mats.blackGlass}>
+              <cylinderGeometry args={[18, 18, 16, 16]} />
+            </mesh>
+          ))}
+          {/* Oven door with glass and a bar handle */}
+          <mesh position={[0, ch * 0.42, cd + 12]} geometry={panelGeometry(cw - 40, ch * 0.5, 6)} material={mats.appliance} />
+          <mesh position={[0, ch * 0.42, cd + 16]} geometry={panelGeometry(cw - 140, ch * 0.32, 2)} material={mats.blackGlass} />
+          <mesh position={[0, ch * 0.7, cd + 40]} geometry={panelGeometry(cw - 120, 14, 14)} material={mats.steel} />
+          {/* Drawer at the bottom */}
+          <mesh position={[0, 70, cd + 12]} geometry={panelGeometry(cw - 40, 90, 4)} material={mats.appliance} />
+          {/* Burners and grates on top */}
+          <mesh position={[0, top + 2, cd / 2 + 10]} geometry={panelGeometry(cw - 20, 4, cd - 40)} material={mats.blackGlass} />
+          {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
+            <group key={`${sx}${sz}`} position={[sx * cw * 0.23, top + 8, cd / 2 + 10 + sz * cd * 0.22]}>
+              <mesh material={mats.blackGlass}><cylinderGeometry args={[42, 46, 10, 20]} /></mesh>
+              <mesh position={[0, 10, 0]} geometry={panelGeometry(150, 8, 10)} material={mats.blackGlass} />
+              <mesh position={[0, 10, 0]} geometry={panelGeometry(10, 8, 150)} material={mats.blackGlass} />
+            </group>
+          ))}
+        </group>
+      );
+    }
     case 'fridge': {
       const fw = Math.min(W - 40, 30 * I);
-      const fh = Math.min(68 * I, (config.wall.bottom + config.wall.height - 2) * I);
+      const fh = (b.applianceTop ?? Math.min(68, config.wall.bottom + config.wall.height - 2)) * I - 20;
       const fd = Math.min(D + 2 * I, 28 * I);
       return (
         <group position={[0, -config.base.legs * I, 0]}>
@@ -802,7 +890,7 @@ function CounterTops({ config, layout, mats }: { config: KitchenConfig; layout: 
       group = [];
     };
     for (const b of run) {
-      const gets = b.cab.type !== 'tall' && !(b.cab.type === 'gap' && (b.cab.gapUse === 'fridge' || b.cab.gapUse === 'space'));
+      const gets = b.cab.type !== 'tall' && !(b.cab.type === 'gap' && (b.cab.gapUse === 'fridge' || b.cab.gapUse === 'space' || b.cab.gapUse === 'cooker'));
       if (gets) group.push(b);
       else flush();
     }
@@ -852,6 +940,7 @@ function CounterTops({ config, layout, mats }: { config: KitchenConfig; layout: 
 /* ------------------------------------------------------------------ */
 
 function Room({ config, layout, evening, sketch }: { config: KitchenConfig; layout: KitchenLayout; evening: boolean; sketch: boolean }) {
+  const unit = useDimUnit();
   const tileMat = useMemo(() => {
     const t = subwayTileTexture().clone();
     t.needsUpdate = true;
@@ -882,7 +971,7 @@ function Room({ config, layout, evening, sketch }: { config: KitchenConfig; layo
           </mesh>
         )}
         <Html position={[0, 20, (config.base.depth + 14) * I]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="dim-label dim-label-wall">{`${WALL_NAMES[w]} · ${inchesText(config.walls[w])}`}</div>
+          <div className="dim-label dim-label-wall">{`${WALL_NAMES[w]} · ${lengthLabel(config.walls[w], unit)}`}</div>
         </Html>
       </group>,
     );

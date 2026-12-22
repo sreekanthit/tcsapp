@@ -12,6 +12,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.18.0',
+    date: '22 Dec 2026',
+    title: 'Kitchen drawings with sizes, like furniture CAD programs',
+    items: [
+      'Kitchen designer: a new Drawing view shows the front of each wall to scale, with doors, hinge marks, drawers, glass doors and appliances. Download it as a PNG, or as a PDF with every wall.',
+      'Blue size lines with arrows: one under each overhead box and one over each base box, the fridge height and width, and the heights of split doors written inside. In the drawing and in the 3D view, also in Customer presentation.',
+      'Sizes in mm or in feet and inches. Type 700 mm (or 2\' 3½") in any size box; mm sizes are kept exactly.',
+      'New units: cooking range (stove with oven), glass doors with a dish drainer rack, and doors in two rows. Pick which side a single door\'s hinges go on.',
+      'A fridge space now goes up to the box above it, for a fridge column. Oak and walnut laminate worktops added.',
+      'New ready layout "Straight 4170 mm (CAD style)" built from the kitchen in the reel.',
+    ],
+  },
+  {
     version: '1.17.0',
     date: '18 Dec 2026',
     title: 'The app as a service: other interiors companies can now sign up and use it',

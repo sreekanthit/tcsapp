@@ -98,16 +98,18 @@ export const kitchenCabinetSchema = z.object({
   tier: z.enum(['base', 'wall', 'loft']),
   width: inch(6, 48),
   type: z.enum(['shutter', 'drawers', 'open', 'sink', 'hob', 'corner', 'tall', 'gap']),
-  gapUse: z.enum(['space', 'fridge', 'dishwasher', 'chimney', 'window', 'tv', 'washer']).optional(),
+  gapUse: z.enum(['space', 'fridge', 'dishwasher', 'chimney', 'window', 'tv', 'washer', 'cooker']).optional(),
   shelves: z.number().int().min(0).max(4),
   drawers: z.array(kitchenDrawerSchema).max(5),
   accessories: z
-    .array(z.enum(['bottle-pullout', 'pantry', 'rolling-shutter', 'profile-door', 'lift-up', 'magic-corner', 'corner-carousel', 'blind-corner', 'waste-bin']))
-    .max(9),
+    .array(z.enum(['bottle-pullout', 'pantry', 'rolling-shutter', 'profile-door', 'lift-up', 'magic-corner', 'corner-carousel', 'blind-corner', 'waste-bin', 'dish-rack']))
+    .max(10),
   height: inch(6, 96).optional(),
   depth: inch(6, 30).optional(),
   materialId: matId.optional(),
   doorOnly: z.boolean().optional(),
+  hinge: z.enum(['left', 'right']).optional(),
+  doorRows: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 
 

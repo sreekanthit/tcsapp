@@ -22,7 +22,7 @@ export type CabinetType =
   | 'tall' // tall unit from floor to the top of the overhead units (pantry, oven, fridge housing)
   | 'gap'; // empty space (fridge, chimney, window, dishwasher …)
 
-export type GapUse = 'space' | 'fridge' | 'dishwasher' | 'chimney' | 'window' | 'tv' | 'washer';
+export type GapUse = 'space' | 'fridge' | 'dishwasher' | 'chimney' | 'window' | 'tv' | 'washer' | 'cooker';
 
 /**
  * What the run of boxes is. The same box engine draws kitchens and the other
@@ -53,7 +53,8 @@ export type KitchenAccessoryId =
   | 'magic-corner'
   | 'corner-carousel'
   | 'blind-corner'
-  | 'waste-bin';
+  | 'waste-bin'
+  | 'dish-rack';
 
 export interface KitchenCabinet {
   id: string;
@@ -80,6 +81,10 @@ export interface KitchenCabinet {
    * chimney or finish a gap). On a chimney space it puts a door over the hood.
    */
   doorOnly?: boolean;
+  /** Single door: the side its hinges are on (seen from the front). Unset: left. */
+  hinge?: 'left' | 'right';
+  /** Doors split into two rows, one above the other (like a fridge column top box). */
+  doorRows?: 1 | 2;
 }
 
 /** What a storage unit on the wall behind the cook is for. */

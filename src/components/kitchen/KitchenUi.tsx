@@ -9,6 +9,7 @@ import AddIcon from '@mui/icons-material/AddRounded';
 import RemoveIcon from '@mui/icons-material/RemoveRounded';
 import CheckIcon from '@mui/icons-material/CheckCircleRounded';
 import { inchesText, parseFeetInches } from '../../utils/format';
+import { toMm, useDimUnit } from '../../features/kitchen/units';
 import { boxName, iconForBox, STRIP_TINT } from '../../features/kitchen/modules';
 import { ModuleGlyph } from './KitchenIcons';
 import type { KitchenCabinet, KitchenShape } from '../../types';
@@ -105,25 +106,32 @@ export function PropRow({ label, hint, children }: { label: string; hint?: strin
 
 /** Feet and inches box: type 2', 2'6", 2.5 or 30 (inches). Saves on Enter or when you leave it. */
 export function FeetField({ value, min, max, onCommit, width = 92, ariaLabel }: { value: number; min: number; max: number; onCommit: (v: number) => void; width?: number; ariaLabel: string }) {
-  const [text, setText] = useState(inchesText(value));
+  const unit = useDimUnit();
+  const show = (v: number) => (unit === 'mm' ? `${toMm(v)} mm` : inchesText(v));
+  const [text, setText] = useState(show(value));
   const [bad, setBad] = useState(false);
   useEffect(() => {
-    setText(inchesText(value));
+    setText(show(value));
     setBad(false);
-  }, [value]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, unit]);
   const commit = () => {
-    const v = parseFeetInches(text);
-    if (v === null || v < min || v > max) {
+    const raw = text.trim();
+    // In millimetre mode a bare number means millimetres; "2' 3"" still works.
+    const asMm = /mm$/i.test(raw) || (unit === 'mm' && /^\d+(\.\d+)?$/.test(raw));
+    const v = asMm ? Number(raw.replace(/\s*mm$/i, '')) / 25.4 : parseFeetInches(raw);
+    if (v === null || !Number.isFinite(v) || v < min - 0.01 || v > max + 0.01) {
       setBad(true);
       return;
     }
-    const r = Math.round(v * 2) / 2;
+    // Millimetres are kept exactly (700 mm stays 700 mm); feet and inches go to the nearest ½".
+    const r = asMm ? Math.round(v * 1000) / 1000 : Math.round(v * 2) / 2;
     setBad(false);
-    if (r !== value) onCommit(r);
-    else setText(inchesText(value));
+    if (Math.abs(r - value) > 0.001) onCommit(r);
+    else setText(show(value));
   };
   return (
-    <Tooltip title={bad ? `Use ${inchesText(min)} to ${inchesText(max)}` : ''} open={bad} placement="left" arrow>
+    <Tooltip title={bad ? `Use ${show(min)} to ${show(max)}` : ''} open={bad} placement="left" arrow>
       <InputBase
         value={text}
         onChange={(e) => setText(e.target.value)}

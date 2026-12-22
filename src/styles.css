@@ -39,3 +39,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .lift { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease !important; }
 .lift:hover { transform: translateY(-2px); border-color: #d9c7a7 !important; box-shadow: 0 18px 40px -22px rgba(59, 47, 30, 0.35) !important; }
 .lift:hover .arrow { transform: translateX(3px); }
+
+/* ---------- 1.18: CAD style size labels on the 3D kitchen ---------- */
+.dim-cad {
+  font: italic 600 12px/1 Inter, system-ui, sans-serif;
+  color: #2b4fd8;
+  background: rgba(255, 255, 255, 0.78);
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.dim-cad-v { transform: rotate(-90deg); }

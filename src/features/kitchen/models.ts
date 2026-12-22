@@ -81,10 +81,11 @@ export const GAP_LABELS: Record<GapUse, string> = {
   window: 'Window',
   tv: 'TV panel',
   washer: 'Washing machine',
+  cooker: 'Cooking range (stove with oven)',
 };
 
 export const GAP_BY_TIER: Record<KitchenTier, GapUse[]> = {
-  base: ['space', 'fridge', 'dishwasher', 'washer'],
+  base: ['space', 'fridge', 'dishwasher', 'washer', 'cooker'],
   wall: ['space', 'chimney', 'window', 'tv'],
   loft: ['space', 'window'],
 };
@@ -149,6 +150,7 @@ export const ACCESSORY_SPECS: AccessorySpec[] = [
   { id: 'blind-corner', name: 'Corner space unit (blind corner pull-out)', group: 'inner', tiers: ['base'], types: ['corner'], sizes: [33, 36, 39, 42], minWidth: 33, maxWidth: 48, hint: 'Needs a corner box of 2\' 9" or more' },
   { id: 'rolling-shutter', name: 'Rolling shutter', group: 'front', tiers: ['wall', 'base'], types: ['shutter', 'open'], sizes: [], minWidth: 18, maxWidth: 48, hint: 'Needs a box 1\' 6" to 4\' wide' },
   { id: 'profile-door', name: 'Aluminium profile glass door', group: 'front', tiers: ['wall', 'base', 'loft'], types: ['shutter', 'corner'], sizes: [], minWidth: 9, maxWidth: 48, hint: 'Needs a door box' },
+  { id: 'dish-rack', name: 'Dish drainer rack', group: 'inner', tiers: ['wall'], types: ['shutter'], sizes: [18, 21, 24, 27, 30, 33], minWidth: 18, maxWidth: 36, hint: 'Needs an overhead door box 1\' 6" to 3\' wide' },
   { id: 'lift-up', name: 'Lift-up door mechanism', group: 'front', tiers: ['wall'], types: ['shutter'], sizes: [], minWidth: 18, maxWidth: 48, hint: 'Needs an overhead door box 1\' 6" or wider' },
 ];
 
@@ -186,6 +188,8 @@ export const COUNTERTOPS = [
   { id: 'white-quartz', name: 'White quartz', color: '#efede8', accent: '#cfcac0', roughness: 0.22 },
   { id: 'grey-quartz', name: 'Grey sparkle quartz', color: '#8d8b87', accent: '#c9c6c0', roughness: 0.25 },
   { id: 'tan-brown', name: 'Tan brown granite', color: '#4a2f25', accent: '#9a6a4c', roughness: 0.2 },
+  { id: 'oak-worktop', name: 'Oak laminate worktop', color: '#b98a55', accent: '#8a5f33', roughness: 0.45 },
+  { id: 'walnut-worktop', name: 'Walnut laminate worktop', color: '#6e4a2f', accent: '#4a2f1c', roughness: 0.45 },
   { id: 'beige-marble', name: 'Beige marble look', color: '#e3d6c2', accent: '#b89f80', roughness: 0.3 },
 ];
 
@@ -354,6 +358,47 @@ function straight10(): KitchenConfig {
   };
 }
 
+/** Millimetres to inches, for designs drawn in mm. */
+const mm = (v: number) => v / 25.4;
+
+/**
+ * Straight kitchen in mm, as a furniture CAD designer draws it: glass doors with a
+ * dish rack, a drawer stack, a freestanding cooking range, a fridge column with a
+ * two-door box above it, and an oak worktop. Base 700 + 600 + 600 + 810 + 810 + 650.
+ */
+function straightReel(): KitchenConfig {
+  return {
+    ...base(),
+    presetId: 'straight-reel',
+    name: 'Straight kitchen 4170 mm',
+    shape: 'straight',
+    walls: [mm(4170)],
+    base: { height: mm(720), depth: mm(560), legs: mm(100), counter: mm(38) },
+    wall: { height: mm(732), depth: mm(300), bottom: mm(1650) },
+    loft: { height: 0, depth: mm(300) },
+    baseMaterialId: 'tx-stone',
+    wallMaterialId: 'tx-stone',
+    loftMaterialId: 'tx-stone',
+    internalMaterialId: 'in-frost',
+    handleType: 'none',
+    countertopId: 'oak-worktop',
+    cabinets: [
+      cab(0, 'base', mm(700), 'shutter'),
+      cab(0, 'base', mm(600), 'drawers'),
+      cab(0, 'base', mm(600), 'gap', { gapUse: 'cooker' }),
+      cab(0, 'base', mm(810), 'shutter'),
+      cab(0, 'base', mm(810), 'shutter'),
+      cab(0, 'base', mm(650), 'gap', { gapUse: 'fridge' }),
+      cab(0, 'wall', mm(700), 'shutter', { accessories: ['dish-rack', 'profile-door'], shelves: 1 }),
+      cab(0, 'wall', mm(600), 'shutter', { doorRows: 2, shelves: 1 }),
+      cab(0, 'wall', mm(600), 'shutter', { height: mm(400), shelves: 0 }),
+      cab(0, 'wall', mm(810), 'shutter', { shelves: 2 }),
+      cab(0, 'wall', mm(810), 'shutter', { accessories: ['profile-door'], shelves: 2 }),
+      cab(0, 'wall', mm(650), 'shutter', { doorRows: 2, shelves: 1, hinge: 'right' }),
+    ],
+  };
+}
+
 function uShape(): KitchenConfig {
   return {
     ...base(),
@@ -499,6 +544,7 @@ function puja(length = 48): KitchenConfig {
 export const KITCHEN_PRESETS: KitchenPreset[] = [
   { id: 'l-10x4', kind: 'kitchen', name: 'L-shape 10 ft + 4 ft', description: 'Corner magic unit, sink, bottle pull-out, hob drawers', build: lShape10x4 },
   { id: 'straight-10', kind: 'kitchen', name: 'Straight 10 ft', description: 'Pantry tall unit, sink, hob, drawers, rolling shutter', build: straight10 },
+  { id: 'straight-reel', kind: 'kitchen', name: 'Straight 4170 mm (CAD style)', description: 'Glass doors with dish rack, drawers, cooking range, fridge column, oak top', build: straightReel },
   { id: 'u-8x7x7', kind: 'kitchen', name: 'U-shape 8 + 7 + 7 ft', description: 'Two corners, carousel and blind corner pull-out', build: uShape },
   { id: 'parallel-8', kind: 'kitchen', name: 'Parallel 8 ft', description: 'Cooking side and storage side with fridge space', build: parallel },
   { id: 'blank', kind: 'kitchen', name: 'Start empty', description: 'Enter wall sizes, then add boxes one by one', build: blank },

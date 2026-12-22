@@ -43,6 +43,7 @@ export const DEFAULT_KITCHEN_PRICING: KitchenPricingRules = {
     { id: 'rolling-shutter', name: 'Rolling shutter', basePrice: 4000, perInch: 0, perSqft: 900 },
     { id: 'profile-door', name: 'Aluminium profile glass door', basePrice: 0, perInch: 0, perSqft: 1250 },
     { id: 'lift-up', name: 'Lift-up door mechanism', basePrice: 6500, perInch: 0, perSqft: 0 },
+    { id: 'dish-rack', name: 'Dish drainer rack (SS, plates and bowls)', basePrice: 2400, perInch: 90, perSqft: 0 },
   ],
   lights: DEFAULT_LIGHT_RATES,
 };
@@ -130,14 +131,16 @@ export function calculateKitchenPrice(cfg: KitchenConfig, rules: PricingRules, m
     if (b.door) {
       const front = b.cab.accessories.find((a) => a === 'profile-door' || a === 'rolling-shutter');
       const a = ((b.door.x1 - b.door.x0) * b.door.h) / 144;
+      const rows = b.door.rows ?? 1;
+      const leaves = b.door.count * rows;
       if (!front) {
         fronts += a;
-        doorCount += b.door.count;
-        if (b.cab.tier === 'loft') loftDoors += b.door.count;
-      } else if (front === 'profile-door') doorCount += b.door.count;
+        doorCount += leaves;
+        if (b.cab.tier === 'loft') loftDoors += leaves;
+      } else if (front === 'profile-door') doorCount += leaves;
       doorArea += front ? 0 : a;
       if (front !== 'rolling-shutter') {
-        const n = hingesPerDoor(b.door.h) * b.door.count;
+        const n = hingesPerDoor(b.door.h / rows) * leaves;
         hinges += n;
         const host = isPanel(b) ? 'Door-only shutters' : unitLineFor(b);
         hingeCostByLine.set(host, (hingeCostByLine.get(host) ?? 0) + n * k.hingePrice);

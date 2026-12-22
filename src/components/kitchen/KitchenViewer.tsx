@@ -1,10 +1,10 @@
 /**
  * The kitchen's 3D viewer (centre panel) with its floating toolbar.
  */
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Alert, Box, Divider, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Box, ButtonBase, Divider, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import ZoomInIcon from '@mui/icons-material/ZoomInRounded';
 import ZoomOutIcon from '@mui/icons-material/ZoomOutRounded';
 import DoorOpenIcon from '@mui/icons-material/SensorDoorOutlined';
@@ -27,6 +27,8 @@ import { exportGlb } from '../../three/exportGlb';
 import { dataUrlToBlob, saveFile } from '../../utils/download';
 import { useNotify } from '../common/Notifier';
 import { CenteredLoader, hasWebGL, Tool, ViewerErrorBoundary } from '../viewer3d/WardrobeViewer';
+import { KitchenDrawing } from './KitchenDrawing';
+import { setDimUnit, useDimUnit } from '../../features/kitchen/units';
 
 const VIEWS: { id: CameraView; label: string }[] = [
   { id: 'perspective', label: '3D' },
@@ -42,6 +44,8 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
   const k = useAppSelector((s) => s.kitchen);
   const look = useAppSelector((s) => s.view);
   const hasLights = !!k.config.lights?.length;
+  const [drawing, setDrawing] = useState(false);
+  const unit = useDimUnit();
 
   if (!hasWebGL()) {
     return (
@@ -100,16 +104,30 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
       </ViewerErrorBoundary>
 
       <Paper elevation={0} sx={{ position: 'absolute', ...(presentation ? { bottom: 24 } : { top: 14 }), left: '50%', transform: 'translateX(-50%)', zIndex: 20, borderRadius: 99, p: 0.5, border: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(6px)' }}>
-        <ToggleButtonGroup size="small" exclusive value={k.view} onChange={(_, v: CameraView | null) => v && dispatch(kitchenActions.setView(v))} sx={{ '& .MuiToggleButton-root': { border: 0, borderRadius: '99px !important', px: 1.6, py: 0.4 } }}>
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={drawing ? 'drawing' : k.view}
+          onChange={(_, v: CameraView | 'drawing' | null) => {
+            if (!v) return;
+            if (v === 'drawing') return setDrawing(true);
+            setDrawing(false);
+            dispatch(kitchenActions.setView(v));
+          }}
+          sx={{ '& .MuiToggleButton-root': { border: 0, borderRadius: '99px !important', px: 1.6, py: 0.4 } }}
+        >
           {VIEWS.map((v) => (
-            <ToggleButton key={v.id} value={v.id} onClick={() => v.id === k.view && dispatch(kitchenActions.setView(v.id))}>
+            <ToggleButton key={v.id} value={v.id} onClick={() => !drawing && v.id === k.view && dispatch(kitchenActions.setView(v.id))}>
               {v.label}
             </ToggleButton>
           ))}
+          <ToggleButton value="drawing" data-testid="view-drawing">Drawing</ToggleButton>
         </ToggleButtonGroup>
       </Paper>
 
-      <Paper elevation={0} sx={{ position: 'absolute', zIndex: 20, right: 14, top: '50%', transform: 'translateY(-50%)', borderRadius: 3, border: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(6px)' }}>
+      {drawing && <KitchenDrawing />}
+
+      {!drawing && <Paper elevation={0} sx={{ position: 'absolute', zIndex: 20, right: 14, top: '50%', transform: 'translateY(-50%)', borderRadius: 3, border: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(6px)' }}>
         <Stack sx={{ p: 0.5 }} spacing={0.3}>
           <Tool title="Zoom in" onClick={() => viewerApi.zoom(0.6)} icon={<ZoomInIcon />} />
           <Tool title="Zoom out" onClick={() => viewerApi.zoom(-0.6)} icon={<ZoomOutIcon />} />
@@ -124,9 +142,16 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
           <Divider flexItem />
           <Tool title={look.sketch ? 'Back to the realistic view' : 'SketchUp style view (clean drawing with outlines)'} active={look.sketch} onClick={() => dispatch(viewActions.toggleSketch())} icon={<SketchIcon />} />
           {hasLights && <Tool title={look.lightsOn ? 'Day view' : 'Evening view: switch the lights on'} active={look.lightsOn} onClick={() => dispatch(viewActions.setLightsOn(!look.lightsOn))} icon={<LightIcon />} />}
+          <Tool title="Show sizes" active={k.showDimensions} onClick={() => dispatch(kitchenActions.toggleDimensions())} icon={<RulerIcon />} />
+          {k.showDimensions && (
+            <Tooltip title={unit === 'mm' ? 'Sizes in mm. Click for feet and inches' : 'Sizes in feet and inches. Click for mm'} placement="left">
+              <ButtonBase onClick={() => setDimUnit(unit === 'mm' ? 'ft-in' : 'mm')} sx={{ height: 30, borderRadius: 1.5, fontSize: 11.5, fontWeight: 700, color: '#2b4fd8' }} data-testid="dim-unit">
+                {unit === 'mm' ? 'mm' : 'ft·in'}
+              </ButtonBase>
+            </Tooltip>
+          )}
           {!presentation && (
             <>
-              <Tool title="Show sizes" active={k.showDimensions} onClick={() => dispatch(kitchenActions.toggleDimensions())} icon={<RulerIcon />} />
               <Divider flexItem />
               <Tool title="Download screenshot (PNG)" onClick={downloadScreenshot} icon={<CameraIcon />} />
               <Tool title="Download 3D model (GLB)" onClick={onExport} icon={<DownloadIcon />} />
@@ -134,9 +159,9 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
             </>
           )}
         </Stack>
-      </Paper>
+      </Paper>}
 
-      {!presentation && (
+      {!presentation && !drawing && (
         <Typography variant="caption" sx={{ position: 'absolute', left: 16, bottom: 12, color: 'text.secondary', bgcolor: 'rgba(255,255,255,0.7)', px: 1, borderRadius: 1 }}>
           Drag the room to turn it · Click a box, then drag it to move it · Doors and drawers open in Customer presentation
         </Typography>

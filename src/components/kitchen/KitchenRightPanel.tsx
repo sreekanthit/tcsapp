@@ -23,9 +23,10 @@ import { boxName, iconForBox, type ModuleIcon } from '../../features/kitchen/mod
 import { useKitchenPrice } from '../../hooks/useKitchen';
 import { HANDLE_FINISH_IDS } from '../../features/materials/catalogue';
 import { formatINR, inchesText } from '../../utils/format';
+import { fromMm, lengthLabel, lengthText, useDimUnit } from '../../features/kitchen/units';
 import { PriceSummary } from '../pricing/PriceSummary';
 import { ModuleGlyph } from './KitchenIcons';
-import { ACCENT, Block, FeetField, INK, Label, PropRow, Stepper, Tile, TileGrid } from './KitchenUi';
+import { ACCENT, Block, FeetField, INK, Label, PropRow, Segmented, Stepper, Tile, TileGrid } from './KitchenUi';
 import type { CabinetType, DrawerInsert, DrawerKind, GapUse, KitchenCabinet } from '../../types';
 import { useShowDesignPrices } from '../../features/app/designPrices';
 
@@ -48,6 +49,7 @@ function Inspector({ box }: { box: KitchenCabinet }) {
   const cfg = useAppSelector((s) => s.kitchen.config);
   const materials = useAppSelector((s) => s.materials.items);
   const placed = useMemo(() => computeKitchenLayout(cfg).boxes.find((b) => b.cab.id === box.id), [cfg, box.id]);
+  const unit = useDimUnit();
   const run = cfg.cabinets.filter((c) => c.wall === box.wall && c.tier === box.tier);
   const idx = run.findIndex((c) => c.id === box.id);
   const id = box.id;
@@ -71,7 +73,7 @@ function Inspector({ box }: { box: KitchenCabinet }) {
             <ModuleGlyph icon={iconForBox(box)} size={34} />
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 700, color: INK }} noWrap>{boxName(box)} · {inchesText(box.width)}</Typography>
+            <Typography sx={{ fontSize: 16, fontWeight: 700, color: INK }} noWrap>{boxName(box)} · {lengthLabel(box.width, unit)}</Typography>
             <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{WALL_NAMES[box.wall]} · {TIER_SHORT[box.tier]} · unit {idx + 1} of {run.length}</Typography>
           </Box>
           <Tooltip title="Done">
@@ -127,8 +129,8 @@ function Inspector({ box }: { box: KitchenCabinet }) {
           <FeetField ariaLabel="Unit width" value={box.width} min={KITCHEN_LIMITS.boxWidth.min} max={KITCHEN_LIMITS.boxWidth.max} onCommit={(v) => dispatch(kitchenActions.setBoxWidth({ id, width: v }))} />
         </PropRow>
         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mb: 0.5 }}>
-          {[9, 12, 15, 18, 24, 30, 36].map((w) => (
-            <Chip key={w} size="small" label={inchesText(w)} onClick={() => dispatch(kitchenActions.setBoxWidth({ id, width: w }))} variant={box.width === w ? 'filled' : 'outlined'} color={box.width === w ? 'primary' : 'default'} sx={{ height: 22, fontSize: 11 }} />
+          {(unit === 'mm' ? [300, 400, 450, 500, 600, 700, 800, 900].map(fromMm) : [9, 12, 15, 18, 24, 30, 36]).map((w) => (
+            <Chip key={w} size="small" label={lengthText(w, unit)} onClick={() => dispatch(kitchenActions.setBoxWidth({ id, width: w }))} variant={Math.abs(box.width - w) < 0.01 ? 'filled' : 'outlined'} color={Math.abs(box.width - w) < 0.01 ? 'primary' : 'default'} sx={{ height: 22, fontSize: 11 }} />
           ))}
         </Stack>
         {box.tier !== 'base' && (
@@ -148,6 +150,28 @@ function Inspector({ box }: { box: KitchenCabinet }) {
         )}
         {placed?.overflow && <Typography sx={{ fontSize: 12, color: 'error.main', mt: 0.5 }}>This unit goes past the end of the wall.</Typography>}
       </Block>
+
+      {/* Doors: hinge side and doors in two rows */}
+      {placed?.door && !box.accessories.some((a) => a === 'rolling-shutter' || a === 'lift-up' || a === 'bottle-pullout' || a === 'pantry' || a === 'waste-bin') && (
+        <Block>
+          <Label>Doors</Label>
+          {placed.door.count === 1 && (
+            <PropRow label="Hinges on">
+              <Box data-testid="hinge-side">
+                <Segmented value={box.hinge ?? (placed.cornerSide === 'left' ? 'right' : 'left')} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} onChange={(v) => dispatch(kitchenActions.updateBox({ id, patch: { hinge: v as 'left' | 'right' } }))} />
+              </Box>
+            </PropRow>
+          )}
+          {placed.door.count === 2 && <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>Two doors: hinges on the outer sides.</Typography>}
+          {placed.door.h >= 16 && (
+            <PropRow label="Rows" hint={box.doorRows === 2 ? 'Upper and lower doors' : 'One row of doors'}>
+              <Box data-testid="door-rows">
+                <Segmented value={box.doorRows ?? 1} options={[{ value: 1, label: '1' }, { value: 2, label: '2' }]} onChange={(v) => dispatch(kitchenActions.updateBox({ id, patch: { doorRows: v === 2 ? 2 : undefined } }))} />
+              </Box>
+            </PropRow>
+          )}
+        </Block>
+      )}
 
       {/* Inside */}
       {(canShelves || canDrawers) && (

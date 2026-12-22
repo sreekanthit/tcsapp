@@ -1,3 +1,37 @@
+# What's new: kitchen drawings with sizes (1.18.0, 22 Dec 2026)
+
+## How to update
+
+1. Close the desktop app.
+2. In the project folder: `git pull`, then `npm run build`. No database step this time.
+3. Open the app (or restart the server if you run it on its own, so it accepts the new door options).
+
+Saved kitchens open as before.
+
+## What changed
+
+1. **Drawing view** in the kitchen designer (next to 3D, Front, Side, Close and Top): the front of each
+   wall to scale, as a furniture CAD program draws it. Doors with hinge marks, drawers, glass doors
+   with shelves, the dish rack, appliances (fridge, cooking range, dishwasher, washing machine,
+   chimney) and the counter with its front edge. A title block names the company, project, wall,
+   shutter and carcass boards, counter and handles. Download one wall as a PNG, or every wall as an
+   A3 PDF.
+2. **Size lines like the reel**: blue lines with arrow ends, one under each overhead box and one over
+   each base box, a standing line for the fridge height and a line under the fridge for its width,
+   and the heights of split doors and loft boxes written inside. The drawing also has a chain of
+   heights on the right and the full wall length at the bottom. In 3D, the ruler button shows the
+   same lines, now also in Customer presentation with the doors open.
+3. **mm or feet and inches**: a switch in the drawing and next to the ruler in 3D. In any size box
+   you can type 700 mm, 70 cm or 2' 3". Millimetre sizes are kept exactly, so 700 shows as 700.
+4. **New units and options**: cooking range (freestanding stove with oven), overhead glass doors with
+   a dish drainer rack, doors in two rows (upper and lower), and the hinge side for a single door.
+5. **Fridge column**: a fridge space now goes up to the overhead box above it, and its height is
+   shown.
+6. **Worktops**: oak and walnut laminate worktops.
+7. **Ready layout "Straight 4170 mm (CAD style)"**: the kitchen from the reel, in mm. Base 700, 600,
+   cooker 600, 810, 810 and a 650 fridge column; glass and dish rack above, a two-row door unit, a
+   short box over the cooker and a two-row box over the fridge.
+
 # What's new: the app as a service for other interior companies (1.17.0, 18 Dec 2026)
 
 ## How to update

@@ -151,6 +151,28 @@ function glyph(icon: ModuleIcon) {
           <circle cx="20" cy="23" r="7" {...S} />
         </g>
       );
+    case 'cooker':
+      return (
+        <g>
+          {box}
+          <line x1="7" y1="13" x2="33" y2="13" {...S} />
+          <circle cx="12" cy="9.5" r="1" fill="currentColor" />
+          <circle cx="17" cy="9.5" r="1" fill="currentColor" />
+          <circle cx="23" cy="9.5" r="1" fill="currentColor" />
+          <circle cx="28" cy="9.5" r="1" fill="currentColor" />
+          <rect x="11" y="17" width="18" height="12" rx="1" {...S} />
+          <line x1="13" y1="15.5" x2="27" y2="15.5" {...S} strokeWidth={1.2} />
+        </g>
+      );
+    case 'dishrack':
+      return (
+        <g>
+          {box}
+          <rect x="10" y="9" width="20" height="22" {...S} strokeWidth={1.1} />
+          <line x1="10" y1="24" x2="30" y2="24" {...S} />
+          {[13, 16, 19, 22, 25, 28].map((x) => <line key={x} x1={x} y1="24" x2={x} y2="19" {...S} strokeWidth={1.1} />)}
+        </g>
+      );
     case 'space':
       return <rect x="7" y="6" width="26" height="28" rx="1.5" {...S} strokeDasharray="3 2.5" />;
     case 'glass':

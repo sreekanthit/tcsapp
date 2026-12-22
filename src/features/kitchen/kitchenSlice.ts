@@ -204,7 +204,11 @@ const slice = createSlice({
       }
       if (a.payload.accessory && accessorySize(a.payload.accessory, box) !== null) {
         box.accessories = [a.payload.accessory];
-        if (getAccessorySpec(a.payload.accessory).group === 'inner') {
+        // The dish rack comes with glass doors and one shelf above the rack.
+        if (a.payload.accessory === 'dish-rack') {
+          box.accessories = ['dish-rack', 'profile-door'];
+          box.shelves = 1;
+        } else if (getAccessorySpec(a.payload.accessory).group === 'inner') {
           box.drawers = [];
           box.shelves = 0;
         }
@@ -318,11 +322,13 @@ const slice = createSlice({
       snapshot(s);
       applyTypeDefaults(c, a.payload.type);
     },
-    updateBox(s, a: PayloadAction<{ id: string; patch: Partial<Pick<KitchenCabinet, 'gapUse' | 'shelves' | 'height' | 'depth' | 'materialId' | 'doorOnly'>> }>) {
+    updateBox(s, a: PayloadAction<{ id: string; patch: Partial<Pick<KitchenCabinet, 'gapUse' | 'shelves' | 'height' | 'depth' | 'materialId' | 'doorOnly' | 'hinge' | 'doorRows'>> }>) {
       const c = find(s, a.payload.id);
       if (!c) return;
       snapshot(s);
       const p = a.payload.patch;
+      if ('hinge' in p) c.hinge = p.hinge;
+      if ('doorRows' in p) c.doorRows = p.doorRows === 2 ? 2 : undefined;
       if ('gapUse' in p) c.gapUse = p.gapUse;
       if (p.shelves !== undefined) c.shelves = Math.round(clamp(p.shelves, 0, c.type === 'tall' ? 8 : KITCHEN_LIMITS.shelves.max));
       if ('height' in p) c.height = p.height === undefined ? undefined : clamp(p.height, 6, 48);
@@ -427,7 +433,7 @@ const slice = createSlice({
       }
       const group = getAccessorySpec(a.payload.acc).group;
       c.accessories = [...c.accessories.filter((x) => getAccessorySpec(x).group !== group), a.payload.acc];
-      if (group === 'inner' && c.type === 'shutter') {
+      if (group === 'inner' && c.type === 'shutter' && a.payload.acc !== 'dish-rack') {
         c.drawers = [];
         c.shelves = 0;
       }
