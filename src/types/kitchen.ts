@@ -156,6 +156,37 @@ export interface KitchenConfig {
   lights?: RoomLight[];
   /** Optional storage on the wall behind the cook. */
   backside?: KitchenBackside;
+  /**
+   * L and U kitchens: the side of the room the run starts from, seen facing wall A.
+   * left (default): wall B on the left wall. right: the whole layout mirrored, wall B on the right.
+   */
+  corner?: 'left' | 'right';
+  /** The room's inside size in inches: length along wall A, width from wall A to the front. */
+  room?: { length: number; width: number };
+  /** Doors, windows, switchboards, gas and water points on the room's walls. */
+  marks?: WallMark[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Things on the room's walls                                          */
+/* ------------------------------------------------------------------ */
+
+export type WallMarkKind = 'door' | 'window' | 'switch' | 'gas' | 'water';
+/** Physical side of the room, seen facing the back wall (wall A). */
+export type RoomSide = 'back' | 'left' | 'right';
+
+export interface WallMark {
+  id: string;
+  kind: WallMarkKind;
+  side: RoomSide;
+  /** Distance of its left edge from the wall's start (back wall: the left corner; side walls: the back corner), inches. */
+  from: number;
+  /** Width, inches. */
+  width: number;
+  /** Height of the opening or plate, inches. */
+  height: number;
+  /** Bottom edge above the floor, inches. */
+  bottom: number;
 }
 
 /* ------------------------------------------------------------------ */

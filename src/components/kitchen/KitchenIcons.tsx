@@ -219,12 +219,12 @@ function glyph(icon: ModuleIcon) {
   }
 }
 
-export function ShapeGlyph({ shape, size = 34 }: { shape: KitchenShape; size?: number }) {
+export function ShapeGlyph({ shape, size = 34, mirrored = false }: { shape: KitchenShape; size?: number; mirrored?: boolean }) {
   const p = { ...S, strokeWidth: 4 };
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
       {shape === 'straight' && <line x1="6" y1="10" x2="34" y2="10" {...p} />}
-      {shape === 'l-shape' && <path d="M6 10 h28 M6 10 v24" {...p} />}
+      {shape === 'l-shape' && <path d={mirrored ? 'M6 10 h28 M34 10 v24' : 'M6 10 h28 M6 10 v24'} {...p} />}
       {shape === 'u-shape' && <path d="M6 34 v-24 h28 v24" {...p} />}
       {shape === 'parallel' && <path d="M6 10 h28 M6 30 h28" {...p} />}
     </svg>

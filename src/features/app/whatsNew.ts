@@ -12,6 +12,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.23.0',
+    date: '23 Dec 2026',
+    title: 'Room size, L from either side, dark studio and Draw a unit',
+    items: [
+      'Kitchen step 1 is now "Room": enter the room length and width and the room is drawn to that size. A warning shows when a run is longer than the room.',
+      'L and U kitchens can start from the left or the right corner (Corner side: Left / Right).',
+      'A dark studio view with a floor grid. The moon button in the 3D tools switches back to the light view.',
+      'Mark doors, windows, switchboards, gas and water points on the walls. They are drawn in 3D and used by Check.',
+      'New top bar: + Add (bottom, overhead, loft or tall box, or Draw a unit), Check and Export. The view buttons are at the bottom and a status line shows the picked box.',
+      'Check lists problems such as a box covering a window, a door or a switchboard, a sink far from the water point or a hob far from gas. Tap one to pick the box; some have a Fix button.',
+      'Cutting list with every board, the number of 8\' x 4\' sheets, sheet diagrams, edge band and hardware. Download as PDF or CSV.',
+      'Export a package PDF: 3D picture, front views of each wall, the check list and the cutting list in one file.',
+      'New "Draw a unit" for wardrobes, TV units, shoe racks, crockery and study units: draw shelves and dividers on the front, give each space a door, two doors, drawer, flap or open shelf, add a hanging rod, and see it in 3D with the doors open.',
+      'Draw a unit exports an A3 drawing sheet (front shut, front with inside sizes, side section, 3D picture, materials list, title block), a DXF for AutoCAD and a cutting list, and adds itself to a quotation.',
+    ],
+  },
+  {
     version: '1.22.0',
     date: '22 Dec 2026',
     title: 'Layout from Quote reads real plans and quotations',

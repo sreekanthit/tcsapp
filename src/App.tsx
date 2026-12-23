@@ -18,6 +18,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const DesignerPage = lazy(() => import('./pages/DesignerPage'));
 const KitchenDesignerPage = lazy(() => import('./pages/KitchenDesignerPage'));
+const DrawUnitPage = lazy(() => import('./pages/DrawUnitPage'));
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage'));
 const CustomersPage = lazy(() => import('./pages/CustomersPage'));
 const MaterialsPage = lazy(() => import('./pages/MaterialsPage'));
@@ -99,6 +100,7 @@ export default function App() {
         <Route path="/designer/:projectId" element={<RequireAuth><DesignerPage /></RequireAuth>} />
         <Route path="/kitchen" element={<RequireAuth><KitchenDesignerPage /></RequireAuth>} />
         <Route path="/kitchen/:projectId" element={<RequireAuth><KitchenDesignerPage /></RequireAuth>} />
+        <Route path="/draw-unit" element={<RequireAuth><DrawUnitPage /></RequireAuth>} />
         <Route path="/plan/:customerId" element={<RequireAuth><FloorPlanPage /></RequireAuth>} />
         <Route element={<RequireAuth><AppShell /></RequireAuth>}>
           <Route path="/" element={<DashboardPage />} />

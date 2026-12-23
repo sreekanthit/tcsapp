@@ -709,3 +709,13 @@ export function designForWalls(kind: UnitKind, shape: KitchenShape, walls: numbe
   if (name) cfg.name = name;
   return fillKind(cfg);
 }
+
+/** Usual sizes (inches) of things marked on the walls. */
+export const MARK_DEFAULTS: Record<import('../../types').WallMarkKind, { width: number; height: number; bottom: number; label: string }> = {
+  door: { width: 36, height: 84, bottom: 0, label: 'Door' },
+  window: { width: 48, height: 42, bottom: 42, label: 'Window' },
+  switch: { width: 8, height: 5, bottom: 42, label: 'Switchboard' },
+  gas: { width: 3, height: 6, bottom: 24, label: 'Gas point' },
+  water: { width: 3, height: 4, bottom: 18, label: 'Water point' },
+};
+

@@ -3,6 +3,7 @@
  * a charcoal sidebar with navigation and the page content on the right.
  * On tablets the sidebar collapses into a menu button.
  */
+import DrawUnitIcon from '@mui/icons-material/DashboardCustomizeOutlined';
 import { useEffect, useState, Suspense, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppErrorBoundary } from '../common/AppErrorBoundary';
@@ -106,6 +107,7 @@ const SECTIONS: { title: string; entries: NavEntry[] }[] = [
       { to: '/design-studio', label: 'Design Studio', icon: <SofaIcon /> },
       { to: '/plans', label: 'Floor Plans', icon: <PlanIcon /> },
       { to: '/kitchen', label: 'Kitchen Designer', icon: <KitchenIcon /> },
+      { to: '/draw-unit', label: 'Draw a unit', icon: <DrawUnitIcon /> },
       { to: '/designer', label: 'Wardrobe Designer', icon: <WardrobeIcon /> },
     ],
   },

@@ -20,10 +20,11 @@ import CopyIcon from '@mui/icons-material/ContentCopyRounded';
 import FillIcon from '@mui/icons-material/WidthFullOutlined';
 import ExpandIcon from '@mui/icons-material/ExpandMoreRounded';
 import CloseIcon from '@mui/icons-material/CloseRounded';
+import AddIcon from '@mui/icons-material/AddRounded';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
 import { kitchenActions } from '../../features/kitchen/kitchenSlice';
-import { ACCESSORY_SPECS, accessoryBlocker, COUNTERTOPS, KIND_INFO, KITCHEN_LIMITS, presetsFor, SHAPE_LABELS, WALL_NAMES, wallCount } from '../../features/kitchen/models';
-import { BACKSIDE_USES, backsideLabel, computeKitchenLayout, kitchenCeiling, placeRun, runInfo } from '../../features/kitchen/layout';
+import { ACCESSORY_SPECS, accessoryBlocker, COUNTERTOPS, KIND_INFO, KITCHEN_LIMITS, MARK_DEFAULTS, presetsFor, SHAPE_LABELS, WALL_NAMES, wallCount } from '../../features/kitchen/models';
+import { BACKSIDE_USES, backsideLabel, computeKitchenLayout, kitchenCeiling, placeRun, runInfo, isMirrored } from '../../features/kitchen/layout';
 import { lengthLabel, lengthText, useDimUnit } from '../../features/kitchen/units';
 import { useNotify } from '../common/Notifier';
 import { boxName, KITCHEN_MODULES, modulesFor, type ModuleIcon } from '../../features/kitchen/modules';
@@ -35,11 +36,11 @@ import { withKitchenDefaults } from '../../features/kitchen/pricing';
 import { MaterialSwatch } from '../materials/MaterialSwatch';
 import { DoorStyleGlyph, HandleGlyph, ModuleGlyph, ShapeGlyph } from './KitchenIcons';
 import { ACCENT, Block, ElevationStrip, FeetField, INK, Label, PlanPicker, PropRow, Segmented, Tile, TileGrid } from './KitchenUi';
-import type { HandleType, KitchenAccessoryId, KitchenConfig, KitchenShape, KitchenTier, MaterialCategory, ShutterStyle } from '../../types';
+import type { RoomSide, WallMarkKind, HandleType, KitchenAccessoryId, KitchenConfig, KitchenShape, KitchenTier, MaterialCategory, ShutterStyle } from '../../types';
 
 type Step = 'layout' | 'units' | 'finishes' | 'accessories' | 'lights';
 const STEPS: { id: Step; label: string; icon: JSX.Element }[] = [
-  { id: 'layout', label: 'Layout', icon: <LayoutIcon /> },
+  { id: 'layout', label: 'Room', icon: <LayoutIcon /> },
   { id: 'units', label: 'Units', icon: <UnitsIcon /> },
   { id: 'finishes', label: 'Finishes', icon: <FinishIcon /> },
   { id: 'accessories', label: 'Extras', icon: <AccIcon /> },
@@ -51,7 +52,7 @@ export const RAIL_W = 68;
 export function KitchenLeftPanel() {
   const [step, setStep] = useState<Step>('units');
   const kind = useAppSelector((s) => s.kitchen.config.kind) ?? 'kitchen';
-  const title = { layout: `${KIND_INFO[kind].short} layout`, units: 'Units', finishes: 'Finishes', accessories: 'Accessories', lights: 'Wall and ceiling lights' }[step];
+  const title = { layout: `Room and ${KIND_INFO[kind].short.toLowerCase()} layout`, units: 'Units', finishes: 'Finishes', accessories: 'Accessories', lights: 'Wall and ceiling lights' }[step];
   return (
     <Stack direction="row" sx={{ height: '100%' }}>
       <Stack component="nav" sx={{ width: RAIL_W, flexShrink: 0, borderRight: 1, borderColor: 'divider', bgcolor: '#faf8f4', py: 1, gap: 0.5 }}>
@@ -130,14 +131,24 @@ function LayoutStep() {
         </Stack>
       </Block>
 
+      <RoomSizeBlock />
+
       <Block>
         <Label>Shape</Label>
         <TileGrid cols={4}>
           {(Object.keys(SHAPE_LABELS) as KitchenShape[]).map((s) => (
-            <Tile key={s} dense icon={<ShapeGlyph shape={s} size={28} />} label={s === 'l-shape' ? 'L' : s === 'u-shape' ? 'U' : s === 'parallel' ? 'Parallel' : 'Straight'} selected={cfg.shape === s} onClick={() => dispatch(kitchenActions.setShape(s))} title={SHAPE_LABELS[s]} />
+            <Tile key={s} dense icon={<ShapeGlyph shape={s} size={28} mirrored={isMirrored({ shape: s, corner: cfg.corner })} />} label={s === 'l-shape' ? 'L' : s === 'u-shape' ? 'U' : s === 'parallel' ? 'Parallel' : 'Straight'} selected={cfg.shape === s} onClick={() => dispatch(kitchenActions.setShape(s))} title={SHAPE_LABELS[s]} />
           ))}
         </TileGrid>
+        {(cfg.shape === 'l-shape' || cfg.shape === 'u-shape') && (
+          <Box sx={{ mt: 1.2 }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.6 }}>{cfg.shape === 'l-shape' ? 'Corner side (seen facing wall A)' : 'Start from (seen facing wall A)'}</Typography>
+            <Segmented value={cfg.corner ?? 'left'} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} onChange={(v) => dispatch(kitchenActions.setCorner(v))} />
+          </Box>
+        )}
       </Block>
+
+      <MarksBlock />
 
       <Block>
         <Label>Wall lengths</Label>
@@ -184,6 +195,82 @@ function LayoutStep() {
   );
 }
 
+function RoomSizeBlock() {
+  const dispatch = useAppDispatch();
+  const cfg = useAppSelector((s) => s.kitchen.config);
+  const room = cfg.room;
+  const len = room?.length ?? cfg.walls[0] ?? 120;
+  const wid = room?.width ?? 120;
+  return (
+    <Block>
+      <Label action={room ? <Button size="small" color="inherit" onClick={() => dispatch(kitchenActions.setRoom(null))} sx={{ fontSize: 11, minWidth: 0 }}>Clear</Button> : undefined}>Room size</Label>
+      <PropRow label="Length" hint="Along wall A">
+        <FeetField ariaLabel="Room length" value={len} min={48} max={480} onCommit={(v) => dispatch(kitchenActions.setRoom({ length: v, width: wid }))} />
+      </PropRow>
+      <PropRow label="Width" hint="From wall A to the front">
+        <FeetField ariaLabel="Room width" value={wid} min={48} max={480} onCommit={(v) => dispatch(kitchenActions.setRoom({ length: len, width: v }))} />
+      </PropRow>
+      <Typography sx={{ fontSize: 11, color: room ? 'text.secondary' : '#8a6d3b', mt: 0.5 }}>
+        {room ? `The room is drawn ${inchesText(room.length)} x ${inchesText(room.width)}. The walls were filled to it; change a wall length below if the units stop short.` : 'Not set yet: enter the room size, or use the sizes above, so the room is drawn to size.'}
+      </Typography>
+      {!room && (
+        <Button fullWidth size="small" variant="outlined" color="inherit" onClick={() => dispatch(kitchenActions.setRoom({ length: len, width: wid }))} sx={{ borderColor: 'divider', mt: 1 }} data-testid="room-set">
+          Use {inchesText(len)} x {inchesText(wid)}
+        </Button>
+      )}
+    </Block>
+  );
+}
+
+const MARK_KINDS: WallMarkKind[] = ['door', 'window', 'switch', 'gas', 'water'];
+
+function MarksBlock() {
+  const dispatch = useAppDispatch();
+  const cfg = useAppSelector((s) => s.kitchen.config);
+  const marks = cfg.marks ?? [];
+  const sides: { value: RoomSide; label: string }[] = cfg.shape === 'parallel' ? [{ value: 'back', label: 'Back' }] : [{ value: 'back', label: 'Back' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }];
+  return (
+    <Block>
+      <Label>On the walls</Label>
+      <Typography sx={{ fontSize: 11.5, color: 'text.secondary', mb: 1 }}>Mark the door, window, switchboards, gas and water points. Check then finds boxes that cover them.</Typography>
+      <Stack direction="row" flexWrap="wrap" useFlexGap spacing={0.6} sx={{ mb: marks.length ? 1.2 : 0 }}>
+        {MARK_KINDS.map((k) => (
+          <Button key={k} size="small" variant="outlined" color="inherit" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={() => dispatch(kitchenActions.addMark({ kind: k, side: k === 'door' ? (cfg.shape === 'parallel' ? 'back' : isMirrored(cfg) ? 'left' : 'right') : 'back' }))} sx={{ borderColor: 'divider', fontSize: 12 }} data-testid={`add-mark-${k}`}>
+            {MARK_DEFAULTS[k].label}
+          </Button>
+        ))}
+      </Stack>
+      <Stack spacing={1}>
+        {marks.map((m) => (
+          <Box key={m.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1, bgcolor: '#fff' }} data-testid="mark-row">
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.5 }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{MARK_DEFAULTS[m.kind].label}</Typography>
+              <Tooltip title="Remove"><Button size="small" color="inherit" onClick={() => dispatch(kitchenActions.removeMark(m.id))} sx={{ minWidth: 0, px: 0.6 }}><CloseIcon sx={{ fontSize: 16 }} /></Button></Tooltip>
+            </Stack>
+            <Segmented value={m.side} options={sides} onChange={(v) => dispatch(kitchenActions.updateMark({ id: m.id, patch: { side: v } }))} />
+            <PropRow label="From the corner" hint={m.side === 'back' ? 'From the left corner' : 'From the back corner'}>
+              <FeetField ariaLabel={`${MARK_DEFAULTS[m.kind].label} from the corner`} value={m.from} min={0} max={480} onCommit={(v) => dispatch(kitchenActions.updateMark({ id: m.id, patch: { from: v } }))} />
+            </PropRow>
+            <PropRow label="Width">
+              <FeetField ariaLabel={`${MARK_DEFAULTS[m.kind].label} width`} value={m.width} min={2} max={144} onCommit={(v) => dispatch(kitchenActions.updateMark({ id: m.id, patch: { width: v } }))} />
+            </PropRow>
+            {m.kind !== 'door' && (
+              <PropRow label="From the floor">
+                <FeetField ariaLabel={`${MARK_DEFAULTS[m.kind].label} from the floor`} value={m.bottom} min={0} max={110} onCommit={(v) => dispatch(kitchenActions.updateMark({ id: m.id, patch: { bottom: v } }))} />
+              </PropRow>
+            )}
+            {(m.kind === 'door' || m.kind === 'window') && (
+              <PropRow label="Height">
+                <FeetField ariaLabel={`${MARK_DEFAULTS[m.kind].label} height`} value={m.height} min={12} max={110} onCommit={(v) => dispatch(kitchenActions.updateMark({ id: m.id, patch: { height: v } }))} />
+              </PropRow>
+            )}
+          </Box>
+        ))}
+      </Stack>
+    </Block>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* 2. Units                                                            */
 /* ------------------------------------------------------------------ */
@@ -220,7 +307,7 @@ function UnitsStep() {
       <SectionsBlock />
       <Block>
         <Label>Wall</Label>
-        <PlanPicker shape={cfg.shape} walls={cfg.walls} active={wall} onPick={(w) => dispatch(kitchenActions.setActive({ wall: w }))} />
+        <PlanPicker shape={cfg.shape} walls={cfg.walls} mirrored={isMirrored(cfg)} active={wall} onPick={(w) => dispatch(kitchenActions.setActive({ wall: w }))} />
         <Box sx={{ mt: 1.2 }}>
           <Segmented value={tier} options={(['base', 'wall', 'loft'] as KitchenTier[]).map((t) => ({ value: t, label: tierNames(cfg.kind)[t] }))} onChange={(t) => dispatch(kitchenActions.setActive({ tier: t }))} />
         </Box>
@@ -238,7 +325,7 @@ function UnitsStep() {
         >
           {`${WALL_NAMES[wall]} · ${tierNames(cfg.kind)[tier]}`}
         </Label>
-        <ElevationStrip boxes={boxes} offsets={runOffsets} usedLength={info.used} start={info.start} length={info.length} selectedId={k.selectedId} onSelect={(id) => dispatch(kitchenActions.selectBox(id))} onMove={(id, index) => dispatch(kitchenActions.moveBoxTo({ id, wall, index }))} />
+        <ElevationStrip reversed={wall === 0 && isMirrored(cfg)} boxes={boxes} offsets={runOffsets} usedLength={info.used} start={info.start} length={info.length} selectedId={k.selectedId} onSelect={(id) => dispatch(kitchenActions.selectBox(id))} onMove={(id, index) => dispatch(kitchenActions.moveBoxTo({ id, wall, index }))} />
         <Typography sx={{ fontSize: 11, color: 'text.secondary', mt: 0.5 }}>Drag a box here to move it, or select it and drag it in 3D (also onto another wall).</Typography>
         <Stack direction="row" spacing={0.8} sx={{ mt: 1 }}>
           {info.remaining > 0 && (

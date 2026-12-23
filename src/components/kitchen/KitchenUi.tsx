@@ -158,7 +158,7 @@ export function Stepper({ value, min = 0, max, onChange, ariaLabel }: { value: n
 /* Plan: pick a wall by clicking it                                   */
 /* ------------------------------------------------------------------ */
 
-export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenShape; walls: number[]; active: number; onPick: (w: number) => void }) {
+export function PlanPicker({ shape, walls, active, onPick, mirrored = false }: { shape: KitchenShape; walls: number[]; active: number; onPick: (w: number) => void; /** L / U starting from the right corner. */ mirrored?: boolean }) {
   // Wall segments in a 200 x 120 box, drawn the same way the 3D lays them out.
   const A = Math.max(1, walls[0] ?? 1);
   const scale = 170 / Math.max(A, shape === 'u-shape' || shape === 'l-shape' ? Math.max(walls[1] ?? 0, walls[2] ?? 0) * 1.4 : A);
@@ -167,9 +167,11 @@ export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenSha
   const lenC = (walls[2] ?? 0) * scale;
   const x0 = (200 - lenA) / 2;
   const y0 = 22;
-  const segs: { w: number; d: string; tx: number; ty: number }[] = [{ w: 0, d: `M${x0} ${y0} h${lenA}`, tx: x0 + lenA / 2, ty: y0 - 8 }];
-  if (shape === 'l-shape' || shape === 'u-shape') segs.push({ w: 1, d: `M${x0} ${y0} v${Math.min(lenB, 90)}`, tx: x0 - 6, ty: y0 + Math.min(lenB, 90) / 2 });
-  if (shape === 'u-shape') segs.push({ w: 2, d: `M${x0 + lenA} ${y0} v${Math.min(lenC, 90)}`, tx: x0 + lenA + 6, ty: y0 + Math.min(lenC, 90) / 2 });
+  const segs: { w: number; d: string; tx: number; ty: number; side?: 'left' | 'right' }[] = [{ w: 0, d: `M${x0} ${y0} h${lenA}`, tx: x0 + lenA / 2, ty: y0 - 8 }];
+  const leftSeg = (w: number, len: number) => ({ w, d: `M${x0} ${y0} v${Math.min(len, 90)}`, tx: x0 - 6, ty: y0 + Math.min(len, 90) / 2, side: 'left' as const });
+  const rightSeg = (w: number, len: number) => ({ w, d: `M${x0 + lenA} ${y0} v${Math.min(len, 90)}`, tx: x0 + lenA + 6, ty: y0 + Math.min(len, 90) / 2, side: 'right' as const });
+  if (shape === 'l-shape' || shape === 'u-shape') segs.push(mirrored ? rightSeg(1, lenB) : leftSeg(1, lenB));
+  if (shape === 'u-shape') segs.push(mirrored ? leftSeg(2, lenC) : rightSeg(2, lenC));
   if (shape === 'parallel') segs.push({ w: 1, d: `M${x0} ${y0 + 70} h${Math.min(lenB, 170)}`, tx: x0 + Math.min(lenB, 170) / 2, ty: y0 + 88 });
   const letters = ['A', 'B', 'C'];
   return (
@@ -181,7 +183,7 @@ export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenSha
             <g key={s.w} style={{ cursor: 'pointer' }} onClick={() => onPick(s.w)}>
               <path d={s.d} stroke="transparent" strokeWidth={22} />
               <path d={s.d} stroke={on ? ACCENT : '#b9b2a6'} strokeWidth={on ? 9 : 7} strokeLinecap="round" />
-              <text x={s.tx} y={s.ty} textAnchor={s.w === 1 && shape !== 'parallel' ? 'end' : s.w === 2 ? 'start' : 'middle'} dominantBaseline="middle" fontSize={11} fontWeight={700} fill={on ? '#7a5a1f' : '#6f6a62'}>
+              <text x={s.tx} y={s.ty} textAnchor={s.side === 'left' ? 'end' : s.side === 'right' ? 'start' : 'middle'} dominantBaseline="middle" fontSize={11} fontWeight={700} fill={on ? '#7a5a1f' : '#6f6a62'}>
                 {letters[s.w]} · {inchesText(walls[s.w] ?? 0)}
               </text>
             </g>
@@ -196,7 +198,7 @@ export function PlanPicker({ shape, walls, active, onPick }: { shape: KitchenSha
 /* Elevation strip: the boxes of one run, to scale                    */
 /* ------------------------------------------------------------------ */
 
-export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onMove, height = 64, offsets, usedLength }: { boxes: KitchenCabinet[]; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; /** Drop a dragged box at this place (index) in the run. */ onMove?: (id: string, index: number) => void; height?: number; /** Where each box sits in the run (overhead boxes move past tall units). */ offsets?: number[]; /** Run length taken by boxes and tall units. */ usedLength?: number }) {
+export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onMove, height = 64, offsets, usedLength, reversed = false }: { boxes: KitchenCabinet[]; /** Draw right to left (wall A of a kitchen that starts from the right corner). */ reversed?: boolean; start: number; length: number; selectedId: string | null; onSelect: (id: string) => void; /** Drop a dragged box at this place (index) in the run. */ onMove?: (id: string, index: number) => void; height?: number; /** Where each box sits in the run (overhead boxes move past tall units). */ offsets?: number[]; /** Run length taken by boxes and tall units. */ usedLength?: number }) {
   const used = usedLength ?? boxes.reduce((a, c) => a + c.width, 0);
   const total = Math.max(start + length, start + used, 1);
   const tallBlock = (w: number, key: string) => (
@@ -214,7 +216,7 @@ export function ElevationStrip({ boxes, start, length, selectedId, onSelect, onM
   const pct = (v: number) => `${(v / total) * 100}%`;
   return (
     <Box>
-      <Box sx={{ display: 'flex', height, borderRadius: 1.5, overflow: 'hidden', border: 1, borderColor: 'divider', bgcolor: '#fff' }}>
+      <Box sx={{ display: 'flex', flexDirection: reversed ? 'row-reverse' : 'row', height, borderRadius: 1.5, overflow: 'hidden', border: 1, borderColor: 'divider', bgcolor: '#fff' }}>
         {start > 0 && (
           <Tooltip title={`${lt(start)} taken by the corner box of the other wall`}>
             <Box sx={{ width: pct(start), flexShrink: 0, background: 'repeating-linear-gradient(135deg,#ece7de 0 4px,#f6f3ee 4px 8px)', borderRight: 1, borderColor: 'divider' }} />

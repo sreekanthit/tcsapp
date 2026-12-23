@@ -16,6 +16,9 @@ import DownloadIcon from '@mui/icons-material/ViewInArOutlined';
 import SketchIcon from '@mui/icons-material/ArchitectureRounded';
 import LightIcon from '@mui/icons-material/LightbulbOutlined';
 import SketchUpIcon from '@mui/icons-material/HomeWorkOutlined';
+import DarkIcon from '@mui/icons-material/DarkModeOutlined';
+import { boxName } from '../../features/kitchen/modules';
+import { inchesText } from '../../utils/format';
 import { viewActions } from '../../features/app/viewSlice';
 import { exportDae } from '../../three/exportDae';
 import { useAppDispatch, useAppSelector } from '../../hooks/store';
@@ -103,7 +106,7 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
         </Suspense>
       </ViewerErrorBoundary>
 
-      <Paper elevation={0} sx={{ position: 'absolute', ...(presentation ? { bottom: 24 } : { top: 14 }), left: '50%', transform: 'translateX(-50%)', zIndex: 20, borderRadius: 99, p: 0.5, border: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(6px)' }}>
+      <Paper elevation={0} sx={{ position: 'absolute', ...(presentation || drawing ? { bottom: 24 } : { bottom: 46 }), left: '50%', transform: 'translateX(-50%)', zIndex: 20, borderRadius: 99, p: 0.5, border: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)' }}>
         <ToggleButtonGroup
           size="small"
           exclusive
@@ -140,6 +143,7 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
           )}
           <Tool title="360° turntable" active={k.autoRotate} onClick={() => dispatch(kitchenActions.toggleAutoRotate())} icon={<RotateIcon />} />
           <Divider flexItem />
+          <Tool title={look.dark ? 'Light background' : 'Dark studio background with floor grid'} active={look.dark} onClick={() => dispatch(viewActions.setDark(!look.dark))} icon={<DarkIcon />} />
           <Tool title={look.sketch ? 'Back to the realistic view' : 'SketchUp style view (clean drawing with outlines)'} active={look.sketch} onClick={() => dispatch(viewActions.toggleSketch())} icon={<SketchIcon />} />
           {hasLights && <Tool title={look.lightsOn ? 'Day view' : 'Evening view: switch the lights on'} active={look.lightsOn} onClick={() => dispatch(viewActions.setLightsOn(!look.lightsOn))} icon={<LightIcon />} />}
           <Tool title="Show sizes" active={k.showDimensions} onClick={() => dispatch(kitchenActions.toggleDimensions())} icon={<RulerIcon />} />
@@ -161,11 +165,30 @@ export function KitchenViewer({ presentation = false }: { presentation?: boolean
         </Stack>
       </Paper>}
 
-      {!presentation && !drawing && (
-        <Typography variant="caption" sx={{ position: 'absolute', left: 16, bottom: 12, color: 'text.secondary', bgcolor: 'rgba(255,255,255,0.7)', px: 1, borderRadius: 1 }}>
-          Drag the room to turn it · Click a box, then drag it to move it · Doors and drawers open in Customer presentation
-        </Typography>
-      )}
+      {!presentation && !drawing && <StatusLine dark={look.dark && !look.sketch} />}
     </Box>
+  );
+}
+
+/** The line at the foot of the 3D view: what is selected, and how to move around. */
+function StatusLine({ dark }: { dark: boolean }) {
+  const k = useAppSelector((s) => s.kitchen);
+  const sel = k.config.cabinets.find((c) => c.id === k.selectedId);
+  const run = sel ? k.config.cabinets.filter((c) => c.wall === sel.wall && c.tier === sel.tier) : [];
+  const tierName = sel ? (sel.tier === 'base' ? 'bottom' : sel.tier === 'wall' ? 'overhead' : 'loft') : '';
+  return (
+    <Stack
+      direction="row"
+      spacing={2}
+      alignItems="center"
+      sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30, px: 2, zIndex: 15, fontSize: 12, color: dark ? '#b8c2cf' : 'text.secondary', bgcolor: dark ? 'rgba(10,14,20,0.75)' : 'rgba(255,255,255,0.8)', borderTop: 1, borderColor: dark ? '#222c38' : 'divider' }}
+      data-testid="status-line"
+    >
+      <Typography sx={{ fontSize: 12, fontWeight: 700, color: dark ? '#e6ebf1' : 'text.primary' }}>
+        {sel ? `${boxName(sel)} · wall ${'ABC'[sel.wall] ?? '?'}, ${tierName} box ${run.indexOf(sel) + 1} · ${inchesText(sel.width)} wide` : 'Nothing selected'}
+      </Typography>
+      <Box sx={{ flex: 1 }} />
+      <Typography sx={{ fontSize: 12 }}>Left button: turn · Right button: pan · Scroll: zoom · Click a box to select it, drag it to move it</Typography>
+    </Stack>
   );
 }

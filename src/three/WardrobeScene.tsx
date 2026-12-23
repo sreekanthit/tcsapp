@@ -12,6 +12,7 @@ import { useSlotMaterials } from './materials/useSlotMaterials';
 import { ParametricWardrobe } from './models/ParametricWardrobe';
 import { GlbWardrobe } from './models/GlbWardrobe';
 import { DimensionLines } from './models/DimensionLines';
+import { StudioFloor, STUDIO_BG } from './lighting/StudioFloor';
 import { StudioLighting } from './lighting/StudioLighting';
 import { CameraRig } from './controls/CameraRig';
 import { registerViewerApi } from './controls/viewerApi';
@@ -66,7 +67,8 @@ export function WardrobeScene({ clean = false, interactive = true, openable = fa
   const sketch = useAppSelector((s) => s.view.sketch);
   const lightsOn = useAppSelector((s) => s.view.lightsOn);
   const evening = lightsOn && !!config.lights?.length;
-  const bg = sketch ? '#f4f4f2' : evening ? '#cdc6bb' : '#e7e2da';
+  const dark = useAppSelector((st) => st.view.dark) && !sketch;
+  const bg = sketch ? '#f4f4f2' : dark ? STUDIO_BG : evening ? '#cdc6bb' : '#e7e2da';
   const geo = useMemo(() => wardrobeRoomGeo(config), [config]);
   const roomWalls = useMemo(() => wardrobeRoomWalls(config), [config]);
 
@@ -171,6 +173,7 @@ export function WardrobeScene({ clean = false, interactive = true, openable = fa
     <>
       <color attach="background" args={[bg]} />
       <fog attach="fog" args={[bg, 9, 22]} />
+      {dark && <StudioFloor />}
       <StudioLighting width={W} height={H} depth={D} bare evening={evening} sketch={sketch} />
       <CameraRig view={d.view} viewNonce={d.viewNonce} autoRotate={d.autoRotate} width={W} height={H} depth={D} room roomZoom={1.45} />
 

@@ -84,16 +84,41 @@ interface WallFrame {
   rotationY: number;
 }
 
+/** True when an L or U kitchen starts from the right corner (the layout is mirrored). */
+export function isMirrored(cfg: Pick<KitchenConfig, 'shape' | 'corner'>): boolean {
+  return cfg.corner === 'right' && (cfg.shape === 'l-shape' || cfg.shape === 'u-shape');
+}
+
+/** Room length along wall A, inches: the room size when set, else just wall A. */
+export function roomLength(cfg: KitchenConfig): number {
+  const a = cfg.walls[0] ?? 0;
+  const len = cfg.room?.length ?? 0;
+  return cfg.shape === 'parallel' ? Math.max(len, a, cfg.walls[1] ?? 0) : Math.max(len, a);
+}
+
+/** Where wall A starts from the room's left corner: a mirrored kitchen stands against the right wall. */
+export function wallAStart(cfg: KitchenConfig): number {
+  return isMirrored(cfg) ? Math.max(0, roomLength(cfg) - (cfg.walls[0] ?? 0)) : 0;
+}
+
 export function wallFrame(cfg: KitchenConfig, wall: number): WallFrame {
   const [a] = cfg.walls;
-  if (wall === 0) return { origin: [0, 0], dir: [1, 0], rotationY: 0 };
   if (cfg.shape === 'parallel') {
+    if (wall === 0) return { origin: [0, 0], dir: [1, 0], rotationY: 0 };
     const zp = cfg.base.depth * 2 + cfg.aisle;
     // Faces the other wall (towards -z); its own left is at the far x end.
     return { origin: [0, zp], dir: [1, 0], rotationY: Math.PI };
   }
-  if (wall === 1) return { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2 };
-  return { origin: [a, 0], dir: [0, 1], rotationY: -Math.PI / 2 };
+  const x0 = wallAStart(cfg);
+  const left: WallFrame = { origin: [x0, 0], dir: [0, 1], rotationY: Math.PI / 2 };
+  const right: WallFrame = { origin: [x0 + a, 0], dir: [0, 1], rotationY: -Math.PI / 2 };
+  if (isMirrored(cfg)) {
+    // Mirrored: wall A runs from the right corner towards the left, wall B is the right wall.
+    if (wall === 0) return { origin: [x0 + a, 0], dir: [-1, 0], rotationY: 0 };
+    return wall === 1 ? right : left;
+  }
+  if (wall === 0) return { origin: [x0, 0], dir: [1, 0], rotationY: 0 };
+  return wall === 1 ? left : right;
 }
 
 /** Height of the finished ceiling of a kitchen room, inches (5" lower with a false ceiling). */
@@ -221,14 +246,17 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
         let cornerSide: PlacedBox['cornerSide'] = null;
         let blind = 0;
         if (cab.type === 'corner') {
-          const touchesLeft = w === 0 && i === 0 && (cfg.shape === 'l-shape' || cfg.shape === 'u-shape');
-          const touchesRight = w === 0 && cfg.shape === 'u-shape' && Math.abs(offset + cab.width - info.length) < 0.6;
+          // touchesStart: the corner where the run starts; touchesEnd: the far corner of a U.
+          const touchesStart = w === 0 && i === 0 && (cfg.shape === 'l-shape' || cfg.shape === 'u-shape');
+          const touchesEnd = w === 0 && cfg.shape === 'u-shape' && Math.abs(offset + cab.width - info.length) < 0.6;
           const otherDepth = runStart(cfg, 1, tier) || tDepth;
-          if (touchesLeft) {
-            cornerSide = 'left';
+          // Seen from the front, a mirrored kitchen has its start corner on the right.
+          const mir = isMirrored(cfg);
+          if (touchesStart) {
+            cornerSide = mir ? 'right' : 'left';
             blind = otherDepth;
-          } else if (touchesRight) {
-            cornerSide = 'right';
+          } else if (touchesEnd) {
+            cornerSide = mir ? 'left' : 'right';
             blind = otherDepth;
           } else {
             warnings.push(`${WALL_NAMES[w]}: a corner unit only works as the first box of wall A${cfg.shape === 'u-shape' ? ' (or the last one, ending at the corner)' : ''}. It is drawn as a normal box.`);
@@ -356,7 +384,8 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
   const a = cfg.walls[0] ?? 0;
   const b = cfg.walls[1] ?? 0;
   const c = cfg.walls[2] ?? 0;
-  const bounds = { minX: 0, maxX: a, minZ: 0, maxZ: cfg.base.depth, height: Math.max(wallTop + cfg.loft.height, counterTop) };
+  const x0 = wallAStart(cfg);
+  const bounds = { minX: x0, maxX: x0 + a, minZ: 0, maxZ: cfg.base.depth, height: Math.max(wallTop + cfg.loft.height, counterTop) };
   if (cfg.shape === 'l-shape') bounds.maxZ = Math.max(b, cfg.base.depth);
   if (cfg.shape === 'u-shape') bounds.maxZ = Math.max(b, c, cfg.base.depth);
   if (cfg.shape === 'parallel') {
@@ -365,6 +394,17 @@ export function computeKitchenLayout(cfg: KitchenConfig): KitchenLayout {
   }
   if (backZ > 0) bounds.maxZ = Math.max(bounds.maxZ, backZ);
   if (bs?.units.length) bounds.height = Math.max(bounds.height, ...bs.units.map((u) => cfg.base.legs + u.height));
+
+  // The room, when its size is given.
+  if (cfg.room) {
+    const rl = cfg.room.length;
+    const rw = cfg.room.width;
+    if (cfg.shape === 'parallel') {
+      if (Math.max(a, b) > rl + 0.5) warnings.push(`The runs (${inchesText(Math.max(a, b))}) are longer than the room (${inchesText(rl)}).`);
+    } else if (a > rl + 0.5) warnings.push(`Wall A (${inchesText(a)}) is longer than the room (${inchesText(rl)}). Make wall A shorter or the room longer.`);
+    const side = cfg.shape === 'l-shape' ? b : cfg.shape === 'u-shape' ? Math.max(b, c) : 0;
+    if (side > rw + 0.5) warnings.push(`The side wall run (${inchesText(side)}) is longer than the room width (${inchesText(rw)}).`);
+  }
 
   return { boxes, runs, warnings: [...new Set(warnings)], bounds, wallTop, counterTop };
 }
@@ -403,7 +443,7 @@ export function roomWalls(cfg: KitchenConfig): RoomWall[] {
   const [a = 0, b = 0, c = 0] = cfg.walls;
   if (cfg.shape === 'parallel') {
     const zp = cfg.base.depth * 2 + cfg.aisle;
-    const wr = Math.max(a, b);
+    const wr = roomLength(cfg);
     return [
       { origin: [0, 0], dir: [1, 0], rotationY: 0, length: wr, units: true, letter: 'A' },
       { origin: [0, zp], dir: [1, 0], rotationY: Math.PI, length: wr, units: true, letter: 'B' },
@@ -412,10 +452,22 @@ export function roomWalls(cfg: KitchenConfig): RoomWall[] {
   }
   const sides = cfg.shape === 'straight' ? 0 : cfg.shape === 'l-shape' ? b : Math.max(b, c);
   const back = cfg.backside?.units.length ? cfg.base.depth + cfg.backside.gap + Math.max(...cfg.backside.units.map((u) => u.depth)) : 0;
-  const depth = Math.max(96, sides, cfg.base.depth + 72, back);
-  return [
-    { origin: [0, 0], dir: [1, 0], rotationY: 0, length: a, units: true, letter: 'A' },
-    { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2, length: depth, units: cfg.shape !== 'straight', letter: 'B' },
-    { origin: [a, 0], dir: [0, 1], rotationY: -Math.PI / 2, length: depth, units: cfg.shape === 'u-shape', letter: 'C' },
-  ];
+  const depth = cfg.room ? Math.max(cfg.room.width, sides, back) : Math.max(96, sides, cfg.base.depth + 72, back);
+  const len = Math.max(roomLength(cfg), wallAStart(cfg) + a);
+  const backWall: RoomWall = { origin: [0, 0], dir: [1, 0], rotationY: 0, length: len, units: true, letter: 'A' };
+  const leftWall: RoomWall = { origin: [0, 0], dir: [0, 1], rotationY: Math.PI / 2, length: depth, units: false, letter: 'B' };
+  const rightWall: RoomWall = { origin: [len, 0], dir: [0, 1], rotationY: -Math.PI / 2, length: depth, units: false, letter: 'C' };
+  // Wall i is the kitchen's wall i, so lights on "wall B" sit on the same wall as the wall B units.
+  if (isMirrored(cfg)) {
+    return [backWall, { ...rightWall, letter: 'B', units: true }, { ...leftWall, letter: 'C', units: cfg.shape === 'u-shape' }];
+  }
+  return [backWall, { ...leftWall, units: cfg.shape !== 'straight' }, { ...rightWall, units: cfg.shape === 'u-shape' }];
+}
+
+/** The physical side (back, left, right) of the room wall with this index (see roomWalls). */
+export function roomSideOf(cfg: KitchenConfig, index: number): import('../../types').RoomSide {
+  if (index === 0) return 'back';
+  const mir = isMirrored(cfg) && cfg.shape !== 'parallel';
+  if (index === 1) return mir ? 'right' : 'left';
+  return mir ? 'left' : 'right';
 }

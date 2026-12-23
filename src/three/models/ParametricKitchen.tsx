@@ -10,6 +10,7 @@ import { Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { easing } from 'maath';
 import type { KitchenConfig, KitchenDrawer } from '../../types';
+import { markPlacement } from '../../features/kitchen/checks';
 import { BACKSIDE_WALL, computeKitchenLayout, kitchenCeiling, roomWalls, wallFrame, type KitchenLayout, type PlacedBox } from '../../features/kitchen/layout';
 import { basketWidthFor, drawerDepthFor, INSERTS, KIND_INFO, wallCount, WALL_NAMES } from '../../features/kitchen/models';
 import type { KitchenMaterials } from '../materials/useKitchenMaterials';
@@ -878,7 +879,10 @@ function CounterTops({ config, layout, mats }: { config: KitchenConfig; layout: 
       const D = (config.base.depth + 1) * I;
       // Walls B/C start right after wall A's counter overhang.
       const trimStart = w > 0 && config.shape !== 'parallel' && first.offset === 0 ? 1 * I : 0;
-      const cx = len / 2 - (first.width * I) / 2 + trimStart / 2;
+      // The run may go either way along the box's own x (a mirrored kitchen's wall A runs to the left).
+      const dir = wallFrame(config, w).dir;
+      const sgn = dir[0] * Math.cos(first.rotationY) - dir[1] * Math.sin(first.rotationY) < 0 ? -1 : 1;
+      const cx = sgn * (len / 2 - (first.width * I) / 2 + trimStart / 2);
       const top = (first.height) * I;
       items.push(
         <group key={`ct-${w}-${first.cab.id}`} position={[first.position[0] * I, first.position[1] * I, first.position[2] * I]} rotation-y={first.rotationY}>
@@ -950,7 +954,9 @@ function Room({ config, layout, evening, sketch }: { config: KitchenConfig; layo
   const n = wallCount(config.shape);
   const splashH = (config.wall.bottom - layout.counterTop) * I;
   // A window on the first plain side wall (C, then B).
-  const windowWall = [2, 1].find((i) => room[i] && !room[i].units);
+  // A window on the first plain side wall (C, then B), unless the designer marked the real windows.
+  const markedWindow = (config.marks ?? []).some((m) => m.kind === 'window');
+  const windowWall = markedWindow ? undefined : [2, 1].find((i) => room[i] && !room[i].units);
 
   const walls: ReactNode[] = [];
   for (let w = 0; w < n; w++) {
@@ -981,6 +987,105 @@ function Room({ config, layout, evening, sketch }: { config: KitchenConfig; layo
     <>
       <RoomShell walls={room} ceiling={kitchenCeiling(config) + coveRecess(config.lights)} windowWall={windowWall} floor="tile" evening={evening} sketch={sketch} />
       <group name="WALL_TILES">{walls}</group>
+      <WallMarks config={config} />
+      {config.room && (
+        <Html position={[(room[0].length * I) / 2, 10, (Math.max(...room.slice(1).map((w) => w.length)) + 6) * I]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="dim-label dim-label-wall">{`Room ${lengthLabel(config.room.length, unit)} x ${lengthLabel(config.room.width, unit)}`}</div>
+        </Html>
+      )}
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Doors, windows, switchboards, gas and water points on the walls     */
+/* ------------------------------------------------------------------ */
+
+const markMats = {
+  frame: new THREE.MeshStandardMaterial({ name: 'MARK_frame', color: '#efe9df', roughness: 0.5 }),
+  leaf: new THREE.MeshStandardMaterial({ name: 'MARK_door', color: '#8a6a4a', roughness: 0.55 }),
+  glass: new THREE.MeshStandardMaterial({ name: 'MARK_glass', color: '#cfe3f1', emissive: '#e3f0f9', emissiveIntensity: 0.7, roughness: 0.05, metalness: 0.2 }),
+  plate: new THREE.MeshStandardMaterial({ name: 'MARK_switch', color: '#fbfbf9', roughness: 0.35 }),
+  key: new THREE.MeshStandardMaterial({ name: 'MARK_switch_key', color: '#3a3f46', roughness: 0.5 }),
+  gas: new THREE.MeshStandardMaterial({ name: 'MARK_gas', color: '#e0b400', roughness: 0.4, metalness: 0.3 }),
+  chrome: new THREE.MeshStandardMaterial({ name: 'MARK_tap', color: '#d9dde2', roughness: 0.15, metalness: 0.9 }),
+};
+
+function WallMarks({ config }: { config: KitchenConfig }) {
+  const marks = config.marks ?? [];
+  if (!marks.length) return null;
+  return (
+    <group name="WALL_MARKS">
+      {marks.map((m) => {
+        if (config.shape === 'parallel' && m.side !== 'back') return null;
+        const p = markPlacement(config, m);
+        const w = m.width * I;
+        const h = m.height * I;
+        const y = (m.bottom + m.height / 2) * I;
+        const t = 2.5 * I;
+        let body: ReactNode = null;
+        if (m.kind === 'door' || m.kind === 'window') {
+          const bar = (k: string, x: number, yy: number, bw: number, bh: number) => (
+            <mesh key={k} position={[x, yy, 12]} material={markMats.frame} castShadow>
+              <boxGeometry args={[bw, bh, 24]} />
+            </mesh>
+          );
+          body = (
+            <>
+              {bar('l', -w / 2 - t / 2, y, t, h + (m.kind === 'window' ? 2 * t : t))}
+              {bar('r', w / 2 + t / 2, y, t, h + (m.kind === 'window' ? 2 * t : t))}
+              {bar('t', 0, y + h / 2 + t / 2, w + 2 * t, t)}
+              {m.kind === 'window' && bar('b', 0, y - h / 2 - t / 2, w + 2 * t, t)}
+              <mesh position={[0, y, 3]} material={m.kind === 'door' ? markMats.leaf : markMats.glass}>
+                <boxGeometry args={[w, h, 6]} />
+              </mesh>
+            </>
+          );
+        } else if (m.kind === 'switch') {
+          body = (
+            <>
+              <mesh position={[0, y, 5]} material={markMats.plate} castShadow>
+                <boxGeometry args={[w, h, 10]} />
+              </mesh>
+              {Array.from({ length: Math.max(1, Math.min(8, Math.round(m.width / 1.6))) }).map((_, i, all) => (
+                <mesh key={i} position={[-w / 2 + ((i + 0.5) * w) / all.length, y + h * 0.12, 11]} material={markMats.key}>
+                  <boxGeometry args={[Math.min(24, (w / all.length) * 0.55), h * 0.35, 3]} />
+                </mesh>
+              ))}
+            </>
+          );
+        } else if (m.kind === 'gas') {
+          body = (
+            <>
+              <mesh position={[0, y, 30]} material={markMats.gas}>
+                <cylinderGeometry args={[9, 9, h, 16]} />
+              </mesh>
+              <mesh position={[0, y, 15]} rotation-x={Math.PI / 2} material={markMats.gas}>
+                <cylinderGeometry args={[9, 9, 30, 16]} />
+              </mesh>
+              <mesh position={[0, y + h / 2, 30]} material={markMats.key}>
+                <boxGeometry args={[40, 12, 14]} />
+              </mesh>
+            </>
+          );
+        } else {
+          body = (
+            <>
+              <mesh position={[0, y, 25]} rotation-x={Math.PI / 2} material={markMats.chrome}>
+                <cylinderGeometry args={[10, 10, 50, 16]} />
+              </mesh>
+              <mesh position={[0, y, 4]} rotation-x={Math.PI / 2} material={markMats.chrome}>
+                <cylinderGeometry args={[25, 25, 8, 24]} />
+              </mesh>
+            </>
+          );
+        }
+        return (
+          <group key={m.id} position={[p.x * I, 0, p.z * I]} rotation-y={p.rotationY}>
+            {body}
+          </group>
+        );
+      })}
+    </group>
   );
 }

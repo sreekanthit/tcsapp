@@ -12,6 +12,7 @@ import { wallCount } from '../features/kitchen/models';
 import { useDragOnPlane } from './controls/useDragOnPlane';
 import { useKitchenMaterials } from './materials/useKitchenMaterials';
 import { ParametricKitchen } from './models/ParametricKitchen';
+import { StudioFloor, STUDIO_BG } from './lighting/StudioFloor';
 import { StudioLighting } from './lighting/StudioLighting';
 import { CameraRig } from './controls/CameraRig';
 import { registerViewerApi } from './controls/viewerApi';
@@ -35,7 +36,8 @@ export function KitchenScene({ clean = false, interactive = true, openable = fal
   const look = useAppSelector((s) => s.view);
   const hasLights = !!config.lights?.length;
   const evening = look.lightsOn && hasLights;
-  const bg = look.sketch ? '#f4f4f2' : evening ? '#cdc6bb' : '#e7e2da';
+  const dark = look.dark && !look.sketch;
+  const bg = look.sketch ? '#f4f4f2' : dark ? STUDIO_BG : evening ? '#cdc6bb' : '#e7e2da';
   const mats = useKitchenMaterials(config, catalogue);
   const layout = useMemo(() => computeKitchenLayout(config), [config]);
 
@@ -143,6 +145,7 @@ export function KitchenScene({ clean = false, interactive = true, openable = fal
     <>
       <color attach="background" args={[bg]} />
       <fog attach="fog" args={[bg, 14, 34]} />
+      {dark && <StudioFloor />}
       <StudioLighting width={W} height={H} depth={D} bare evening={evening} sketch={look.sketch} />
       <CameraRig view={k.view} viewNonce={k.viewNonce} autoRotate={k.autoRotate} width={W} height={H} depth={D} room />
       <group ref={root} scale={0.001} position={[-cx / 1000, 0, -cz / 1000]}>

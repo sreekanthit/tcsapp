@@ -1,3 +1,36 @@
+# 1.23.0 (23 Dec 2026): Room size, L from either side, dark studio and Draw a unit
+
+## How to update
+
+1. Close the app and any terminal running it.
+2. Start Docker Desktop and wait until it says it is running, then in the project folder run
+   `docker compose up -d`.
+3. In the project folder: `git pull`, then `npm install`, then
+   `npm --prefix server run prepare-db`, then `npm run build`.
+4. Open the app with `npm start` and go to http://localhost:4000. No new database change.
+
+## What changed
+
+1. Room size (length x width) on the kitchen's first step, now called Room. The room is drawn to
+   that size and walls A, B and C are filled to it. Runs longer than the room are warned about.
+2. L and U kitchens can start from the left or the right corner (mirrored layout).
+3. Dark studio 3D view with a floor grid (kitchen and wardrobe), switchable with the moon button.
+4. Doors, windows, switchboards, gas and water points marked on the walls and drawn in 3D.
+5. New top bar: + Add, Check (with a problem count), Export. Views moved to the bottom; a status
+   line shows the picked box.
+6. Check: boxes over doors, windows and switchboards (with a Fix that moves the run along), sink
+   to water and hob to gas distances, missing sink or hob, sink next to hob.
+7. Cutting list: every board per unit (sides, bottom, top or rails, back, shelves, shutters,
+   drawer fronts), 8' x 4' sheet count and diagrams per board and thickness, edge band, drawer
+   channels, glass doors, skirting. PDF and CSV.
+8. Export package PDF: cover with the 3D view, front views, check list, cutting list.
+9. Draw a unit (`/draw-unit`, also in + Add and in the Designs menu): front editor where the pen
+   draws shelves and dividers, fronts (door left or right, two doors, drawer, flap, open), hanging
+   rod, 3D preview with doors open, checks, save on this device, add to quotation.
+10. Draw a unit exports an A3 drawing sheet PDF, a DXF (layers CARCASS, FRONTS, DIMS, HIDDEN,
+    TEXT) and a cutting list. Boards bigger than one sheet are cut in pieces and joined.
+11. Fixed: a counter in a run going right to left was drawn the wrong way.
+
 # 1.22.0 (22 Dec 2026): Layout from Quote reads real plans and quotations
 
 ## How to update

@@ -3,7 +3,7 @@
  * every reducer clamps its inputs, and every change can be undone.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type {
+import type { RoomSide, WallMark, WallMarkKind,
   BacksideUnit,
   BacksideUse,
   CabinetType,
@@ -24,7 +24,8 @@ import type {
 } from '../../types';
 import type { AppMode, CameraView } from '../wardrobe/designerSlice';
 import { uid } from '../../utils/id';
-import { accessorySize, applyTypeDefaults, buildPreset, copyTier as copyTierCfg, KIND_INFO, getAccessorySpec, KITCHEN_LIMITS, newCabinet, newDrawer, splitIntoBoxes, wallCount } from './models';
+import { accessorySize, applyTypeDefaults, buildPreset, copyTier as copyTierCfg, KIND_INFO, getAccessorySpec, KITCHEN_LIMITS, newCabinet, newDrawer, splitIntoBoxes, wallCount, MARK_DEFAULTS } from './models';
+export { MARK_DEFAULTS } from './models';
 import { kitchenCeiling, roomWalls, runInfo } from './layout';
 import { SLAB_CEILING } from '../ceiling';
 import { getLightSpec, newLight, nextFreeWall, suggestedLights, withAllWallsLit, MAX_WATTS } from '../lights/lights';
@@ -137,6 +138,72 @@ const slice = createSlice({
       cfg.walls = Array.from({ length: n }, (_, i) => cfg.walls[i] ?? defaults[i]);
       cfg.cabinets = cfg.cabinets.filter((c) => c.wall < n);
       if (s.activeWall >= n) s.activeWall = 0;
+    },
+    /** L / U kitchens: start the layout from the left or the right corner (mirrors it). */
+    setCorner(s, a: PayloadAction<'left' | 'right'>) {
+      snapshot(s);
+      s.config.corner = a.payload;
+    },
+    /**
+     * The room's inside size. The kitchen's walls are filled to the room (they can be changed after):
+     * wall A takes the room length, the side walls the room width; a parallel kitchen's walking space
+     * is what is left between the two runs.
+     */
+    setRoom(s, a: PayloadAction<{ length: number; width: number } | null>) {
+      snapshot(s);
+      const cfg = s.config;
+      if (!a.payload) {
+        delete cfg.room;
+        return;
+      }
+      const L = KITCHEN_LIMITS;
+      const length = clamp(a.payload.length, 48, 480);
+      const width = clamp(a.payload.width, 48, 480);
+      cfg.room = { length, width };
+      const fit = (v: number) => clamp(v, L.wall.min, L.wall.max);
+      cfg.walls[0] = fit(length);
+      if (cfg.shape === 'l-shape') cfg.walls[1] = fit(width);
+      if (cfg.shape === 'u-shape') {
+        cfg.walls[1] = fit(width);
+        cfg.walls[2] = fit(width);
+      }
+      if (cfg.shape === 'parallel') {
+        cfg.walls[1] = fit(length);
+        cfg.aisle = clamp(width - 2 * cfg.base.depth, L.aisle.min, L.aisle.max);
+      }
+    },
+    addMark(s, a: PayloadAction<{ kind: WallMarkKind; side: RoomSide; from?: number }>) {
+      snapshot(s);
+      const spec = MARK_DEFAULTS[a.payload.kind];
+      const mark: WallMark = { id: uid('mark'), kind: a.payload.kind, side: a.payload.side, from: Math.max(0, half(a.payload.from ?? 12)), width: spec.width, height: spec.height, bottom: spec.bottom };
+      s.config.marks = [...(s.config.marks ?? []), mark];
+    },
+    updateMark(s, a: PayloadAction<{ id: string; patch: Partial<Omit<WallMark, 'id'>> }>) {
+      const m = s.config.marks?.find((x) => x.id === a.payload.id);
+      if (!m) return;
+      snapshot(s);
+      const p = a.payload.patch;
+      if (p.kind) m.kind = p.kind;
+      if (p.side) m.side = p.side;
+      if (p.from !== undefined) m.from = clamp(p.from, 0, 480);
+      if (p.width !== undefined) m.width = clamp(p.width, 2, 144);
+      if (p.height !== undefined) m.height = clamp(p.height, 2, 120);
+      if (p.bottom !== undefined) m.bottom = clamp(p.bottom, 0, 110);
+    },
+    removeMark(s, a: PayloadAction<string>) {
+      snapshot(s);
+      s.config.marks = (s.config.marks ?? []).filter((m) => m.id !== a.payload);
+    },
+    /** Puts an empty space of this width just before a box, so the box (and the ones after it) move clear of something on the wall. */
+    insertGapBefore(s, a: PayloadAction<{ id: string; width: number }>) {
+      const c = find(s, a.payload.id);
+      if (!c) return;
+      snapshot(s);
+      const gap = newCabinet(c.wall, c.tier, clamp(half(a.payload.width), KITCHEN_LIMITS.boxWidth.min, KITCHEN_LIMITS.boxWidth.max), 'gap');
+      gap.gapUse = 'space';
+      const i = s.config.cabinets.indexOf(c);
+      s.config.cabinets.splice(i, 0, gap);
+      s.selectedId = c.id;
     },
     setWallLength(s, a: PayloadAction<{ wall: number; length: number }>) {
       snapshot(s);
