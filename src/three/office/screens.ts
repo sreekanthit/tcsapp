@@ -124,58 +124,216 @@ export function drawWork(s: Screen, c: ScreenContent, p: number) {
   s.texture.needsUpdate = true;
 }
 
-export function drawTv(s: Screen, name: string, rows: { name: string; status: string }[], line: string) {
+/** The dark second monitor: who sits here and how far they are. */
+export function drawSide(s: Screen, name: string, status: string, p: number) {
   const { ctx, w, h } = s;
-  ctx.fillStyle = '#1d1c1a';
+  ctx.fillStyle = '#23252d';
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#c6a77b';
-  ctx.font = `600 40px "Cormorant Garamond", Georgia, serif`;
-  ctx.fillText(name, 36, 48, w - 72);
-  ctx.font = `600 27px ${FONT}`;
-  rows.forEach((r, i) => {
-    const y = 112 + i * 47;
-    ctx.fillStyle = r.status === 'Working' ? '#e3a94c' : r.status === 'Done' ? '#7fc796' : '#6f6a62';
-    ctx.beginPath();
-    ctx.arc(48, y, 10, 0, 7);
-    ctx.fill();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(r.name, 78, y);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#cfc8bb';
-    ctx.fillText(r.status, w - 36, y);
-  });
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#e8dcc6';
-  ctx.font = `500 23px ${FONT}`;
-  ctx.fillText(line, 36, h - 28, w - 72);
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 46px ${FONT}`;
+  ctx.fillText(name, 42, 92, w - 84);
+  ctx.font = `600 38px ${FONT}`;
+  ctx.fillStyle = tone(status);
+  ctx.fillText(status, 42, 166);
+  ctx.fillStyle = '#3a3d48';
+  ctx.fillRect(42, 262, w - 84, 22);
+  ctx.fillStyle = tone(status);
+  ctx.fillRect(42, 262, (w - 84) * p, 22);
   s.texture.needsUpdate = true;
 }
 
-/** Daylight and a city skyline for the office window. */
-export function skyline() {
-  const s = makeScreen(1024, 512);
+const tone = (status: string) => (status === 'Working' ? '#f0b04f' : status === 'Done' ? '#58c987' : '#9aa0ad');
+
+const TILE: Record<string, string> = { lead: '#2f6fe4', followup: '#14a38b', quotation: '#e39a2d', visit: '#d6533c', closing: '#2f9e57' };
+
+/** A simple white picture for each agent, drawn in a 100 x 100 box. */
+function icon(ctx: CanvasRenderingContext2D, id: string) {
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (id === 'lead') {
+    ctx.roundRect(20, 25, 60, 42, 10);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(32, 62);
+    ctx.lineTo(32, 82);
+    ctx.lineTo(52, 64);
+    ctx.fill();
+  } else if (id === 'followup') {
+    ctx.arc(50, 50, 28, 0, Math.PI * 2);
+    ctx.moveTo(50, 33);
+    ctx.lineTo(50, 51);
+    ctx.lineTo(62, 58);
+    ctx.stroke();
+  } else if (id === 'quotation') {
+    ctx.font = `700 66px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('\u20B9', 50, 53);
+  } else if (id === 'visit') {
+    ctx.arc(50, 42, 23, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.lineTo(50, 84);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = TILE.visit;
+    ctx.beginPath();
+    ctx.arc(50, 42, 9, 0, 7);
+    ctx.fill();
+  } else {
+    ctx.moveTo(26, 52);
+    ctx.lineTo(43, 69);
+    ctx.lineTo(75, 33);
+    ctx.stroke();
+  }
+}
+
+interface Row {
+  id: string;
+  name: string;
+  status: string;
+}
+
+function panel(s: Screen, title: string, sub: string) {
   const { ctx, w, h } = s;
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#a9cbe6');
-  sky.addColorStop(0.7, '#e6eef1');
-  sky.addColorStop(1, '#f4ead9');
-  ctx.fillStyle = sky;
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#f7f9ff');
+  bg.addColorStop(1, '#e6ebfa');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (const [base, tone] of [[230, '#c3d0d8'], [320, '#a3b2bb']] as const) {
-    for (let x = -20; x < w; ) {
-      const bw = 45 + rnd() * 70;
-      const top = base + rnd() * 110;
-      ctx.fillStyle = tone;
-      ctx.fillRect(x, top, bw, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      for (let y = top + 12; y < h; y += 20) for (let k = 8; k < bw - 10; k += 15) ctx.fillRect(x + k, y, 8, 10);
-      x += bw + rnd() * 16;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#20242f';
+  ctx.font = `700 84px ${FONT}`;
+  ctx.fillText(title, 80, 108, w - 160);
+  ctx.fillStyle = '#5b6274';
+  ctx.font = `500 42px ${FONT}`;
+  ctx.fillText(sub, 80, 190, w - 160);
+}
+
+/** Left wall: the five agents and what each is doing. */
+export function drawTeamWall(s: Screen, company: string, rows: Row[], line: string) {
+  const { ctx, w } = s;
+  panel(s, 'Sales Agents', `${company}  \u00B7  ${line}`);
+  const cw = (w - 160) / rows.length;
+  rows.forEach((r, i) => {
+    const x = 80 + i * cw;
+    const size = 210;
+    ctx.fillStyle = TILE[r.id];
+    ctx.beginPath();
+    ctx.roundRect(x, 268, size, size, 38);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x, 268);
+    ctx.scale(size / 100, size / 100);
+    icon(ctx, r.id);
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#20242f';
+    ctx.font = `700 40px ${FONT}`;
+    ctx.fillText(r.name.replace(' Agent', ''), x, 536, cw - 20);
+    ctx.fillStyle = r.status === 'Idle' ? '#6b7180' : r.status === 'Working' ? '#b36b00' : '#1f8a4c';
+    ctx.font = `600 40px ${FONT}`;
+    ctx.fillText(r.status, x, 594, cw - 20);
+    ctx.fillStyle = '#d3d9ea';
+    ctx.fillRect(x, 636, size, 14);
+    ctx.fillStyle = TILE[r.id];
+    ctx.fillRect(x, 636, r.status === 'Done' ? size : r.status === 'Working' ? size / 2 : 0, 14);
+  });
+  s.texture.needsUpdate = true;
+}
+
+/** Right wall: the draft being written now, and the list of what is ready. */
+export function drawDraftWall(s: Screen, company: string, c: ScreenContent | undefined, p: number, rows: Row[]) {
+  const { ctx, w, h } = s;
+  const all = rows.every((r) => r.status === 'Done');
+  panel(s, c?.title ?? (all ? 'Drafts ready' : 'Drafts'), c ? 'Draft, not sent' : all ? 'Check, edit and copy them below' : 'Enter the customer details to start');
+  const split = w - 640;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(80, 244, split - 130, h - 304, 28);
+  ctx.fill();
+  if (c?.kind === 'calendar' && c.date) {
+    ctx.fillStyle = '#20242f';
+    ctx.font = `700 92px ${FONT}`;
+    ctx.fillText(c.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }), 130, 400);
+    ctx.fillStyle = '#5b6274';
+    ctx.font = `500 54px ${FONT}`;
+    ctx.fillText(c.date.toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric' }), 130, 500);
+  } else if (c) {
+    ctx.fillStyle = '#20242f';
+    ctx.font = `500 37px ${FONT}`;
+    const lines = wrap(ctx, c.text, split - 230).filter((l, i, a) => l || a[i - 1]);
+    let left = Math.floor(lines.join('').length * p);
+    const shown: string[] = [];
+    for (const l of lines) {
+      if (left <= 0 && shown.length) break;
+      shown.push(l.slice(0, Math.max(0, left)));
+      left -= l.length;
+    }
+    shown.slice(-8).forEach((l, i) => ctx.fillText(l, 130, 292 + i * 47));
+  } else {
+    ctx.fillStyle = '#b08d57';
+    ctx.textAlign = 'center';
+    ctx.font = `600 104px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(company, 80 + (split - 130) / 2, 244 + (h - 304) / 2, split - 230);
+    ctx.textAlign = 'left';
+  }
+  const ready: [string, string][] = [['lead', 'First message'], ['followup', 'Follow-up'], ['quotation', 'Quotation note'], ['visit', 'Visit invitation'], ['closing', 'Next step date']];
+  ready.forEach(([id, label], i) => {
+    const y = 286 + i * 82;
+    const done = rows.find((r) => r.id === id)?.status === 'Done';
+    ctx.fillStyle = done ? '#2f9e57' : '#cfd6e8';
+    ctx.beginPath();
+    ctx.arc(split + 30, y, 27, 0, 7);
+    ctx.fill();
+    if (done) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(split + 18, y + 1);
+      ctx.lineTo(split + 27, y + 10);
+      ctx.lineTo(split + 43, y - 10);
+      ctx.stroke();
+    }
+    ctx.fillStyle = done ? '#20242f' : '#5b6274';
+    ctx.font = `600 46px ${FONT}`;
+    ctx.fillText(label, split + 82, y, 480);
+  });
+  s.texture.needsUpdate = true;
+}
+
+/** Two abstract pictures for the walls. */
+export function wallArt(kind: 1 | 2) {
+  const s = makeScreen(460, 610);
+  const { ctx, w, h } = s;
+  ctx.fillStyle = kind === 1 ? '#f3ece1' : '#e8a93a';
+  ctx.fillRect(0, 0, w, h);
+  if (kind === 1) {
+    for (const [c, x, y, r] of [['#d9653b', 300, 210, 150], ['#23242a', 150, 380, 130], ['#e8a93a', 330, 470, 95]] as const) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 7);
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = '#f6f1e8';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.55, h * 0.55, 185, 240, 0.3, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#23242a';
+    ctx.lineWidth = 9;
+    for (let r = 20; r < 175; r += 21) {
+      ctx.beginPath();
+      ctx.ellipse(w * 0.55, h * 0.55, r, r * 1.3, 0.3, 0, 7);
+      ctx.stroke();
     }
   }
+  s.texture.needsUpdate = true;
   return s.texture;
 }

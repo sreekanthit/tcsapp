@@ -192,7 +192,7 @@ export default function SalesAgentsPage() {
 
       <Box ref={office} sx={{ mb: 2.5 }}>
         <OfficeFallback>
-          <Suspense fallback={<Box sx={{ height: { xs: 300, sm: 400, lg: 500 }, borderRadius: '18px', bgcolor: '#e9e1d3' }} />}>
+          <Suspense fallback={<Box sx={{ height: { xs: 340, sm: 480, lg: 640 }, borderRadius: '18px', bgcolor: '#1b1d27' }} />}>
             <OfficeStage status={status} step={step} stepText={stepText} content={now && writing ? screenFor(now.id, step, form, writing) : undefined} company={BRAND.name} owner={BRAND.isOwner} stepMs={STEP_MS} caption={now ? `${now.name}: ${stepText}` : ''} />
           </Suspense>
         </OfficeFallback>

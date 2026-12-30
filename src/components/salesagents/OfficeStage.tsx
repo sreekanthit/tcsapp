@@ -15,9 +15,9 @@ export default function OfficeStage({ caption, ...scene }: Omit<OfficeSceneProps
     return () => io.disconnect();
   }, []);
   return (
-    <Box ref={box} data-testid="sales-office" role="img" aria-label={caption || 'The sales team at their desks'} sx={{ position: 'relative', isolation: 'isolate', height: { xs: 300, sm: 400, lg: 500 }, borderRadius: '18px', overflow: 'hidden', bgcolor: '#e9e1d3' }}>
+    <Box ref={box} data-testid="sales-office" role="img" aria-label={caption || 'The sales team at their desks'} sx={{ position: 'relative', isolation: 'isolate', height: { xs: 340, sm: 480, lg: 640 }, borderRadius: '18px', overflow: 'hidden', bgcolor: '#1b1d27' }}>
       <Suspense fallback={<Box sx={{ height: '100%', display: 'grid', placeItems: 'center' }}><CircularProgress color="secondary" /></Box>}>
-        <Canvas shadows dpr={[1, 1.75]} frameloop={seen ? 'always' : 'never'} camera={{ fov: 34, near: 0.05, far: 40, position: [0, 2.3, 6.5] }}>
+        <Canvas shadows dpr={[1, 1.75]} frameloop={seen ? 'always' : 'never'} camera={{ fov: 22, near: 0.5, far: 80, position: [11, 11, 11] }}>
           <OfficeScene {...scene} still={still} />
         </Canvas>
       </Suspense>
