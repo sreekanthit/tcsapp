@@ -18,6 +18,7 @@ export const RELEASES: Release[] = [
     items: [
       'New "Sales Agents" in the left menu under Work. Enter the customer name, phone, flat size, budget and requirement, then press Start Sales Agents.',
       'Five agents work one after the other: Lead, Follow-up, Quotation, Visit and Closing. Each card shows its status and last task.',
+      'A 3D office shows the five people at their desks with computers and mobiles. The camera goes to whoever is working. "Skip to the drafts" ends it early.',
       'You get a WhatsApp first message, an office or site visit invitation, a follow-up message for tomorrow and a next step date.',
       'If the size or budget is missing, the agents ask for it and do not start. Nothing is sent: the drafts are yours to edit and copy.',
     ],

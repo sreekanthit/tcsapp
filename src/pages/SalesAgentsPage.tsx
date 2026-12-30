@@ -1,10 +1,11 @@
 /**
  * SALES AGENTS. Enter a customer and press Start: five agents work one after the other
- * (Working, step text, Done) and leave three message drafts and the next step date.
+ * (Working, step text, Done) and leave three message drafts and the next step date. A 3D
+ * office shows each one at work; the cards below it say the same in words.
  * Anything missing is asked for, not guessed. Nothing is sent from here: drafts are only
  * shown, edited and copied.
  */
-import { useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, Card, Chip, Grid, LinearProgress, Stack, TextField, Typography } from '@mui/material';
 import LeadIcon from '@mui/icons-material/PersonSearchOutlined';
 import FollowIcon from '@mui/icons-material/EventRepeatOutlined';
@@ -22,10 +23,14 @@ import {
   EMPTY_INPUT, SALES_AGENTS, buildSalesPlan, longDay, questionsFor,
   type SalesAgentId, type SalesInput, type SalesPlan, type SalesQuestions,
 } from '../features/salesagents/salesAgents';
+import type { ScreenContent } from '../three/office/screens';
 import { brand } from '../theme';
 
+const OfficeStage = lazy(() => import('../components/salesagents/OfficeStage'));
+
 type Status = 'Idle' | 'Working' | 'Done';
-const STEP_MS = 900;
+/** Long enough to watch each step; the person can skip ahead. */
+const STEP_MS = 2600;
 const LAST_TASKS = 'cubik.salesagents.lastTasks';
 
 const ICONS: Record<SalesAgentId, JSX.Element> = {
@@ -36,6 +41,21 @@ const TONE: Record<Status, { bg: string; fg: string }> = {
   Working: { bg: '#fbefd8', fg: '#8a5a12' },
   Done: { bg: '#dff3e3', fg: '#24733d' },
 };
+/** What is on the computer or mobile of the agent in each step: the real drafts being written. */
+function screenFor(id: SalesAgentId, step: number, form: SalesInput, plan: SalesPlan): ScreenContent {
+  const draft = (k: string) => plan.drafts.find((d) => d.id === k)!;
+  const message = (k: string): ScreenContent => ({ kind: 'message', title: draft(k).title, text: draft(k).text });
+  const details: ScreenContent = { kind: 'details', title: 'Customer details', text: `Name: ${form.name}\nFlat size: ${form.flatSize}\nBudget: ${form.budget}\nRequirement: ${form.requirement}` };
+  const calendar: ScreenContent = { kind: 'calendar', title: 'Next step date', text: '', date: plan.nextStep.date };
+  switch (id) {
+    case 'lead': return step ? message('first') : details;
+    case 'followup': return message('followup');
+    case 'quotation': return step ? { kind: 'details', title: 'Quotation note', text: plan.brief } : details;
+    case 'visit': return step ? message('visit') : calendar;
+    default: return calendar;
+  }
+}
+
 const allIdle = () => Object.fromEntries(SALES_AGENTS.map((a) => [a.id, 'Idle'])) as Record<SalesAgentId, Status>;
 
 function loadTasks(): Partial<Record<SalesAgentId, string>> {
@@ -46,17 +66,32 @@ function loadTasks(): Partial<Record<SalesAgentId, string>> {
   }
 }
 
+/** If this device cannot show 3D, the office is left out and the cards below still do the whole job. */
+class OfficeFallback extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <Alert severity="info">The office view cannot be shown on this device. The agents work as usual below.</Alert> : this.props.children;
+  }
+}
+
 export default function SalesAgentsPage() {
   const notify = useNotify();
   const company = useAppSelector((s) => s.pricing.rules.company);
   const [form, setForm] = useState<SalesInput>(EMPTY_INPUT);
   const [questions, setQuestions] = useState<SalesQuestions>({});
   const [status, setStatus] = useState(allIdle);
-  const [step, setStep] = useState('');
+  const [step, setStep] = useState(0);
+  const [writing, setWriting] = useState<SalesPlan | null>(null);
   const [tasks, setTasks] = useState(loadTasks);
   const [running, setRunning] = useState(false);
   const [plan, setPlan] = useState<SalesPlan | null>(null);
   const alive = useRef(true);
+  const skip = useRef<(() => void) | null>(null);
+  const hurry = useRef(false);
+  const office = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
 
   // Leaving the screen stops the run.
@@ -87,12 +122,19 @@ export default function SalesAgentsPage() {
     const done = { ...tasks };
     setPlan(null);
     setStatus(allIdle());
+    setWriting(next);
     setRunning(true);
+    hurry.current = false;
+    office.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     for (const a of SALES_AGENTS) {
       setStatus((s) => ({ ...s, [a.id]: 'Working' }));
-      for (const text of a.steps) {
-        setStep(text);
-        await new Promise((ok) => setTimeout(ok, STEP_MS));
+      for (let i = 0; i < a.steps.length; i++) {
+        setStep(i);
+        if (!hurry.current)
+          await new Promise<void>((ok) => {
+            const timer = setTimeout(ok, STEP_MS);
+            skip.current = () => { clearTimeout(timer); ok(); };
+          });
         if (!alive.current) return;
       }
       done[a.id] = a.task(name);
@@ -104,7 +146,7 @@ export default function SalesAgentsPage() {
       }
       setStatus((s) => ({ ...s, [a.id]: 'Done' }));
     }
-    setStep('');
+    setStep(0);
     setRunning(false);
     setPlan(next);
   };
@@ -119,6 +161,8 @@ export default function SalesAgentsPage() {
     }
   };
 
+  const now = SALES_AGENTS.find((a) => status[a.id] === 'Working');
+  const stepText = now?.steps[step] ?? '';
   const asked = Object.values(questions).filter(Boolean).length;
   const field = (k: keyof SalesInput, label: string, placeholder: string, extra: { required?: boolean; type?: string } = {}) => (
     <TextField fullWidth label={label} placeholder={placeholder} value={form[k]} onChange={set(k)} disabled={running} error={!!questions[k]} helperText={questions[k]} {...extra} />
@@ -141,9 +185,18 @@ export default function SalesAgentsPage() {
           <Button type="submit" variant="contained" color="primary" size="large" startIcon={<StartIcon />} disabled={running}>
             {running ? 'Agents are working' : 'Start Sales Agents'}
           </Button>
+          {running && <Button onClick={() => { hurry.current = true; skip.current?.(); }}>Skip to the drafts</Button>}
           <Typography variant="body2" color="text.secondary">Drafts only. No message is sent from this screen.</Typography>
         </Stack>
       </Card>
+
+      <Box ref={office} sx={{ mb: 2.5 }}>
+        <OfficeFallback>
+          <Suspense fallback={<Box sx={{ height: { xs: 300, sm: 400, lg: 500 }, borderRadius: '18px', bgcolor: '#e9e1d3' }} />}>
+            <OfficeStage status={status} step={step} stepText={stepText} content={now && writing ? screenFor(now.id, step, form, writing) : undefined} company={BRAND.name} owner={BRAND.isOwner} stepMs={STEP_MS} caption={now ? `${now.name}: ${stepText}` : ''} />
+          </Suspense>
+        </OfficeFallback>
+      </Box>
 
       <Box aria-live="polite" sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(5, 1fr)' }, mb: 2.5 }}>
         {SALES_AGENTS.map((a) => {
@@ -158,7 +211,7 @@ export default function SalesAgentsPage() {
               <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{a.name}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ fontSize: 12.5 }}>{a.role}</Typography>
               <Typography sx={{ mt: 1.2, fontSize: 12.5, overflowWrap: 'anywhere' }}>
-                {st === 'Working' ? `${step}…` : <><Box component="span" sx={{ color: brand.muted }}>Last task: </Box>{tasks[a.id] ?? 'None yet'}</>}
+                {st === 'Working' ? `${stepText}…` : <><Box component="span" sx={{ color: brand.muted }}>Last task: </Box>{tasks[a.id] ?? 'None yet'}</>}
               </Typography>
             </Card>
           );

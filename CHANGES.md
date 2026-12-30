@@ -17,7 +17,12 @@
 3. Result: WhatsApp first message, office or site visit invitation, follow-up message for tomorrow,
    next step date, and a short quotation note without a price.
 4. A missing or unclear name, size, budget or requirement is asked for; the agents do not start.
-5. Nothing is sent and nothing is saved on the lead. Drafts can be edited and copied. The rules run
+5. A 3D office (`src/three/office`) shows the agents at work: five people at desks with computers,
+   mobiles, papers and a wall TV. The computers show the real drafts being written. "Skip to the
+   drafts" ends it early. A device without 3D shows only the cards. With "reduce motion" on, the
+   camera stays still. The people are Microsoft Rocketbox models (MIT licence, about 3 MB,
+   `public/models/office-team`), so nothing is loaded from the internet.
+6. Nothing is sent and nothing is saved on the lead. Drafts can be edited and copied. The rules run
    in the browser: no AI key is used.
 
 # 1.23.0 (23 Dec 2026): Room size, L from either side, dark studio and Draw a unit
