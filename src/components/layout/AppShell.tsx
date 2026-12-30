@@ -20,6 +20,7 @@ import TvIcon from '@mui/icons-material/TvOutlined';
 import TempleIcon from '@mui/icons-material/TempleHinduOutlined';
 import HouseIcon from '@mui/icons-material/HomeWorkOutlined';
 import AgentIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import SalesAgentsIcon from '@mui/icons-material/SupportAgentOutlined';
 import LayoutIcon from '@mui/icons-material/DashboardCustomizeOutlined';
 import PlanIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import HomeIcon from '@mui/icons-material/GridViewRounded';
@@ -84,6 +85,7 @@ const SECTIONS: { title: string; entries: NavEntry[] }[] = [
     title: 'Work',
     entries: [
       { to: '/', label: 'Dashboard', icon: <HomeIcon /> },
+      { to: '/sales-agents', label: 'Sales Agents', icon: <SalesAgentsIcon /> },
       {
         key: 'leads',
         label: 'Leads',

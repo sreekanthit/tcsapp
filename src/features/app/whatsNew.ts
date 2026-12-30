@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.24.0',
+    date: '30 Dec 2026',
+    title: 'Sales Agents',
+    items: [
+      'New "Sales Agents" in the left menu under Work. Enter the customer name, phone, flat size, budget and requirement, then press Start Sales Agents.',
+      'Five agents work one after the other: Lead, Follow-up, Quotation, Visit and Closing. Each card shows its status and last task.',
+      'You get a WhatsApp first message, an office or site visit invitation, a follow-up message for tomorrow and a next step date.',
+      'If the size or budget is missing, the agents ask for it and do not start. Nothing is sent: the drafts are yours to edit and copy.',
+    ],
+  },
+  {
     version: '1.23.0',
     date: '23 Dec 2026',
     title: 'Room size, L from either side, dark studio and Draw a unit',

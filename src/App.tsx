@@ -29,6 +29,7 @@ const ModulePage = lazy(() => import('./pages/ModulePage'));
 const FloorPlanPage = lazy(() => import('./pages/FloorPlanPage'));
 const PlansPage = lazy(() => import('./pages/PlansPage'));
 const DesignAgentPage = lazy(() => import('./pages/DesignAgentPage'));
+const SalesAgentsPage = lazy(() => import('./pages/SalesAgentsPage'));
 const QuoteLayoutPage = lazy(() => import('./pages/QuoteLayoutPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const LeadsPage = lazy(() => import('./pages/LeadsPage'));
@@ -113,6 +114,7 @@ export default function App() {
           <Route path="/house/:customerId" element={<HousePage />} />
           <Route path="/plans" element={<PlansPage />} />
           <Route path="/design-agent" element={<DesignAgentPage />} />
+          <Route path="/sales-agents" element={<SalesAgentsPage />} />
           <Route path="/quote-layout" element={<QuoteLayoutPage />} />
           <Route path="/modules/:module" element={<ModulePage />} />
           <Route path="/admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />

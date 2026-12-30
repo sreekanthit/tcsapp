@@ -1,3 +1,25 @@
+# 1.24.0 (30 Dec 2026): Sales Agents
+
+## How to update
+
+1. Close the app and any terminal running it.
+2. Start Docker Desktop and wait until it says it is running, then in the project folder run
+   `docker compose up -d`.
+3. In the project folder: `git pull`, then `npm run build`. No new packages, no database change.
+4. Open the app with `npm start` and go to http://localhost:4000.
+
+## What changed
+
+1. New Sales Agents screen (`/sales-agents`, in the Work menu). Enter customer name, phone
+   (optional), flat size, budget and requirement, then press Start Sales Agents.
+2. Lead, Follow-up, Quotation, Visit and Closing agents work one after the other. Each card shows
+   Idle, Working (with the step) or Done, and its last task.
+3. Result: WhatsApp first message, office or site visit invitation, follow-up message for tomorrow,
+   next step date, and a short quotation note without a price.
+4. A missing or unclear name, size, budget or requirement is asked for; the agents do not start.
+5. Nothing is sent and nothing is saved on the lead. Drafts can be edited and copied. The rules run
+   in the browser: no AI key is used.
+
 # 1.23.0 (23 Dec 2026): Room size, L from either side, dark studio and Draw a unit
 
 ## How to update
