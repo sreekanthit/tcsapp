@@ -1,3 +1,10 @@
+# Fix (31 Dec 2026): first sign-in on a new computer
+
+`npm --prefix server run db:seed` stopped with `unrecognized configuration parameter "app.company_id"`
+on a new database, so no first administrator was made and every sign-in said "Incorrect email or
+password". It works again. To set your own password afterwards:
+`npm --prefix server run reset-password`. Neither command removes any data.
+
 # 1.24.0 (30 Dec 2026): Sales Agents
 
 ## How to update

@@ -11,17 +11,16 @@
  */
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
-import { PrismaClient } from '@prisma/client';
+// The app's own client: every new row is stamped with the owner company (The Cubik Spaces).
+import { prisma, prismaAll } from '../services/prisma.js';
 import { DEFAULT_KITCHEN_PRICING, DEFAULT_MATERIALS, DEFAULT_PRICING, WARDROBE_MODELS } from '../services/shared.js';
 import { pricingToDb } from '../services/mappers.js';
-
-const prisma = new PrismaClient();
 
 async function main() {
   // ---------- Admin user ----------
   const email = (process.env.SEED_ADMIN_EMAIL ?? 'admin@cubikspaces.in').toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe@123';
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const existing = await prismaAll.user.findUnique({ where: { email } });
   if (!existing) {
     await prisma.user.create({ data: { email, name: process.env.SEED_ADMIN_NAME ?? 'Cubik Admin', role: 'admin', passwordHash: await bcrypt.hash(password, 12) } });
     console.log(`✔ Admin user created: ${email}`);
@@ -94,4 +93,4 @@ main()
     }
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => prismaAll.$disconnect());
