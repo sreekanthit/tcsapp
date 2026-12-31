@@ -2,8 +2,8 @@
  * SALES AGENTS. Enter a customer and press Start: five agents work one after the other
  * (Working, step text, Done) and leave three message drafts and the next step date. A 3D
  * office shows each one at work; the cards below it say the same in words.
- * Anything missing is asked for, not guessed. Nothing is sent from here: drafts are only
- * shown, edited and copied.
+ * Anything missing is asked for, not guessed. Nothing is sent from here: a draft is edited, copied
+ * or opened in WhatsApp with the text filled in, and the person presses send there.
  */
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, Card, Chip, Grid, LinearProgress, Stack, TextField, Typography } from '@mui/material';
@@ -15,12 +15,13 @@ import ClosingIcon from '@mui/icons-material/HandshakeOutlined';
 import StartIcon from '@mui/icons-material/PlayArrowRounded';
 import CopyIcon from '@mui/icons-material/ContentCopyRounded';
 import DateIcon from '@mui/icons-material/EventAvailableOutlined';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import { PageHeader } from '../components/common/PageHeader';
 import { useNotify } from '../components/common/Notifier';
 import { useAppSelector } from '../hooks/store';
 import { BRAND, companyPhone } from '../features/brand';
 import {
-  EMPTY_INPUT, SALES_AGENTS, buildSalesPlan, longDay, questionsFor,
+  EMPTY_INPUT, SALES_AGENTS, buildSalesPlan, longDay, questionsFor, whatsappDraftLink, whatsappNumber,
   type SalesAgentId, type SalesInput, type SalesPlan, type SalesQuestions,
 } from '../features/salesagents/salesAgents';
 import type { ScreenContent } from '../three/office/screens';
@@ -88,6 +89,8 @@ export default function SalesAgentsPage() {
   const [tasks, setTasks] = useState(loadTasks);
   const [running, setRunning] = useState(false);
   const [plan, setPlan] = useState<SalesPlan | null>(null);
+  /** Who the drafts on screen are for; kept apart from the form, which may already hold the next customer. */
+  const [to, setTo] = useState({ name: '', phone: '' });
   const alive = useRef(true);
   const skip = useRef<(() => void) | null>(null);
   const hurry = useRef(false);
@@ -148,6 +151,7 @@ export default function SalesAgentsPage() {
     }
     setStep(0);
     setRunning(false);
+    setTo({ name, phone: form.phone });
     setPlan(next);
   };
 
@@ -161,6 +165,7 @@ export default function SalesAgentsPage() {
     }
   };
 
+  const waNumber = whatsappNumber(to.phone);
   const now = SALES_AGENTS.find((a) => status[a.id] === 'Working');
   const stepText = now?.steps[step] ?? '';
   const asked = Object.values(questions).filter(Boolean).length;
@@ -186,7 +191,7 @@ export default function SalesAgentsPage() {
             {running ? 'Agents are working' : 'Start Sales Agents'}
           </Button>
           {running && <Button onClick={() => { hurry.current = true; skip.current?.(); }}>Skip to the drafts</Button>}
-          <Typography variant="body2" color="text.secondary">Drafts only. No message is sent from this screen.</Typography>
+          <Typography variant="body2" color="text.secondary">Nothing is sent by itself. You press send in WhatsApp.</Typography>
         </Stack>
       </Card>
 
@@ -230,7 +235,11 @@ export default function SalesAgentsPage() {
               </Box>
             </Stack>
           </Card>
-          <Typography sx={{ fontWeight: 700, mb: 1 }}>{plan.drafts.length} drafts ready</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="space-between" alignItems={{ sm: 'flex-start' }} sx={{ mb: 1.5 }}>
+            <Typography sx={{ fontWeight: 700 }}>{plan.drafts.length} drafts ready</Typography>
+            <TextField size="small" type="tel" label={`WhatsApp number of ${to.name}`} placeholder="98765 43210" value={to.phone} onChange={(e) => setTo((t) => ({ ...t, phone: e.target.value }))} error={!!to.phone.trim() && !waNumber}
+              helperText={waNumber ? `Opens the chat with +${waNumber}` : to.phone.trim() ? 'This number does not look complete.' : 'Enter the number to open WhatsApp.'} sx={{ width: { sm: 300 } }} />
+          </Stack>
           <Grid container spacing={2}>
             {plan.drafts.map((d) => (
               <Grid item xs={12} lg={4} key={d.id}>
@@ -240,7 +249,10 @@ export default function SalesAgentsPage() {
                     <Chip size="small" label="Draft" />
                   </Stack>
                   <TextField fullWidth multiline minRows={8} value={d.text} onChange={(e) => editDraft(d.id, e.target.value)} inputProps={{ 'aria-label': d.title }} />
-                  <Button size="small" startIcon={<CopyIcon />} onClick={() => void copy(d.text)} sx={{ mt: 1 }}>Copy message</Button>
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.2 }}>
+                    <Button size="small" variant="contained" startIcon={<WhatsAppIcon />} disabled={!waNumber || !d.text.trim()} component="a" href={waNumber ? whatsappDraftLink(waNumber, d.text) : undefined} target="_blank" rel="noopener noreferrer" sx={{ bgcolor: '#1f7a47', '&:hover': { bgcolor: '#185f37' } }}>Open in WhatsApp</Button>
+                    <Button size="small" startIcon={<CopyIcon />} onClick={() => void copy(d.text)}>Copy message</Button>
+                  </Stack>
                 </Card>
               </Grid>
             ))}

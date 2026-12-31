@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.24.1',
+    date: '31 Dec 2026',
+    title: 'Sales Agents: open a draft in WhatsApp',
+    items: [
+      'Every draft in Sales Agents has an "Open in WhatsApp" button. It opens the customer\'s chat with the message filled in. You check it and press send there; nothing is sent by itself.',
+      'Type the number with or without +91. If it is missing, you can add it above the drafts.',
+    ],
+  },
+  {
     version: '1.24.0',
     date: '30 Dec 2026',
     title: 'Sales Agents',

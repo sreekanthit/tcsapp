@@ -33,17 +33,31 @@ export type SalesQuestions = Partial<Record<keyof SalesInput, string>>;
 
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
 
+/**
+ * The number in the form WhatsApp needs (country code, digits only), or null when it is not a full
+ * number. Indian mobiles may be typed with or without +91, 91 or 0; other countries need the +.
+ */
+export function whatsappNumber(raw: string): string | null {
+  const abroad = /^\s*(\+|00)/.test(raw);
+  const d = raw.replace(/\D/g, '').replace(/^0+/, '');
+  const local = d.length === 12 && d.startsWith('91') ? d.slice(2) : d;
+  if (/^[6-9]\d{9}$/.test(local) && !(abroad && d.length === 10)) return `91${local}`;
+  return abroad && !d.startsWith('91') && d.length >= 8 && d.length <= 15 ? d : null;
+}
+
+/** Opens the chat with the draft typed in; takes a number from whatsappNumber(), which already has its country code. */
+export const whatsappDraftLink = (number: string, text: string) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+
 const FLAT_SIZE = /\d(\.\d)?\s*-?\s*(bhk|rk|bed)|\d{3,}|\b(studio|villa|duplex|triplex|penthouse)\b/i;
 const MONEY_UNIT = /\d\s*(l|lac|lacs|lakh|lakhs|k|cr|crore|crores|thousand)\b/i;
 
-/** What must be asked before the agents start. Nothing is guessed. Phone is optional: nothing is sent. */
+/** What must be asked before the agents start. Nothing is guessed. Phone is only needed to open WhatsApp. */
 export function questionsFor(raw: SalesInput): SalesQuestions {
   const q: SalesQuestions = {};
   const budget = clean(raw.budget);
   const digits = budget.replace(/[^\d.]/g, '');
-  const phone = raw.phone.replace(/\D/g, '');
   if (!clean(raw.name)) q.name = "What is the customer's name?";
-  if (raw.phone.trim() && (phone.length < 10 || phone.length > 13)) q.phone = 'This number does not look complete. Please check it, or leave it empty.';
+  if (raw.phone.trim() && !whatsappNumber(raw.phone)) q.phone = 'This number does not look complete. Please check it, or leave it empty.';
   if (!clean(raw.flatSize)) q.flatSize = 'What is the flat size? For example 2BHK, 3BHK or 1450 sq.ft.';
   else if (!FLAT_SIZE.test(raw.flatSize)) q.flatSize = 'Please give the size as BHK or sq.ft, for example 3BHK or 1450 sq.ft.';
   if (!budget) q.budget = 'What is the budget? For example 10 lakhs.';

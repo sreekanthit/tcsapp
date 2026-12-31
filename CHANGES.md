@@ -1,3 +1,12 @@
+# 1.24.1 (31 Dec 2026): Open a Sales Agents draft in WhatsApp
+
+Update the same way as 1.24.0 below. No new packages, no database change.
+
+1. Every draft has an "Open in WhatsApp" button: it opens the customer's chat (a `wa.me` link) with
+   the text filled in, after any edits. The person presses send there. Nothing is sent by the app.
+2. Indian numbers work with or without +91, 91 or 0. Without a full number the button is off, and
+   the number can be typed above the drafts.
+
 # Fix (31 Dec 2026): first sign-in on a new computer
 
 `npm --prefix server run db:seed` stopped with `unrecognized configuration parameter "app.company_id"`
