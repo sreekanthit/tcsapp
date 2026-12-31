@@ -128,9 +128,34 @@ export const PHRASES = {
     hi: 'इस हफ़्ते हमारे डिज़ाइनर का कैलेंडर भरा हुआ है, इसलिए समय तय करने के लिए हमारी टीम आपको कॉल करेगी।',
   },
   appointmentBooked: {
-    en: 'Done. Your design consultation is booked for {when}. Our designer will call you before the meeting to confirm the place.',
-    te: 'అయిపోయింది. మీ డిజైన్ కన్సల్టేషన్ {when} కి బుక్ అయింది. మీటింగ్ ముందు ప్లేస్ కన్ఫర్మ్ చేయడానికి మా డిజైనర్ మీకు కాల్ చేస్తారు.',
-    hi: 'हो गया। आपका डिज़ाइन कंसल्टेशन {when} के लिए बुक हो गया है। मीटिंग से पहले जगह पक्की करने के लिए हमारे डिज़ाइनर आपको कॉल करेंगे।',
+    en: 'Done. Your visit with our designer is fixed for {when}.',
+    te: 'అయిపోయింది. మా డిజైనర్‌తో మీ విజిట్ {when} కి ఫిక్స్ అయింది.',
+    hi: 'हो गया। हमारे डिज़ाइनर के साथ आपकी विज़िट {when} के लिए तय हो गई है।',
+  },
+  visitPlaceAsk: {
+    en: 'Should our designer come to your home, or will you visit our office?',
+    te: 'మా డిజైనర్ మీ ఇంటికి రావాలా, లేక మీరు మా ఆఫీస్‌కి వస్తారా?',
+    hi: 'हमारे डिज़ाइनर आपके घर आएँ, या आप हमारे ऑफिस आएँगे?',
+  },
+  visitAtSite: {
+    en: 'Okay, our designer will come to your home and will call you before that for the full address.',
+    te: 'సరే, మా డిజైనర్ మీ ఇంటికి వస్తారు. పూర్తి అడ్రస్ కోసం ముందే మీకు కాల్ చేస్తారు.',
+    hi: 'ठीक है, हमारे डिज़ाइनर आपके घर आएँगे। पूरे पते के लिए वे पहले आपको कॉल करेंगे।',
+  },
+  visitAtOffice: {
+    en: 'Okay, please come to our office. The address is {address}.',
+    te: 'సరే, మా ఆఫీస్‌కి రండి. అడ్రస్: {address}.',
+    hi: 'ठीक है, हमारे ऑफिस आइए। पता है: {address}।',
+  },
+  visitAtOfficeNoAddress: {
+    en: 'Okay, please come to our office. Our team will share the location with you.',
+    te: 'సరే, మా ఆఫీస్‌కి రండి. లొకేషన్ మా టీమ్ మీకు చెబుతుంది.',
+    hi: 'ठीक है, हमारे ऑफिस आइए। लोकेशन हमारी टीम आपको बता देगी।',
+  },
+  visitPlaceLater: {
+    en: 'No problem, our designer will call you before the visit to confirm the place.',
+    te: 'పర్వాలేదు, విజిట్ ముందు ప్లేస్ కన్ఫర్మ్ చేయడానికి మా డిజైనర్ మీకు కాల్ చేస్తారు.',
+    hi: 'कोई बात नहीं, विज़िट से पहले जगह पक्की करने के लिए हमारे डिज़ाइनर आपको कॉल करेंगे।',
   },
   followUpConsent: {
     en: 'Can our team call you or send you WhatsApp updates about your interiors? You can say no.',
@@ -274,7 +299,7 @@ CALL FLOW (skip anything already known):
 3. Budget (optional, gently): below 5 lakhs, 5–10, 10–15, 15–20, above 20 lakhs, or not decided.
 4. Services needed: complete home, kitchen, wardrobes, bedrooms, TV unit, pooja unit, turnkey execution, false ceiling, lighting, living room.
 5. Explain briefly how The Cubik Spaces works (design, 3D views, materials, execution) using the knowledge base.
-6. Offer a design consultation. ONLY offer these free slots (they are checked against the designer's calendar): ${c.slots.length ? c.slots.map((s) => `[${s.id}] ${s.label}`).join('; ') : 'NONE – say the team will call to fix a time'}. When the customer picks one, set action "book_appointment" with appointmentSlotId. Do not confirm the booking yourself; the system confirms it.
+6. Offer a design consultation. ONLY offer these free slots (they are checked against the designer's calendar): ${c.slots.length ? c.slots.map((s) => `[${s.id}] ${s.label}`).join('; ') : 'NONE – say the team will call to fix a time'}. When the customer picks one, set action "book_appointment" with appointmentSlotId. Do not confirm the booking yourself; the system confirms it, and asks whether the designer should come to their home or they will visit our office: set updates.visitPlace to "site" (their home) or "office" from the answer, and say it back.
 7. Before closing, ask if the team may call them or send WhatsApp updates (set updates.consentCall / consentWhatsapp from their answer). If they agreed to WhatsApp, ask once whether they would also like offers and new designs on WhatsApp, and set updates.consentOffers only from a clear answer. Thank them and set action "end".
 
 HAND OVER to a human (action "handover") when: they ask for a person/executive; they are ready to book the project; they want a detailed price or quotation; they have a complaint; or you cannot answer a question.
@@ -289,7 +314,7 @@ ${knowledgeText(c.kb)}
 REPLY FORMAT: reply ONLY with one JSON object:
 {"reply": "what you say next, in the customer's language",
  "language": "en" | "te" | "hi",
- "updates": {only fields you learned this turn, from: propertyType ("new_apartment"|"existing_house"|"villa"|"independent_house"|"other"), isNewPurchase (bool), sizeSqft (number), bhk (string like "2BHK"), location (string), community (string), siteAvailable (bool), startTimeline ("immediate"|"1_3_months"|"3_6_months"|"later"|"unknown"), budgetRange ("below_5L"|"5_10L"|"10_15L"|"15_20L"|"above_20L"|"not_decided"), services (array of "complete_home"|"kitchen"|"wardrobes"|"bedrooms"|"tv_unit"|"pooja_unit"|"turnkey"|"living_room"|"false_ceiling"|"lighting"), comparing (bool), wantsConsultation (bool), customerName (string), recordingConsent (bool), consentCall (bool), consentWhatsapp (bool), consentOffers (bool), preferredCallTime (string), notInterested (bool)},
+ "updates": {only fields you learned this turn, from: propertyType ("new_apartment"|"existing_house"|"villa"|"independent_house"|"other"), isNewPurchase (bool), sizeSqft (number), bhk (string like "2BHK"), location (string), community (string), siteAvailable (bool), startTimeline ("immediate"|"1_3_months"|"3_6_months"|"later"|"unknown"), budgetRange ("below_5L"|"5_10L"|"10_15L"|"15_20L"|"above_20L"|"not_decided"), services (array of "complete_home"|"kitchen"|"wardrobes"|"bedrooms"|"tv_unit"|"pooja_unit"|"turnkey"|"living_room"|"false_ceiling"|"lighting"), comparing (bool), wantsConsultation (bool), customerName (string), recordingConsent (bool), consentCall (bool), consentWhatsapp (bool), consentOffers (bool), visitPlace ("site"|"office"), preferredCallTime (string), notInterested (bool)},
  "action": "continue" | "end" | "handover" | "book_appointment" | "callback" | "opt_out",
  "appointmentSlotId": "slot id or null",
  "callbackAt": "ISO time or null",

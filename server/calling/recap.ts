@@ -40,6 +40,8 @@ const L = {
   budget: { en: 'Budget', te: 'బడ్జెట్', hi: 'बजट' },
   work: { en: 'Work', te: 'పని', hi: 'काम' },
   consult: { en: 'Design consultation booked', te: 'డిజైన్ కన్సల్టేషన్ బుక్ అయింది', hi: 'डिज़ाइन कंसल्टेशन बुक है' },
+  site: { en: 'at your home', te: 'మీ ఇంటి దగ్గర', hi: 'आपके घर पर' },
+  office: { en: 'at our office', te: 'మా ఆఫీస్‌లో', hi: 'हमारे ऑफिस में' },
   callback: { en: 'We will call you back', te: 'మేము మళ్ళీ కాల్ చేస్తాము', hi: 'हम आपको दोबारा कॉल करेंगे' },
   team: { en: 'Our consultant will call you with the details you asked for.', te: 'మీరు అడిగిన వివరాలతో మా కన్సల్టెంట్ మీకు కాల్ చేస్తారు.', hi: 'आपने जो जानकारी माँगी, उसके साथ हमारे कंसल्टेंट आपको कॉल करेंगे।' },
   price: {
@@ -56,7 +58,7 @@ export function customerRecap(c: Collected, lang: Lang, o: { appointmentAt?: str
   if (c.startTimeline && c.startTimeline !== 'unknown') parts.push(`${L.start[lang]}: ${v(c.startTimeline, lang)}.`);
   if (c.budgetRange && c.budgetRange !== 'not_decided') parts.push(`${L.budget[lang]}: ${v(c.budgetRange, lang)}.`);
   if (c.services?.length) parts.push(`${L.work[lang]}: ${c.services.map((s) => v(s, lang)).join(', ')}.`);
-  if (o.appointmentAt) parts.push(`${L.consult[lang]}: ${formatIndia(new Date(o.appointmentAt), lang)}.`);
+  if (o.appointmentAt) parts.push(`${L.consult[lang]}: ${formatIndia(new Date(o.appointmentAt), lang)}${c.visitPlace ? `, ${L[c.visitPlace][lang]}` : ''}.`);
   else if (o.callbackAt) parts.push(`${L.callback[lang]}: ${formatIndia(new Date(o.callbackAt), lang)}.`);
   if (o.handover) parts.push(L.team[lang]);
   // The starting price goes in only once the partners have approved it (knowledge base).

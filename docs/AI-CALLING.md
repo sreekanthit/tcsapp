@@ -99,6 +99,14 @@ WhatsApp templates to create (one per language you want, names go in .env):
 - Update (category **Utility**, used for call summaries and site updates): "Hi {{1}}, an update from The Cubik Spaces: {{2}} Reply STOP to stop messages."
 - Offer (category **Marketing**): "Hi {{1}}, {{2}} – The Cubik Spaces. Reply STOP to stop offers."
 
+### AI call from Sales Agents
+
+Sales Agents, "AI call to customer": enter the name and an Indian mobile number and choose the language.
+"Start test call" lets you play the customer in the browser. "Call now" makes a real call and is shown
+only when the accounts and keys above are in place and test mode is off. The usual checks (agreement,
+calling hours, Do Not Call) run on the server before every real call. The booked visit is saved with the
+lead in AI Calling Leads, with the place: the customer's home or your office.
+
 ### Automatic first message (Sales Agents)
 
 Off until every step below is done. Needs only these, not the other templates.

@@ -264,6 +264,13 @@ export class CallSession {
       recordedBy: 'ai',
     });
 
+    // Where the booked visit happens, so the team knows who goes where.
+    if (this.state.appointment && c.visitPlace) {
+      const home = [updated.community, updated.location].filter(Boolean).join(', ');
+      const location = c.visitPlace === 'office' ? 'Our office' : `Customer's home${home ? `: ${home}` : ''}`;
+      await prisma.appointment.update({ where: { id: this.state.appointment.id }, data: { location } });
+    }
+
     // Keep the linked customer record up to date (only fills empty fields).
     if (updated.customerId && c.location) {
       const cust = await prisma.customer.findUnique({ where: { id: updated.customerId } });

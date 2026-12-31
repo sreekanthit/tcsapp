@@ -33,7 +33,10 @@ export function TestCallConsole({ callId, firstReply, firstLanguage, brain, onEn
 
   const Rec = (window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => SpeechRec }).webkitSpeechRecognition;
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [lines]);
+  // Braces matter: newer Chrome returns a promise here, and React would call it as the clean-up.
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [lines]);
 
   const say = (t: string, l: Lang) => {
     if (!speak || !('speechSynthesis' in window)) return;

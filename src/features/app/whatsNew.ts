@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.26.0',
+    date: '31 Dec 2026',
+    title: 'Sales Agents: AI phone call that fixes the visit',
+    items: [
+      'New "AI call to customer" in Sales Agents. Enter only the name and mobile number: the AI asks for the flat size, budget and work needed, in Telugu, English or Hindi, and fixes the visit.',
+      'The AI now asks whether the designer should come to the home or the customer will visit the office. The answers and the visit date come into Sales Agents, and the drafts use them.',
+      'Try it with a test call in the browser: nobody is phoned. Real calls need a calling account; see AI Calling Setup.',
+    ],
+  },
+  {
     version: '1.25.0',
     date: '31 Dec 2026',
     title: 'Sales Agents: automatic first message (optional)',

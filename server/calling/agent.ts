@@ -35,6 +35,8 @@ export interface Collected {
   services?: string[];
   comparing?: boolean;
   wantsConsultation?: boolean;
+  /** Where the booked visit happens: our designer goes to their home, or they come to the office. */
+  visitPlace?: P.VisitPlace;
   recordingConsent?: boolean;
   consentCall?: boolean;
   consentWhatsapp?: boolean;
@@ -44,7 +46,7 @@ export interface Collected {
   notInterested?: boolean;
 }
 
-export type Step = 'good_time' | 'inbound_open' | 'recording' | 'property' | 'new_purchase' | 'site' | 'bhk' | 'location' | 'timeline' | 'budget' | 'services' | 'pitch' | 'slots' | 'consent' | 'offers' | 'callback_time' | 'done';
+export type Step = 'good_time' | 'inbound_open' | 'recording' | 'property' | 'new_purchase' | 'site' | 'bhk' | 'location' | 'timeline' | 'budget' | 'services' | 'pitch' | 'slots' | 'visit_place' | 'consent' | 'offers' | 'callback_time' | 'done';
 
 export type Action = 'continue' | 'end' | 'handover' | 'callback' | 'opt_out';
 
@@ -156,6 +158,7 @@ const QUESTION: Partial<Record<Step, PhraseKey>> = {
   timeline: 'timeline',
   budget: 'budget',
   services: 'services',
+  visit_place: 'visitPlaceAsk',
   consent: 'followUpConsent',
   offers: 'offersAsk',
   callback_time: 'callbackAsk',
@@ -176,6 +179,7 @@ function nextStep(s: AgentState, settings: Settings): Step {
     ['services', !c.services?.length],
     ['pitch', c.wantsConsultation === undefined && !s.appointment],
     ['slots', !!c.wantsConsultation && !s.appointment],
+    ['visit_place', !!s.appointment && !c.visitPlace],
     ['consent', c.consentCall === undefined],
     ['offers', c.consentWhatsapp === true && c.consentOffers === undefined],
   ];
@@ -306,7 +310,9 @@ async function scriptTurn(s: AgentState, t: string, ctx: AgentContext): Promise<
   }
 
   // Their own questions come first.
-  const topic = P.questionTopic(t);
+  // "I will come to your office" answers our question; "what is the address?" does.
+  const place = s.step === 'visit_place' && !/address|where|ekkada|kahan|అడ్రస్|ఎక్కడ|पता|कहाँ|कहां/i.test(t) ? P.parseVisitPlace(t) : null;
+  const topic = place ? null : P.questionTopic(t);
   if (topic && !(topic === 'price' && s.step === 'budget')) {
     const a = topicAnswer(topic, lang, ctx.kb);
     if (!a.known) return handover(s, ctx, 'question_unanswered', a.text + ' ');
@@ -399,6 +405,9 @@ async function scriptTurn(s: AgentState, t: string, ctx: AgentContext): Promise<
       return ask(s, ctx, yn === false ? say('ack', lang) : '');
     case 'slots':
       return chooseSlot(s, t, yn, ctx);
+    case 'visit_place':
+      if (place) c.visitPlace = place;
+      return ask(s, ctx, placeReply(s, ctx));
     case 'consent':
       if (yn !== null) {
         c.consentCall = yn;
@@ -454,6 +463,17 @@ async function chooseSlot(s: AgentState, t: string, yn: boolean | null, ctx: Age
   return bookAndConfirm(s, ctx, target);
 }
 
+/** Says back where the visit will be. After two unclear answers, the designer asks. */
+function placeReply(s: AgentState, ctx: AgentContext): string {
+  const lang = L(s);
+  if (s.collected.visitPlace === 'site') return say('visitAtSite', lang) + ' ';
+  if (s.collected.visitPlace === 'office') {
+    const address = ctx.kb.officeAddress.trim().replace(/\.$/, '');
+    return (address ? say('visitAtOffice', lang, { address }) : say('visitAtOfficeNoAddress', lang)) + ' ';
+  }
+  return (s.asked.visit_place ?? 0) >= 2 ? say('visitPlaceLater', lang) + ' ' : say('didntCatch', lang);
+}
+
 async function offerAgain(s: AgentState, ctx: AgentContext, preferred: Slot[] = []): Promise<TurnResult> {
   const lang = L(s);
   const slots = preferred.length >= 2 ? preferred : (await freeSlots(ctx.settings, lang, { limit: 6, now: ctx.now })).slice(0, 2);
@@ -486,6 +506,7 @@ const ENUMS = {
   propertyType: ['new_apartment', 'existing_house', 'villa', 'independent_house', 'other'],
   startTimeline: ['immediate', '1_3_months', '3_6_months', 'later', 'unknown'],
   budgetRange: ['below_5L', '5_10L', '10_15L', '15_20L', 'above_20L', 'not_decided'],
+  visitPlace: ['site', 'office'],
   services: ['complete_home', 'kitchen', 'wardrobes', 'bedrooms', 'tv_unit', 'pooja_unit', 'turnkey', 'living_room', 'false_ceiling', 'lighting'],
 };
 
@@ -499,6 +520,7 @@ export function sanitizeUpdates(u: unknown): Collected {
   out.propertyType = pick('propertyType');
   out.startTimeline = pick('startTimeline');
   out.budgetRange = pick('budgetRange');
+  out.visitPlace = pick('visitPlace') as P.VisitPlace | undefined;
   if (Array.isArray(o.services)) out.services = (o.services as unknown[]).filter((x): x is string => typeof x === 'string' && ENUMS.services.includes(x));
   const n = Number(o.sizeSqft);
   if (Number.isFinite(n) && n >= 200 && n <= 20000) out.sizeSqft = Math.round(n);
@@ -561,7 +583,8 @@ async function llmTurn(s: AgentState, _t: string, ctx: AgentContext): Promise<Tu
     s.collected.wantsConsultation = true;
     s.outcome = 'appointment';
     reply = say('appointmentBooked', language, { when: formatIndia(date, language) });
-    if (s.collected.consentCall === undefined) reply += ' ' + say('followUpConsent', language);
+    if (!s.collected.visitPlace) reply += ' ' + say('visitPlaceAsk', language);
+    else if (s.collected.consentCall === undefined) reply += ' ' + say('followUpConsent', language);
     events.push(`Consultation booked for ${formatIndia(date, 'en')}`);
     return { reply, language, action: 'continue', events };
   }
@@ -602,7 +625,7 @@ export function scriptSummary(s: AgentState, transcriptLength: number): CallSumm
   if (c.services?.length) parts.push(`Needs ${c.services.map(label).join(', ')}.`);
   const facts = [label(c.startTimeline), c.budgetRange ? label(c.budgetRange) : '', c.siteAvailable === true ? 'site available' : c.siteAvailable === false ? 'possession pending' : '', c.comparing ? 'comparing companies' : ''].filter(Boolean);
   if (facts.length) parts.push(`${facts.join(', ')[0].toUpperCase()}${facts.join(', ').slice(1)}.`);
-  if (s.appointment) parts.push(`Consultation booked for ${s.appointment.label}.`);
+  if (s.appointment) parts.push(`${c.visitPlace === 'site' ? 'Visit at the customer\'s home' : c.visitPlace === 'office' ? 'Customer visit to our office' : 'Consultation'} booked for ${s.appointment.label}.`);
   if (s.callbackAt) parts.push(`Asked for a callback on ${formatIndia(new Date(s.callbackAt), 'en')}.`);
   if (s.handoverReason) parts.push(`Wanted to talk to a person (${s.handoverReason.replace(/_/g, ' ')}).`);
   if (outcome === 'not_interested') parts.push('Not interested right now.');
@@ -611,6 +634,8 @@ export function scriptSummary(s: AgentState, transcriptLength: number): CallSumm
   const nextAction =
     outcome === 'opted_out' ? 'Do not contact again.'
     : outcome === 'not_interested' ? 'No follow-up needed unless they get in touch.'
+    : s.appointment && c.visitPlace === 'site' ? `Designer to visit the customer\'s home on ${s.appointment.label}. Call before that and take the full address.`
+    : s.appointment && c.visitPlace === 'office' ? `Customer comes to our office on ${s.appointment.label}. Send the office location before that.`
     : s.appointment ? `Designer to call before the consultation on ${s.appointment.label} and confirm the place.`
     : s.handoverReason ? 'A sales executive should call back and answer their question.'
     : s.callbackAt ? `Call back on ${formatIndia(new Date(s.callbackAt), 'en')}.`

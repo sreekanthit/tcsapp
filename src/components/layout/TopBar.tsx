@@ -48,7 +48,7 @@ export function TopBar({ onMenu }: { onMenu?: () => void }) {
 
   return (
     <Box sx={{ position: 'sticky', top: 0, zIndex: 10, bgcolor: 'rgba(255,255,255,0.94)', backdropFilter: 'blur(8px)', borderBottom: '1px solid #ebe5da' }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} sx={{ px: { xs: 1.5, md: 3 }, py: 1.1, maxWidth: 1680, mx: 'auto' }}>
+      <Stack direction="row" alignItems="center" spacing={{ xs: 0.25, sm: 1.5 }} sx={{ px: { xs: 1.5, md: 3 }, py: 1.1, maxWidth: 1680, mx: 'auto' }}>
         {onMenu && <IconButton onClick={onMenu} aria-label="Open menu"><MenuIcon /></IconButton>}
         <GlobalSearch enabled={server} />
         <Box sx={{ flex: 1 }} />
@@ -62,7 +62,7 @@ export function TopBar({ onMenu }: { onMenu?: () => void }) {
           <IconButton aria-label="Help" onClick={() => setHelp(true)}><HelpIcon /></IconButton>
         </Tooltip>
         <WhatsNewButton />
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5, display: { xs: 'none', sm: 'block' } }} />
         <Stack direction="row" spacing={1.1} alignItems="center" role="button" tabIndex={0} onClick={(e) => setAccount(e.currentTarget)} sx={{ cursor: 'pointer', borderRadius: '10px', px: 0.8, py: 0.4, '&:hover': { bgcolor: '#f6f2ea' } }}>
           <Avatar sx={{ width: 34, height: 34, bgcolor: brand.gold, fontSize: 14 }}>{user?.name?.[0] ?? '?'}</Avatar>
           <Box sx={{ display: { xs: 'none', sm: 'block' } }}>

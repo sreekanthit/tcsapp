@@ -27,6 +27,8 @@ export interface SalesPlan {
   /** For the quotation: only what the customer told us, never a price. */
   brief: string;
   nextStep: { date: Date; label: string };
+  /** True when the customer agreed to this visit on the AI call. */
+  visitFixed: boolean;
 }
 
 export type SalesQuestions = Partial<Record<keyof SalesInput, string>>;
@@ -76,14 +78,45 @@ export function nextStepDate(now: Date): Date {
 
 export const longDay = (d: Date) => d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
+/** A visit the customer already agreed to on the AI phone call. */
+export interface FixedVisit {
+  startsAt: string;
+  place: 'site' | 'office' | null;
+}
+/** "Friday, 2 January 2026, 11:00 am" */
+export const visitWhen = (v: FixedVisit) => {
+  const d = new Date(v.startsAt);
+  const day = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return `${day}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })}`;
+};
+export const visitPlaceText = (v: FixedVisit) => (v.place === 'site' ? "Our designer goes to the customer's home" : v.place === 'office' ? 'The customer comes to our office' : 'Place not fixed yet');
+
+/** What the AI phone call learned, as form fields. A field stays empty when the customer did not say it. */
+export function answersFromLead(l: { bhk: string | null; sizeSqft: number | null; budgetRange: string | null; services: string[] }): Pick<SalesInput, 'flatSize' | 'budget' | 'requirement'> {
+  const BUDGET: Record<string, string> = { below_5L: 'Below 5 lakhs', '5_10L': '5 to 10 lakhs', '10_15L': '10 to 15 lakhs', '15_20L': '15 to 20 lakhs', above_20L: 'Above 20 lakhs' };
+  const NEED: Record<string, string> = {
+    complete_home: 'complete home', kitchen: 'kitchen', wardrobes: 'wardrobe', bedrooms: 'bedrooms', tv_unit: 'TV unit', pooja_unit: 'pooja unit', turnkey: 'turnkey work', living_room: 'living room', false_ceiling: 'false ceiling', lighting: 'lighting',
+  };
+  const need = l.services.map((s) => NEED[s] ?? s).join(' + ');
+  return {
+    flatSize: [l.bhk, l.sizeSqft ? `${l.sizeSqft} sq.ft` : ''].filter(Boolean).join(', '),
+    budget: BUDGET[l.budgetRange ?? ''] ?? '',
+    requirement: need && need[0].toUpperCase() + need.slice(1),
+  };
+}
+
 /** Writes the drafts from the customer's own details. Call only when questionsFor() is empty. */
-export function buildSalesPlan(raw: SalesInput, firm: { name: string; phone: string; address?: string }, now = new Date()): SalesPlan {
+export function buildSalesPlan(raw: SalesInput, firm: { name: string; phone: string; address?: string }, now = new Date(), visit?: FixedVisit): SalesPlan {
   const name = clean(raw.name);
   const size = clean(raw.flatSize);
   const budget = clean(raw.budget);
   const need = clean(raw.requirement);
-  const date = nextStepDate(now);
+  const date = visit ? new Date(visit.startsAt) : nextStepDate(now);
   const day = longDay(date);
+  const when = visit ? visitWhen(visit) : '';
+  const where = visit?.place === 'site' ? 'Our designer will come to your home. Please send us the full address or the location.'
+    : visit?.place === 'office' ? (firm.address ? `Please come to our office: ${firm.address}` : 'Please come to our office. We will share the location before the visit.')
+    : 'Would you like us to come to your home, or will you visit our office?';
   const sign = [firm.name, firm.phone].filter(Boolean).join('\n');
   const office = firm.address ? `Our office: ${firm.address}` : 'I will share our office location once you confirm.';
 
@@ -96,17 +129,18 @@ export function buildSalesPlan(raw: SalesInput, firm: { name: string; phone: str
       },
       {
         id: 'visit',
-        title: 'Office / site visit invitation',
-        text: `Hello ${name},\n\nWe would like to meet you to discuss the ${need} for your ${size}. You can visit our office to see materials and designs, or we can come to your site and take measurements.\n\nWould ${day} suit you? Please tell us whether you prefer the office or your site, and a time that is convenient.\n\n${office}\n\n${sign}`,
+        title: visit ? 'Visit confirmation' : 'Office / site visit invitation',
+        text: visit ? `Hello ${name},\n\nThank you for speaking with us. Your visit with our designer is fixed for ${when}.\n\n${where}\n\nIf you need another time, please reply here.\n\n${sign}` : `Hello ${name},\n\nWe would like to meet you to discuss the ${need} for your ${size}. You can visit our office to see materials and designs, or we can come to your site and take measurements.\n\nWould ${day} suit you? Please tell us whether you prefer the office or your site, and a time that is convenient.\n\n${office}\n\n${sign}`,
       },
       {
         id: 'followup',
-        title: 'Follow-up message for tomorrow',
-        text: `Hello ${name},\n\nJust following up on our message yesterday about the ${need} for your ${size}. Do you have any questions on design, materials or budget?\n\nIf ${day} works for a visit, please reply with a time and we will keep it for you.\n\n${sign}`,
+        title: visit ? 'Reminder before the visit' : 'Follow-up message for tomorrow',
+        text: visit ? `Hello ${name},\n\nA short reminder of your visit with our designer on ${when}, about the ${need} for your ${size}.\n\nIf you have a floor plan or photos of the rooms, please keep them ready. If you need another time, please reply here.\n\n${sign}` : `Hello ${name},\n\nJust following up on our message yesterday about the ${need} for your ${size}. Do you have any questions on design, materials or budget?\n\nIf ${day} works for a visit, please reply with a time and we will keep it for you.\n\n${sign}`,
       },
     ],
     brief: `${name}: ${need} for ${size}. Budget ${budget}. Price to be worked out in Quotations after measurements.`,
-    nextStep: { date, label: `Office or site visit with ${name}, if they confirm` },
+    nextStep: { date, label: visit ? `Visit fixed on the AI call, ${when.split(', ').pop()}. ${visitPlaceText(visit)}` : `Office or site visit with ${name}, if they confirm` },
+    visitFixed: !!visit,
   };
 }
 

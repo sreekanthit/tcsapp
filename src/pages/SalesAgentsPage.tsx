@@ -23,9 +23,10 @@ import { useNotify } from '../components/common/Notifier';
 import { useAppSelector } from '../hooks/store';
 import { req } from '../features/calling/api';
 import { getMode } from '../services/api';
+import { AiCallCard, type CallResult } from '../components/salesagents/AiCallCard';
 import { BRAND, companyPhone } from '../features/brand';
 import {
-  EMPTY_INPUT, SALES_AGENTS, buildSalesPlan, longDay, questionsFor, whatsappDraftLink, whatsappNumber,
+  EMPTY_INPUT, SALES_AGENTS, answersFromLead, buildSalesPlan, longDay, questionsFor, whatsappDraftLink, whatsappNumber,
   type SalesAgentId, type SalesInput, type SalesPlan, type SalesQuestions,
 } from '../features/salesagents/salesAgents';
 import type { ScreenContent } from '../three/office/screens';
@@ -104,6 +105,8 @@ export default function SalesAgentsPage() {
   const [agreed, setAgreed] = useState(false);
   const [askAgreed, setAskAgreed] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
+  /** What the AI phone call learned about the customer now in the form. */
+  const [called, setCalled] = useState<CallResult | null>(null);
   const autoOn = auto && !!autoReady?.ready;
   const alive = useRef(true);
   const skip = useRef<(() => void) | null>(null);
@@ -142,7 +145,17 @@ export default function SalesAgentsPage() {
     setForm((f) => ({ ...f, [k]: value }));
     setQuestions((q) => ({ ...q, [k]: undefined }));
     // The agreement belongs to one customer: a new name or number needs a new tick.
-    if (k === 'name' || k === 'phone') setAgreed(false);
+    if (k === 'name' || k === 'phone') {
+      setAgreed(false);
+      setCalled(null);
+    }
+  };
+  /** The customer's answers go into the empty fields; what was typed by hand is kept. */
+  const onCalled = (r: CallResult) => {
+    setCalled(r);
+    const said = answersFromLead(r.lead);
+    setForm((f) => ({ ...f, flatSize: f.flatSize.trim() || said.flatSize, budget: f.budget.trim() || said.budget, requirement: f.requirement.trim() || said.requirement }));
+    setQuestions({});
   };
 
   const start = async () => {
@@ -155,7 +168,7 @@ export default function SalesAgentsPage() {
     if (Object.keys(missing).length || mustAgree) return;
 
     const address = /^your studio address/i.test(company.address.trim()) ? '' : company.address.trim();
-    const next = buildSalesPlan(form, { name: BRAND.name, phone: companyPhone(company.phone), address });
+    const next = buildSalesPlan(form, { name: BRAND.name, phone: companyPhone(company.phone), address }, new Date(), called?.visit ?? undefined);
     const name = form.name.trim();
     const done = { ...tasks };
     setPlan(null);
@@ -250,6 +263,8 @@ export default function SalesAgentsPage() {
         </Stack>
       </Card>
 
+      <AiCallCard name={form.name} phone={form.phone} disabled={running} result={called} onResult={onCalled} />
+
       <Box ref={office} sx={{ mb: 2.5 }}>
         <OfficeFallback>
           <Suspense fallback={<Box sx={{ height: { xs: 340, sm: 480, lg: 640 }, borderRadius: '18px', bgcolor: '#1b1d27' }} />}>
@@ -285,7 +300,7 @@ export default function SalesAgentsPage() {
               <DateIcon sx={{ color: '#8a6d3b' }} />
               <Box>
                 <Typography sx={{ fontWeight: 700 }}>Next step: {longDay(plan.nextStep.date)}</Typography>
-                <Typography variant="body2" color="text.secondary">{plan.nextStep.label}. This date is a suggestion and is not saved in Follow Ups.</Typography>
+                <Typography variant="body2" color="text.secondary">{plan.nextStep.label}. {plan.visitFixed ? 'It is saved with the lead in AI Calling Leads.' : 'This date is a suggestion and is not saved in Follow Ups.'}</Typography>
                 <Typography variant="body2" color="text.secondary">Quotation note: {plan.brief}</Typography>
               </Box>
             </Stack>

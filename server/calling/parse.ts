@@ -69,6 +69,21 @@ export const isBusy = (t: string) =>
     'తర్వాత', 'బిజీ', 'మీటింగ్', 'बाद में', 'व्यस्त', 'बिज़ी', 'अभी नहीं']);
 
 export type Topic = 'price' | 'plywood' | 'warranty' | 'payment' | 'timeline' | 'portfolio' | 'address' | 'laminates' | 'hardware' | 'ai';
+export type VisitPlace = 'site' | 'office';
+
+/** "Come to my home" → site, "I will come to your office" → office. Null when unclear. */
+export function parseVisitPlace(t: string): VisitPlace | null {
+  const office = has(t, ['office', 'showroom', 'studio', 'your place', 'mee daggara', 'mee daggariki', 'ఆఫీస్', 'ఆఫీసు', 'షోరూమ్', 'మీ దగ్గర', 'ऑफिस', 'ऑफ़िस', 'शोरूम']);
+  const site = has(t, ['home', 'my house', 'house', 'site', 'flat', 'my place', 'apartment', 'villa', 'intiki', 'inti', 'illu', 'maa daggara', 'maa daggariki', 'ghar', 'ghar pe', 'ghar par', 'ఇంటి', 'ఇల్లు', 'సైట్', 'ఫ్లాట్', 'మా దగ్గర', 'घर', 'साइट', 'फ्लैट', 'फ़्लैट']);
+  // "Not the office, come home": take out what they said no to.
+  if (office && site) {
+    const no = norm(t).match(/(?:not (?:the |your |my )?|no )(office|home|house|site|flat)/)?.[1] ?? norm(t).match(/(office|ఆఫీస్|ఇంటి|intiki|inti|home)\S*\s*(?:vaddu|kaadu|kadu|వద్దు|కాదు)/)?.[1];
+    if (!no) return null;
+    return /office|ఆఫీస్/.test(no) ? 'site' : 'office';
+  }
+  return office ? 'office' : site ? 'site' : null;
+}
+
 export function questionTopic(t: string): Topic | null {
   if (has(t, ['are you a robot', 'are you human', 'are you a bot', 'is this a recording', 'real person?', 'robot', 'రోబోట్', 'रोबोट', 'are you ai'])) return 'ai';
   if (has(t, ['warranty', 'guarantee', 'వారంటీ', 'గ్యారంటీ', 'वारंटी', 'गारंटी'])) return 'warranty';

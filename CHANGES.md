@@ -1,3 +1,19 @@
+# 1.26.0 (31 Dec 2026): AI phone call in Sales Agents
+
+Update the same way as 1.24.0 below. No new packages, no database change.
+
+1. Sales Agents has "AI call to customer". It needs only the name and an Indian mobile number. The AI
+   asks for the rest and offers free visit times. The answers fill the empty fields of the form; what
+   was typed by hand is kept, and what the customer did not say stays empty.
+2. After fixing the time, the AI asks whether the designer should come to the home or the customer
+   will visit the office. This applies to every AI call, and the place is saved with the appointment.
+3. With a visit fixed on the call, the visit draft becomes a confirmation and the follow-up a reminder.
+4. A test call runs in the browser and dials nobody. "Call now" appears only when live calls are set up,
+   test mode is off and the customer's agreement is ticked. See `docs/AI-CALLING.md`, sections 3 to 6.
+5. Fixed: in newer Chrome the test call screen closed with "This screen could not open" after the
+   first answer. This was also so in AI Calling Leads. On a phone, the top bar no longer makes
+   the page wider than the screen.
+
 # 1.25.0 (31 Dec 2026): Automatic first message from the Lead Agent (optional)
 
 Update the same way as 1.24.0 below. No new packages, no database change.
