@@ -19,6 +19,8 @@ export interface SendOptions {
   /** whatsapp | email | auto (WhatsApp if they agreed to it, otherwise email). Default auto. */
   channel?: MessageChannel | 'auto';
   detail?: string;
+  /** WhatsApp template values, when the template has more than {{1}} name and {{2}} detail. */
+  params?: string[];
   /** Offer title, used as the email subject. */
   title?: string;
   offerId?: string;
@@ -44,6 +46,7 @@ function pickChannel(lead: Lead, wanted: SendOptions['channel']): MessageChannel
 function channelReady(channel: MessageChannel, kind: MessageKind) {
   const p = providerStatus();
   if (channel === 'email') return p.email.ready;
+  if (kind === 'first_message') return p.messaging.firstMessage;
   return p.messaging.ready && !!whatsappTemplateFor(kind);
 }
 
@@ -80,7 +83,7 @@ export async function sendLeadMessage(lead: Lead, settings: Settings, opts: Send
   if (live) {
     if (channel === 'email') providerCallId = (await sendEmail(lead.email!, emailSubject(opts.kind, opts.language, opts.title), text)).providerId;
     // Template parameters: {{1}} first name, {{2}} the detail (summary, update, offer or appointment time).
-    else providerCallId = (await sendWhatsappTemplate(lead.phone, opts.kind, opts.language, [lead.name.split(/\s+/)[0] || 'there', detail])).providerId;
+    else providerCallId = (await sendWhatsappTemplate(lead.phone, opts.kind, opts.language, opts.params ?? [lead.name.split(/\s+/)[0] || 'there', detail])).providerId;
   }
   const why = settings.testMode ? 'test mode is on' : channel === 'email' ? 'email is not set up' : 'WhatsApp or its template is not set up';
   const log = await prisma.callLog.create({

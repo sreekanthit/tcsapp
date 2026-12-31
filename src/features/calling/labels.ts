@@ -35,7 +35,7 @@ export const fmtDateTime = (iso?: string | null) =>
 export const fmtDuration = (s?: number | null) => (s == null ? '—' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
 
 export const KIND_LABEL: Record<string, string> = {
-  follow_up: 'Follow-up message', appointment: 'Consultation confirmation', call_summary: 'Call summary', site_update: 'Site update', offer: 'Offer',
+  first_message: 'First message', follow_up: 'Follow-up message', appointment: 'Consultation confirmation', call_summary: 'Call summary', site_update: 'Site update', offer: 'Offer',
   payment_reminder: 'Payment reminder', payment_receipt: 'Invoice (payment received)', agreement: 'Agreement draft',
 };
 

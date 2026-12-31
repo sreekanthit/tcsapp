@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.25.0',
+    date: '31 Dec 2026',
+    title: 'Sales Agents: automatic first message (optional)',
+    items: [
+      'New switch in Sales Agents: "Send the first message automatically". It is off, and it can be turned on only after the WhatsApp Business API is set up.',
+      'When it is on, the Lead Agent sends the approved first message by itself, only to customers you tick as agreed, and never twice in 24 hours. The other two messages stay drafts.',
+    ],
+  },
+  {
     version: '1.24.1',
     date: '31 Dec 2026',
     title: 'Sales Agents: open a draft in WhatsApp',

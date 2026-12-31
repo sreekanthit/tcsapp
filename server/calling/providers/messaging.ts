@@ -23,7 +23,7 @@ import { callingEnv } from '../env.js';
 import type { Lang } from '../prompts.js';
 import { brandText } from '../../services/tenant.js';
 
-export type MessageKind = 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer' | 'payment_reminder' | 'payment_receipt' | 'agreement';
+export type MessageKind = 'first_message' | 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer' | 'payment_reminder' | 'payment_receipt' | 'agreement';
 export type MessageChannel = 'whatsapp' | 'email';
 
 /** Kinds that are promotional (need offers consent and the marketing template). */
@@ -37,6 +37,7 @@ const STOP: Record<Lang, { updates: string; offers: string }> = {
 
 /** The message text in the customer's language (also the preview of the WhatsApp template). */
 function messageTextRaw(kind: MessageKind, lang: Lang, name: string, detail: string, withStop = true) {
+  if (kind === 'first_message') return detail; // the whole text is written by firstMessage.ts
   const n = name.split(/\s+/)[0] || '';
   const stop = !withStop ? '' : isMarketing(kind) ? STOP[lang].offers : STOP[lang].updates;
   if (kind === 'appointment') {
@@ -90,6 +91,7 @@ function messageTextRaw(kind: MessageKind, lang: Lang, name: string, detail: str
 /** Email subject per kind. */
 function emailSubjectRaw(kind: MessageKind, lang: Lang, title?: string) {
   const t = {
+    first_message: { en: 'Your home interiors enquiry – The Cubik Spaces', te: 'మీ హోమ్ ఇంటీరియర్స్ ఎంక్వైరీ – The Cubik Spaces', hi: 'आपकी होम इंटीरियर्स पूछताछ – The Cubik Spaces' },
     follow_up: { en: 'Your home interiors enquiry – The Cubik Spaces', te: 'మీ హోమ్ ఇంటీరియర్స్ ఎంక్వైరీ – The Cubik Spaces', hi: 'आपकी होम इंटीरियर्स पूछताछ – The Cubik Spaces' },
     appointment: { en: 'Your design consultation – The Cubik Spaces', te: 'మీ డిజైన్ కన్సల్టేషన్ – The Cubik Spaces', hi: 'आपका डिज़ाइन कंसल्टेशन – The Cubik Spaces' },
     call_summary: { en: 'Summary of our call – The Cubik Spaces', te: 'మన కాల్ సారాంశం – The Cubik Spaces', hi: 'हमारी कॉल का सारांश – The Cubik Spaces' },
@@ -139,6 +141,7 @@ export async function sendWhatsappTemplate(phone: string, kind: MessageKind, lan
 export function whatsappTemplateFor(kind: MessageKind) {
   const w = callingEnv.whatsapp;
   if (kind === 'offer') return w.offerTemplate;
+  if (kind === 'first_message') return w.leadTemplate;
   if (kind === 'appointment') return w.appointmentTemplate || w.updateTemplate || w.followUpTemplate;
   if (kind === 'call_summary' || kind === 'site_update') return w.updateTemplate;
   if (kind === 'payment_reminder' || kind === 'payment_receipt' || kind === 'agreement') return w.billingTemplate || w.updateTemplate;

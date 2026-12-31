@@ -51,6 +51,8 @@ export const callingEnv = {
     phoneNumberId: s('WHATSAPP_PHONE_NUMBER_ID'),
     apiVersion: s('WHATSAPP_API_VERSION', 'v21.0'),
     /** Approved template names (Meta Business Manager → WhatsApp Manager → Message templates). */
+    /** First message from the Sales Agents screen (server/calling/firstMessage.ts holds its text). */
+    leadTemplate: s('WHATSAPP_LEAD_TEMPLATE'),
     followUpTemplate: s('WHATSAPP_FOLLOWUP_TEMPLATE'),
     appointmentTemplate: s('WHATSAPP_APPOINTMENT_TEMPLATE'),
     /** Utility template for call summaries and site updates: "Hi {{1}}, an update from The Cubik Spaces: {{2}} …" */
@@ -86,7 +88,7 @@ export function providerStatus() {
     llm: { provider: e.llmProvider, ready: llmReady, model: e.llmProvider === 'openai' ? e.openai.model : e.llmProvider === 'gemini' ? e.gemini.model : 'built-in script' },
     speech: { provider: e.sarvam.apiKey ? 'sarvam' : 'none', ready: !!e.sarvam.apiKey },
     telephony: { provider: e.telephony, ready: exotelReady },
-    messaging: { provider: e.messaging, ready: whatsappReady, updates: whatsappReady && !!e.whatsapp.updateTemplate, offers: whatsappReady && !!e.whatsapp.offerTemplate, billing: whatsappReady && !!(e.whatsapp.billingTemplate || e.whatsapp.updateTemplate) },
+    messaging: { provider: e.messaging, ready: whatsappReady, firstMessage: e.messaging === 'whatsapp' && !!(e.whatsapp.token && e.whatsapp.phoneNumberId && e.whatsapp.leadTemplate), updates: whatsappReady && !!e.whatsapp.updateTemplate, offers: whatsappReady && !!e.whatsapp.offerTemplate, billing: whatsappReady && !!(e.whatsapp.billingTemplate || e.whatsapp.updateTemplate) },
     email: { provider: e.email.provider, ready: e.email.provider !== 'simulator' && !!(e.email.apiKey && e.email.from) },
     metaLeads: { ready: !!(e.meta.verifyToken && e.meta.pageAccessToken) },
     publicUrl: e.publicUrl,

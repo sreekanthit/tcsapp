@@ -168,6 +168,7 @@ export default function CallingSettingsPage() {
             {ready(p.telephony.ready, 'Phone calls (Exotel)', 'EXOTEL_* values and TELEPHONY_PROVIDER=exotel')}
             {ready(!!p.publicUrl && p.webhookSecretSet, 'Public address and webhook secret', 'PUBLIC_URL (https) and CALLING_WEBHOOK_SECRET')}
             {ready(p.messaging.ready, 'WhatsApp messages', 'WHATSAPP_* values, approved templates, MESSAGING_PROVIDER=whatsapp')}
+            {ready(!!p.messaging.firstMessage, 'WhatsApp first message (Sales Agents)', 'WHATSAPP_LEAD_TEMPLATE, WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID')}
             {ready(p.messaging.updates, 'WhatsApp call summaries and site updates', 'WHATSAPP_UPDATE_TEMPLATE (utility template)')}
             {ready(p.messaging.offers, 'WhatsApp offers', 'WHATSAPP_OFFER_TEMPLATE (marketing template)')}
             {ready(!!p.messaging.billing, 'WhatsApp invoices and payment reminders', 'WHATSAPP_BILLING_TEMPLATE (utility template), or the update template')}

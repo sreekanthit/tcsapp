@@ -1,3 +1,15 @@
+# 1.25.0 (31 Dec 2026): Automatic first message from the Lead Agent (optional)
+
+Update the same way as 1.24.0 below. No new packages, no database change.
+
+1. Sales Agents has a switch, "Send the first message automatically". It is off, and stays locked
+   until the WhatsApp Business API is set up and test mode is off (see "Automatic first message" in
+   `docs/AI-CALLING.md`).
+2. When on, the Lead Agent sends one approved template to the customer. It asks first for the number
+   and for a tick that the customer agreed, saves the lead with that consent, never writes to someone
+   who opted out, and never sends the same customer a second one within 24 hours.
+3. The visit invitation and the follow-up stay drafts. "Open in WhatsApp" works as before.
+
 # 1.24.1 (31 Dec 2026): Open a Sales Agents draft in WhatsApp
 
 Update the same way as 1.24.0 below. No new packages, no database change.

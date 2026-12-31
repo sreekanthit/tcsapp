@@ -99,6 +99,42 @@ WhatsApp templates to create (one per language you want, names go in .env):
 - Update (category **Utility**, used for call summaries and site updates): "Hi {{1}}, an update from The Cubik Spaces: {{2}} Reply STOP to stop messages."
 - Offer (category **Marketing**): "Hi {{1}}, {{2}} – The Cubik Spaces. Reply STOP to stop offers."
 
+### Automatic first message (Sales Agents)
+
+Off until every step below is done. Needs only these, not the other templates.
+
+1. At developers.facebook.com create a business app and add WhatsApp. Meta gives a test number that
+   can message a few numbers you list; use it for the first try.
+2. For real customers add a phone number that is **not** in use on WhatsApp. A number in the WhatsApp
+   Business app has to be deleted there first, and its chats are lost, so use a separate number.
+   Add a payment method: Meta charges per message.
+3. In WhatsApp Manager create a template, language **English**, category Utility (Meta may decide it
+   is Marketing), with exactly this text:
+
+   ```
+   Hello {{1}},
+
+   Thank you for contacting The Cubik Spaces. We have noted your details:
+
+   Home: {{2}}
+   Work needed: {{3}}
+   Budget: {{4}}
+
+   Is this correct? To reply, share your floor plan or stop these messages, please WhatsApp us on {{5}}.
+
+   The Cubik Spaces
+   ```
+
+   {{5}} is the phone in Pricing → Company. If you change the words, change `server/calling/firstMessage.ts` too.
+4. In Business Settings make a system user token (not the temporary one) with
+   `whatsapp_business_messaging`. Put these in `server/.env` on your computer, never in chat or Git:
+   `MESSAGING_PROVIDER=whatsapp`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
+   `WHATSAPP_LEAD_TEMPLATE` (the template's name). Set `WHATSAPP_API_VERSION` to the version Meta shows.
+5. Restart the app, turn test mode off in AI Calling Setup, then turn on the switch in Sales Agents.
+
+Replies to the sending number reach the app only through the webhook below, which needs a public
+address. That is why the message asks customers to answer on your own number.
+
 WhatsApp does not allow line breaks inside {{2}}, so the app joins lines with " · ".
 Meta charges marketing messages more than utility ones, and may limit how many marketing
 messages one person gets.

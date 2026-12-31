@@ -37,6 +37,8 @@
  *  GET/POST /leads/:id/site-updates   site updates; saving one messages the client (WhatsApp / email)
  *  /offers, /offers/:id/preview, /offers/:id/send (send: admin)   offers to leads who agreed to them
  *
+ *  GET /sales-agents/auto-send, POST /sales-agents/first-message   Lead Agent's first WhatsApp message
+ *
  *  Operations (see docs/OPERATIONS.md):
  *  GET /team                          active team members (for chat mentions and attendance)
  *  GET /ops/projects, GET/PATCH /ops/projects/:id, PUT /ops/projects/:id/milestones   site projects, plan
@@ -81,6 +83,7 @@ import { asyncHandler as h } from '../middleware/errors.js';
 import { loginRateLimit, requireAdmin, requireAuth, requirePlatformAdmin } from '../middleware/auth.js';
 import * as company from '../controllers/companyController.js';
 import * as auth from '../controllers/authController.js';
+import * as salesAgents from '../controllers/salesAgentsController.js';
 import * as calling from '../controllers/callingController.js';
 import * as offers from '../controllers/offersController.js';
 import * as insights from '../controllers/insightsController.js';
@@ -227,6 +230,10 @@ api.patch('/journey/follow-ups/:id', h(journey.updateFollowUp));
 api.get('/journey/activity', h(journey.activity));
 api.get('/journey/summary', h(journey.summary));
 api.get('/journey/search', h(journey.search));
+
+// Sales Agents: the Lead Agent's first WhatsApp message, when automatic sending is on
+api.get('/sales-agents/auto-send', h(salesAgents.autoSendStatus));
+api.post('/sales-agents/first-message', h(salesAgents.sendFirstMessage));
 
 // AI calling and follow-up
 api.get('/leads', h(calling.listLeads));

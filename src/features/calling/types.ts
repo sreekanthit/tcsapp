@@ -1,7 +1,7 @@
 /** AI calling – shapes returned by the server. */
 export type Lang = 'en' | 'te' | 'hi';
 export type Score = 'HOT' | 'WARM' | 'COLD';
-export type MessageKind = 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer';
+export type MessageKind = 'first_message' | 'follow_up' | 'appointment' | 'call_summary' | 'site_update' | 'offer';
 export type MessageChannel = 'whatsapp' | 'email';
 
 export interface Lead {
@@ -114,7 +114,7 @@ export interface Providers {
   llm: { provider: string; ready: boolean; model: string };
   speech: { provider: string; ready: boolean };
   telephony: { provider: string; ready: boolean };
-  messaging: { provider: string; ready: boolean; updates: boolean; offers: boolean; billing?: boolean };
+  messaging: { provider: string; ready: boolean; firstMessage?: boolean; updates: boolean; offers: boolean; billing?: boolean };
   email: { provider: string; ready: boolean };
   metaLeads: { ready: boolean };
   publicUrl: string;
